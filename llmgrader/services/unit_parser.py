@@ -1113,6 +1113,33 @@ class UnitParser:
             return html
         return html.replace("/pkg_assets/", f"/c/{self.course_id}/pkg_assets/")
 
+    #: The image types a grading model accepts.  The page can show anything a
+    #: browser can, SVG included, but a model rejects the whole request over one
+    #: image it cannot read (OpenAI: "400 unsupported image format"), so a figure
+    #: outside this set is left out of what the model is sent.
+    MODEL_IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
+
+    _IMG_SRC_RE = re.compile(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\']', re.IGNORECASE)
+
+    @staticmethod
+    def image_mime_type(src: str) -> str:
+        """The MIME type of an ``<img>`` src: a data URI's declared type, or the
+        file extension's."""
+        if src.startswith("data:"):
+            return src[len("data:"):].split(";", 1)[0].split(",", 1)[0].lower()
+        ext = os.path.splitext(src.split("?", 1)[0])[1].lower()
+        # Explicit for the types that matter: mimetypes depends on the
+        # platform's registry, and Windows may not know .webp.
+        return {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml"}.get(ext) \
+            or mimetypes.guess_type(f"x{ext}")[0] or "application/octet-stream"
+
+    @classmethod
+    def model_unreadable_images(cls, html: str) -> list[str]:
+        """The ``<img>`` srcs in *html* that a grading model cannot read."""
+        return [src for src in cls._IMG_SRC_RE.findall(html or "")
+                if cls.image_mime_type(src) not in cls.MODEL_IMAGE_TYPES]
+
     @staticmethod
     def _extract_solution_images(solution_html: str, soln_pkg_path: str, xml_path: str, log) -> list[str]:
         """Extract images from solution HTML and return them as base64 data URIs.
@@ -1126,23 +1153,23 @@ class UnitParser:
           ``xml_path``.
 
         Files that cannot be found are skipped with a warning logged to
-        ``log``.
+        ``log``.  So is any image a model cannot read (an SVG, say: see
+        ``MODEL_IMAGE_TYPES``): it stays on the page, but sending it would fail
+        every grade of the question.  ``create_soln_pkg`` warns about these.
         """
-        _MIME_MAP = {
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".gif": "image/gif",
-            ".webp": "image/webp",
-            ".svg": "image/svg+xml",
-        }
-
-        srcs = re.findall(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\']', solution_html, re.IGNORECASE)
+        srcs = UnitParser._IMG_SRC_RE.findall(solution_html)
 
         data_uris: list[str] = []
         xml_dir = os.path.dirname(os.path.abspath(xml_path))
 
         for src in srcs:
+            mime_type = UnitParser.image_mime_type(src)
+            if mime_type not in UnitParser.MODEL_IMAGE_TYPES:
+                log.write(f"Warning: solution image {src[:80]} is {mime_type}, which a grading "
+                          "model cannot read; it is shown on the page but not sent for grading. "
+                          "Export it as PNG.\n")
+                continue
+
             # Already a data URI — use as-is.
             if src.startswith("data:"):
                 data_uris.append(src)
@@ -1160,9 +1187,6 @@ class UnitParser:
             if not os.path.isfile(file_path):
                 log.write(f"Warning: solution image not found, skipping: {file_path}\n")
                 continue
-
-            ext = os.path.splitext(file_path)[1].lower()
-            mime_type = _MIME_MAP.get(ext) or mimetypes.guess_type(file_path)[0] or "application/octet-stream"
 
             try:
                 with open(file_path, "rb") as fh:

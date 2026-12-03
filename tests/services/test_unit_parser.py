@@ -188,6 +188,33 @@ def test_solution_images_skips_missing_file(tmp_path: Path) -> None:
     # Relative-src question: image file is gone → empty list.
     assert unit["q_with_image"]["solution_images"] == []
 
+def test_solution_images_skip_svg_a_model_cannot_read(tmp_path: Path) -> None:
+    """An SVG figure is left out of what the model is sent, with a warning.
+
+    A model rejects the whole request over one image it cannot read, so
+    sending the SVG would fail every grade of the question.
+    """
+    import io
+
+    (tmp_path / "fig.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    shutil.copy2(RESOURCE_DIR / "soln_img.png", tmp_path / "fig.png")
+    html = ('<img src="fig.svg"/> <img src="fig.png"/> '
+            '<img src="data:image/svg+xml;base64,PHN2Zy8+"/>')
+    log = io.StringIO()
+
+    images = UnitParser._extract_solution_images(html, str(tmp_path), str(tmp_path / "u.xml"), log)
+
+    assert len(images) == 1 and images[0].startswith("data:image/png;base64,")
+    assert log.getvalue().count("is image/svg+xml, which a grading model cannot read") == 2
+    assert "Export it as PNG" in log.getvalue()
+
+
+def test_model_unreadable_images_names_only_unreadable_srcs() -> None:
+    html = ('<img src="/pkg_assets/a/fig.svg"> <img src="b.PNG"> <img src="c.jpg"> '
+            '<img src="d.webp"> <img src="data:image/gif;base64,R0"> <img src="e.bmp">')
+    assert UnitParser.model_unreadable_images(html) == ["/pkg_assets/a/fig.svg", "e.bmp"]
+
+
 def _unit_with_display_text(display_text: str, *, part: str = "a") -> str:
     return f"""<unit id="u" title="U" version="1.0">
   <question qtag="Q">

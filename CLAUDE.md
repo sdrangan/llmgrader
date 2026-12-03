@@ -385,6 +385,8 @@ the column and the dialog alike.
 
 Courses are defined as **XML files** validated against `llmgrader/schemas/unit.xsd` (questions/solutions/rubrics) and `llmgrader/schemas/llmgrader_config.xsd` (course metadata and unit references). `UnitParser` handles schema validation, CDATA cleaning, and line-number mapping for error reporting.
 
+Solution figures are sent to the grading model as data URIs, and a model rejects the whole request over one image it cannot read. So `UnitParser._extract_solution_images` sends only `MODEL_IMAGE_TYPES` (PNG, JPEG, GIF, WebP): an SVG still shows on the page but is left out of grading with a logged warning, and `create_soln_pkg` names each one at build time. Student images need no check; the browser re-encodes them as JPEG.
+
 `PromptBuilder` selects from several prompt templates depending on grading mode: `partial_multi_all`, `partial_multi_single`, `partial_single`, and binary-credit equivalents.
 
 ### MCP server
