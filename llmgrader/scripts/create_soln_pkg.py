@@ -50,6 +50,31 @@ def directory_is_empty(directory_path: Path) -> bool:
     return not any(directory_path.iterdir())
 
 
+def unreadable_solution_images(output_dir: Path, unit_files: list[str]) -> list[str]:
+    """Warnings for solution figures a grading model cannot read, such as SVG.
+
+    The portal shows them but leaves them out of grading (see
+    ``UnitParser.MODEL_IMAGE_TYPES``), so the grader never sees the figure.
+    A warning, not an error: the package still works, the figure just does
+    not help grade.
+    """
+    warnings = []
+    for unit_file in unit_files:
+        try:
+            questions = ET.parse(output_dir / unit_file).getroot().iter('question')
+        except (ET.ParseError, OSError):
+            continue  # validation has already reported it
+        for question in questions:
+            for src in UnitParser.model_unreadable_images(question.findtext('solution', '')):
+                warnings.append(
+                    f"Warning: {unit_file}, '{question.get('qtag')}': solution image {src} "
+                    f"is {UnitParser.image_mime_type(src)}, which a grading model cannot read. "
+                    "It is shown on the page but not sent for grading; export it as PNG.")
+    if warnings:
+        warnings.append("")
+    return warnings
+
+
 def main():
     # Parse command-line arguments
     parser = argparse.ArgumentParser(
@@ -176,6 +201,9 @@ def main():
         print(f"    Source: {source_path}")
         print(f"    Destination: {dest_filename}")
         print()
+
+    for line in unreadable_solution_images(output_dir, [dest for _, _, dest in copied_files]):
+        print(line)
 
     assets_elem = root.find('assets')
     if assets_elem is not None:

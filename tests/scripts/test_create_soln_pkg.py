@@ -64,6 +64,26 @@ def _run_main(monkeypatch, config_path: Path) -> int:
     return create_soln_pkg_main()
 
 
+def test_package_warns_about_a_solution_figure_a_model_cannot_read(
+        tmp_path: Path, monkeypatch, capsys) -> None:
+    """An SVG solution figure is named at build time: the portal shows it but
+    cannot send it for grading.  A warning, so the build still succeeds."""
+    source = _build_source_repo(tmp_path, with_images=False)
+    unit_xml = source / "unit1" / "unit_good.xml"
+    unit_xml.write_text(
+        unit_xml.read_text(encoding="utf-8").replace(
+            "<solution><![CDATA[",
+            '<solution><![CDATA[<img src="/pkg_assets/unit1_good_images/fig.svg"/>', 1),
+        encoding="utf-8")
+
+    assert _run_main(monkeypatch, source / "llmgrader_config.xml") == 0
+
+    out = capsys.readouterr().out
+    assert "unit1_good.xml, 'q_partial'" in out
+    assert "fig.svg is image/svg+xml" in out
+    assert out.count("Warning: unit1_good.xml") == 1
+
+
 # ---------------------------------------------------------------------------
 # Tests – packaging without images (backward-compatibility)
 # ---------------------------------------------------------------------------
