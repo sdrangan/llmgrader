@@ -14,9 +14,21 @@ answer. The grades and feedback go back to students through a second
 Gradescope assignment.
 
 {: .warning }
-This is new. Parsing has been tested on synthetic scans, and grading and
-release have been tested with a stand-in grader. Neither has yet been run on
-a real class's exam. Check each step's output before going on to the next.
+This is new. Parsing and grading have been run on one real class's final
+(Fall 2026); release has been tested only with a stand-in grader. Check each
+step's output before going on to the next.
+
+## Doing this with an agent
+
+Each step can be run by a coding agent working on your computer, using the
+`llmgrader-scanned-exams` skill ([installing skills](../agent/skills.md)). You
+ask for an outcome, such as "parse the exams in this export" or "grade
+problem 2 on three exams". The agent runs the commands and reads their
+reports, and stops for you before anything costs money, before anything
+reaches students, and at every judgment: whether a split is right, whether a
+grade is fair, whether a rubric should change. It never looks at a student's
+pages; you do, in the review page and the cards. Each step's page starts with
+what to ask and where it stops.
 
 ## Terms
 
@@ -117,6 +129,39 @@ Setting up the GS exam feedback assignment is also manual, once per exam.
   The autograder removes that block before Gradescope displays anything.
 - **No portal records.** Grading writes no submission rows to the portal's
   database.
+
+### When an agent runs the steps
+
+The agent works from anonymized text; the instructor looks at the pages. The
+skill gives the agent these rules:
+
+- **Local agent only.** Never a cloud session: the scans stay on your
+  machine.
+- **What it may read**, as text: the output of `llmgrader_exam`;
+  `exam.json`; `scan_report.csv`; `overrides.csv`; `anon/exam_index.csv`
+  (anonymous id to Gradescope submission number, no names); each exam's
+  `split.json`, `route.json` and `layout.json`; and `grades/<id>.json`.
+- **What it never opens**: `private/`; the Gradescope export, whose metadata
+  file has every name; any scan, page image or PDF; `review.html` and
+  `cards.html`, which embed the pages; and the feedback zips, which name their
+  students. It gives you the path of a review page or card to open yourself,
+  and does not attach one to the conversation unless you ask it to, after
+  being told that this sends the pages off your machine.
+- **No identifying text repeated.** If something it reads seems to name a
+  student, such as a name in a grade's evidence or a page flagged as carrying
+  a name, it tells you the anonymous id and the page and does not repeat
+  what it saw. It never asks who an anonymous id is.
+- **Student text stays in the work directory.** No evidence or answers in
+  notes, commits, issues or the course repository. A rubric edit it proposes
+  may describe a kind of answer, not quote one student's.
+- **The work directory stays outside any git repository.** The agent
+  refuses to create it inside one.
+
+What this means for students: the grades' evidence and feedback quote what
+students wrote, transcribed by the grading model, with no name attached.
+When the agent reads them, for instance to help you tune a rubric, that text
+goes to the agent's model provider as well as OpenAI. Students' handwriting
+and pages do not, as long as the rules hold.
 
 ## Install
 

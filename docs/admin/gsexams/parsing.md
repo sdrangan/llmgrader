@@ -18,13 +18,47 @@ need:
   `exams/final/final_exam_duplex.pdf`, with its page map checked;
 - the Gradescope exam assignment, with every scan matched to a student.
 
+## Ask the agent
+
+First export the scans from Gradescope ([step 1](#1-export-the-scans-from-gradescope)
+below; that part is yours). Then, in your course repository:
+
+> Parse the exams in ~/exams/final-export for exams/final/final.xml and show
+> me anything flagged.
+
+The agent settles the paths, making sure the work directory is outside any
+git repository, and strips the covers. It shows you the cost of the split
+before running it. After the split it summarizes the flags from the scan
+report and gives you the review page to open. It never opens a scan, a page
+image or the private roster; see [Privacy](./index.md#privacy).
+
+## Where it stops for you
+
+1. **Before the split**: the paths it used, anything the cover stripper
+   refused or warned about, and the split's dry run (exams, pages, estimated cost) -- you decide
+   whether to run it, on all exams or a few.
+2. **After the split**: the flags by exam and problem, and the path of
+   `review.html` -- you check the pages and say where any misplaced page
+   belongs. The agent writes your corrections into `overrides.csv` and
+   re-splits (free; the model's answers are cached), until you accept the
+   split.
+
+## What to check yourself
+
+- Every refused scan, in Gradescope: the agent can't look at it.
+- Every flagged exam on the review page: are its pages where you would put
+  them?
+- A few unflagged exams: each problem shows that problem and the student's
+  own writing.
+- Any page flagged as possibly carrying a name, before grading.
+
+## Doing it by hand
+
 In the commands below, `<unit>` is the unit file, `<template>` is the duplex
 template, `<export>` is the unzipped Gradescope export, and `<work>` is a new
 working directory.
 
----
-
-## 1. Export the scans from Gradescope
+### 1. Export the scans from Gradescope
 
 In the Gradescope exam assignment, go to **Review Grades** and click
 **Export Submissions**. Gradescope emails or downloads a zip
@@ -37,7 +71,7 @@ any git repository. It contains:
 
 The names come from that file, not from the cover page.
 
-## 2. Strip the covers
+### 2. Strip the covers
 
 Choose a working directory for this exam. Put it next to the export, not in
 a repository: it will hold the students' work and the private roster.
@@ -102,7 +136,7 @@ by file name too.
 **Re-running `strip`** is safe. A student keeps the anonymous id they had
 before, so later steps don't lose track of anyone.
 
-## 3. Split into questions
+### 3. Split into questions
 
 ```
 llmgrader_exam split --work <work> --dry-run     # free: counts the pages, estimates the cost
@@ -175,7 +209,7 @@ pages go where they were printed, a sheet the student added goes with the
 page before it, and writing on the extra pages is flagged on every problem
 (`--extra attach` also gives those pages to every problem).
 
-## 4. Check the split
+### 4. Check the split
 
 Before any grading, look at the result:
 
@@ -199,7 +233,7 @@ llmgrader_exam status --work <work>
 
 This prints how far the exam has got: anonymized, split, graded, released.
 
-### The scan report
+#### The scan report
 
 `split` also writes `<work>/scan_report.csv`: one row per exam and problem,
 plus one row per exam for flags about the whole exam, with the scan pages
@@ -218,7 +252,7 @@ with a note telling the model the answer may be incomplete, so its feedback
 says so rather than marking the missing part wrong. Every grade records its
 scan status.
 
-### Correcting the split
+#### Correcting the split
 
 Where a page went to the wrong problem, say where it goes in
 `<work>/overrides.csv`. `split` creates it the first time, with just a
