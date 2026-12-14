@@ -449,6 +449,15 @@ def _place_routed(layout: Layout, routing: Routing, result: SplitResult, by_numb
     front: list[int] = []                 # the problems of the last printed page
     for p in layout.pages:
         r = routing.for_scan(p.scan)
+        if r is None and p.printed and not p.any_ink and (p.cv_recall or 0) >= MATCH_WEAK:
+            # A printed page with too little ink to show the router (an answer
+            # page prints one short line), matched to its template: it is
+            # there, unwritten. It goes to its own problem, as every printed
+            # page does, so an unanswered problem is blank, not missing.
+            seen.setdefault(p.cv_printed, []).append(p.scan)
+            _keep(keep, shared, by_number, p, list(p.questions))
+            front = list(p.questions)
+            continue
         if r is None:
             if p.any_ink and p.image:
                 result.flags.append(f"the router gave no answer for scan page {p.scan}; placed by position")

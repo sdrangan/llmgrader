@@ -38,13 +38,13 @@ PAGES = [
 ]
 
 
-def draw_template(path: Path) -> Path:
+def draw_template(path: Path, pages: list[list[str]] = PAGES) -> Path:
     from llmgrader.scripts.create_qfile import write_duplex_pdf
 
     one_sided = path.with_name(path.stem + "_onesided.pdf")
     doc = pymupdf.open()
-    n = len(PAGES)
-    for k, lines in enumerate(PAGES, start=1):
+    n = len(pages)
+    for k, lines in enumerate(pages, start=1):
         page = doc.new_page(width=612, height=792)
         y = 90
         for line in lines:
