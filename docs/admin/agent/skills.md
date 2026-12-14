@@ -8,8 +8,9 @@ has_children: false
 # LLM Grader Skills
 
 A **skill** is a written procedure an agent loads when you ask for a task it
-covers. The skills are part of LLM Grader, not of any course. They come with
-it, are versioned with it, and work in every course you open.
+covers. The skills are written and versioned as part of LLM Grader, and you
+install a copy into each course repository that uses them. Your other
+projects never see them.
 
 ## Skills that ship
 
@@ -24,27 +25,38 @@ pages describe the manual path.
 
 ## Install
 
-In the Python environment where LLM Grader is installed:
+In your course repository, using the Python environment where LLM Grader is
+installed:
 
 ```
+cd hwdesign-soln
 llmgrader_agent_setup --list     # what ships and what is installed; changes nothing
 llmgrader_agent_setup            # install or update
+git add .claude/skills
+git commit -m "LLM Grader skills"
 ```
 
-This copies the skills into `~/.claude/skills/` (on Windows,
-`%USERPROFILE%\.claude\skills\`), where Claude Code finds them in every
-workspace. Open sessions pick them up. If one doesn't appear, run
-`/reload-skills` in the agent.
+This copies the skills into the course's `.claude/skills/`, where Claude
+Code finds them whenever it works in that repository. Open sessions pick
+them up. If one doesn't appear, run `/reload-skills` in the agent.
+
+**Commit them with the course.** That way:
+
+- a TA who clones the course gets the same skills;
+- a cloud session working on the repository sees them;
+- the skills stay matched to the course until you choose to update.
 
 `--target <dir>` installs into another skills directory instead, for
-example an agent other than Claude Code.
+example one an agent other than Claude Code reads.
 
 ## Update after updating LLM Grader
 
 The skills describe the commands of the LLM Grader you have installed. After
-`git pull` on LLM Grader, run `llmgrader_agent_setup` again. It updates the
-skills that changed, adds new ones and removes retired ones, and leaves any
-other skills in the directory alone.
+`git pull` on LLM Grader, run `llmgrader_agent_setup` again in the course
+repository. It updates the skills that changed, adds new ones and removes
+retired ones, and leaves any other skills in the directory alone. Review the
+diff before committing it: it shows exactly what changed in how the agent
+will work.
 
 ## Don't edit the installed copy
 
@@ -58,8 +70,10 @@ repository and reinstall. If a skill does something wrong, that's a bug in
 LLM Grader, so report it there. A local fix would be lost at the next
 install.
 
-## Don't commit them to a course
+## Your course's own instructions
 
-The skills belong to LLM Grader, so they don't go in your course
-repository. If you install into a directory inside a git repository,
-`llmgrader_agent_setup` says so.
+The LLM Grader skills are generic: they know how to run the tools, not how
+your course does things. Put the course's particulars in its own `CLAUDE.md`:
+where exam work directories go, which exam file is this term's, your rubric
+habits. A course can also have skills of its own in `.claude/skills/`. The
+installer leaves any skill it didn't install alone.

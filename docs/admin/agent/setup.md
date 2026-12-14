@@ -22,7 +22,8 @@ Then:
    pip install -e ".[exams]"
    ```
 
-2. **Install the skills.** In that environment, run:
+2. **Install the skills into your course repository.** In that environment,
+   run this in the course folder and commit the result:
 
    ```
    llmgrader_agent_setup
@@ -72,8 +73,8 @@ gives the same pairing.
 The agent asks before running a command it hasn't been allowed to run. You
 can pre-allow the commands that are free and only read or report, so that
 you're only asked about the ones that cost money or change something. Add
-this to `~/.claude/settings.json` (on Windows,
-`%USERPROFILE%\.claude\settings.json`):
+this to the course repository's `.claude/settings.json`. Committed beside the
+skills, it applies to anyone working on the course:
 
 ```json
 {
@@ -116,10 +117,10 @@ independent check.
   documentation for where it reads `SKILL.md` skills. `llmgrader_agent_setup
   --target <dir>` installs them into another directory.
 - **Cloud agents** (Claude Code on the web, other hosted sandboxes) work on a
-  copy of a GitHub repository, not on your machine. They don't see skills
-  installed in your home directory. They are fine for editing course content
-  in a repository. **Never use them for scanned exams**, because student work
-  must stay on your machine.
+  copy of a GitHub repository, not on your machine. They see the skills
+  committed in the course repository and are fine for editing course
+  content. **Never use them for scanned exams**, because student work must
+  stay on your machine.
 
 ## The authoring MCP server
 

@@ -1,8 +1,9 @@
 # llmgrader agent skills
 
-Each directory here holding a `SKILL.md` is one skill. `llmgrader_agent_setup`
-copies them into `~/.claude/skills/` (or `--target`). That copy is generated,
-so edit the skills here.
+Each directory here holding a `SKILL.md` is one skill. `llmgrader_agent_setup`,
+run in a course repository, copies them into its `.claude/skills/` (or
+`--target`) to be committed there. That copy is generated, so edit the skills
+here.
 
 The conventions every skill follows are Part 1 of `plans/agent_guides.md`:
 naming (`llmgrader-<workflow>`), shape (an overview plus one file per phase),

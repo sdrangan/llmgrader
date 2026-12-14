@@ -44,7 +44,7 @@ llmgrader_exam grade --work W --sample 3 --question 1 [--stale]   # nested sampl
 llmgrader_exam card --work W --sample 3 --question 1   # cards.html: points lost first, pages embedded
 pytest tests/exams        # synthetic scans; no model calls
 
-# Install the agent skills into ~/.claude/skills (--list changes nothing)
+# Install the agent skills into a course repo's .claude/skills (run there; --list changes nothing)
 llmgrader_agent_setup
 
 # Have a model answer a unit blind, as a rubric stress test (--dry-run is free)
@@ -302,9 +302,11 @@ wrapped at 80, pages embedded as PNG data URIs (a PDF only downloads).
 
 The admin guide is agent-first (`plans/agent_guides.md`, `docs/admin/agent/`).
 Skills ship in `llmgrader/agent/skills/<name>/` as package data, and
-`llmgrader_agent_setup` (`llmgrader/agent/install.py`) copies them into
-`~/.claude/skills/`. They belong to LLM Grader, never to a course. The copy
-is generated: a manifest of file hashes beside it lets a rerun update an
+`llmgrader_agent_setup` (`llmgrader/agent/install.py`), run in a course
+repo, copies them into its `.claude/skills/` to be committed there. That way
+only course repos carry them, and TAs and cloud sessions get them with a
+clone. The source is LLM Grader's; never edit the copy. The copy is
+generated: a manifest of file hashes beside it lets a rerun update an
 untouched skill, and makes it refuse one edited in place or not installed by
 it. All refusals are found before anything is written.
 

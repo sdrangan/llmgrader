@@ -1,9 +1,11 @@
 """Install llmgrader's agent skills into a skills directory.
 
 The skills are part of llmgrader, not of a course: their source is
-``llmgrader/agent/skills/<name>/`` and they are copied into a directory an
-agent reads skills from -- by default the user's ``~/.claude/skills``, so
-they are available in every workspace. The copy is generated. A manifest in
+``llmgrader/agent/skills/<name>/``. They are copied into the course
+repository's ``.claude/skills`` (the current directory by default) and
+committed with it, so only course repos carry them, a TA or a cloud session
+gets them with a clone, and an update shows up as a diff. The copy is
+generated. A manifest in
 the target records what was installed and a hash of every file, so a rerun
 updates a copy nobody touched, refuses one that was edited by hand or that
 llmgrader did not install, and removes a skill llmgrader no longer ships.
@@ -42,7 +44,8 @@ def shipped_skills_dir() -> Path:
 
 
 def default_target() -> Path:
-    return Path.home() / ".claude" / "skills"
+    """The current workspace's project skills: only course repos carry them."""
+    return Path.cwd() / ".claude" / "skills"
 
 
 def llmgrader_version() -> str:

@@ -158,6 +158,17 @@ def test_no_skills_shipped_is_not_an_error(dirs, capsys):
     assert "No skills ship" in capsys.readouterr().out
 
 
+def test_default_target_is_the_current_workspace(dirs, tmp_path, monkeypatch):
+    source, _ = dirs
+    make_skill(source, "llmgrader-a")
+    course = tmp_path / "course"
+    course.mkdir()
+    monkeypatch.chdir(course)
+
+    assert llmgrader_agent_setup.main(["--source", str(source)]) == 0
+    assert (course / ".claude" / "skills" / "llmgrader-a" / "SKILL.md").is_file()
+
+
 def test_shipped_skills_follow_the_naming_convention():
     for name, path in install.find_skills(install.shipped_skills_dir()).items():
         assert name.startswith("llmgrader-"), name

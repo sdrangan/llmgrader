@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Install llmgrader's agent skills where a coding agent will find them.
 
-    llmgrader_agent_setup                 # into ~/.claude/skills, for every workspace
+    cd <course repo>
+    llmgrader_agent_setup                 # into ./.claude/skills; commit it with the course
     llmgrader_agent_setup --list          # what ships, and what is installed
     llmgrader_agent_setup --target DIR    # another skills directory
 
@@ -45,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--target",
         type=Path,
         default=None,
-        help="Skills directory to install into. Default: ~/.claude/skills (every workspace).",
+        help="Skills directory to install into. Default: ./.claude/skills -- run it in the course repo.",
     )
     parser.add_argument(
         "--source",
@@ -62,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _tracked_by_git(path: Path) -> bool:
+def _inside_git(path: Path) -> bool:
     try:
         done = subprocess.run(
             ["git", "-C", str(path), "rev-parse", "--is-inside-work-tree"],
@@ -107,11 +108,12 @@ def main(argv: list[str] | None = None) -> int:
         f"Done: {changed} changed. Claude Code picks the skills up in open sessions; "
         "if one doesn't appear, run /reload-skills."
     )
-    if target.exists() and _tracked_by_git(target):
-        print(
-            f"Note: {target} is inside a git repository. The skills are llmgrader's, "
-            "not the course's; usually they are not committed there."
-        )
+    if changed:
+        if _inside_git(target):
+            print(f"Review and commit {target} with the course.")
+        else:
+            print(f"Note: {target} is not in a git repository. Run this in your course repo "
+                  "so the skills are committed with it.")
     return 0
 
 

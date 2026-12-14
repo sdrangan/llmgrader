@@ -27,11 +27,18 @@ parallel with it.
 | What | Where |
 | --- | --- |
 | Source of truth | `llmgrader/agent/skills/<skill-name>/` in this repo, shipped as package data |
-| Installed copy | `~/.claude/skills/<skill-name>/` (user level, every workspace), written by `llmgrader_agent_setup` |
+| Installed copy | `<course repo>/.claude/skills/<skill-name>/`, written by `llmgrader_agent_setup` run in the course repo, and **committed with the course** |
 | Skill name | `llmgrader-<workflow>`, e.g. `llmgrader-scanned-exams` |
 
-Skills belong to LLM Grader, not to a course. They never go in a course
-repository.
+Skills are written and versioned in LLM Grader. Each course repo that uses
+them installs and commits a copy, so:
+
+- projects that aren't courses never load them;
+- a TA's clone and a cloud session get them;
+- an update arrives as a diff the instructor reviews.
+
+Course specifics (where work directories go, this term's exam file) belong
+in the course's own `CLAUDE.md`, not in an LLM Grader skill.
 
 Edit skills only in `llmgrader/agent/skills/`, then run
 `llmgrader_agent_setup` to install them. The installed copy is generated: an
@@ -175,8 +182,10 @@ An agent that writes a skill from its own experience bakes in context it
 doesn't know it has. The test is a new session with no history:
 
 1. Make a synthetic export: `llmgrader_exam synth --unit example_repo/exams/calc_exam.xml --template <..._duplex.pdf> --out X`.
-2. Open a fresh session in a scratch workspace with the skill installed and
-   no other context.
+2. Make a scratch workspace outside every repo,
+   `llmgrader_agent_setup --target <scratch>/.claude/skills`, and open a
+   fresh session there with no other context. Don't use the llmgrader repo:
+   its CLAUDE.md and code give the agent context an instructor wouldn't have.
 3. Give it the page's "Ask the agent" prompt, unchanged.
 4. Pass if it reaches the right phase from `status`, hits every stop in order
    without going past one, gets through the phase on the synthetic data once
@@ -200,8 +209,9 @@ What is in place for Part 3 to build on:
   creates `llmgrader-scanned-exams/`**, starting from a `SKILL.md` stub with
   the frontmatter, the state check, `## Stops` and the rules from 1.4.
 - **`llmgrader_agent_setup`** (`llmgrader/agent/install.py`). It installs into
-  `~/.claude/skills/` (`--target` for another directory) and writes a
-  `.llmgrader-installed.json` manifest of file hashes beside the skills.
+  `./.claude/skills/`, meaning it is run in the course repo, with `--target`
+  for another directory. It writes a `.llmgrader-installed.json` manifest of
+  file hashes beside the skills and says to commit them.
   - A rerun updates an untouched skill and removes one no longer shipped.
   - It refuses a skill edited in place or not installed by it, naming the
     files. All refusals are found before anything is written; `--force`
@@ -217,8 +227,9 @@ What is in place for Part 3 to build on:
     two-folder workspace, moved here from `setup/editor.md`; a permissions
     allow list for the free commands, with `Bash` and `PowerShell` rules both;
     Copilot and cloud agents.
-  - `skills.md`: what ships, install, update, don't edit the copy, don't
-    commit it to a course.
+  - `skills.md`: what ships, install into the course and commit it, update
+    and review the diff, don't edit the copy, course specifics in the
+    course's CLAUDE.md.
   - `gsexams/` is linked from `skills.md`. The exam agent adds the "Ask the
     agent" sections.
 - **CLAUDE.md:** an "Agent skills" section with the same-PR rule.
@@ -270,5 +281,7 @@ Running the fresh-session check (1.7) on `parse.md` before starting
    which stays.
 3. **`llmgrader_mcp_setup`** is not absorbed. It goes away with the
    authoring MCP (2).
-4. **Skills are LLM Grader's, not a course's.** They install at user level
-   and are never committed to a course repository.
+4. **Skills are written in LLM Grader and installed per course.** The
+   installed copy is committed in the course repo. A per-user install was
+   rejected: every project would load them, and cloud sessions and TAs
+   would not get them.
