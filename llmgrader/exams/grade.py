@@ -148,6 +148,12 @@ def plan(work: WorkDir, unit: UnitQuestions, *, model: str | None = None, regrad
             run.tasks.append(GradeTask(anon_id, q.number, q.qtag,
                                        [work.split / anon_id / name for name in q.images], chosen,
                                        q.grader_note, q.status, list(q.flags)))
+    # One problem at a time, every student: consecutive calls then share the
+    # whole text prompt (instructions, rubric, question, solution, notes; the
+    # student's part is only the images, at the end), which the provider's
+    # prompt cache bills at a discount.  Student by student, no two
+    # neighbouring calls would share it.
+    run.tasks.sort(key=lambda task: (task.number, task.anon_id))
     return run
 
 
