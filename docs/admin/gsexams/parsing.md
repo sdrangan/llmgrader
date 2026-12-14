@@ -1,7 +1,7 @@
 ---
 title: Parsing the Exams
 parent: Grading Scanned Exams
-nav_order: 1
+nav_order: 2
 ---
 
 # Parsing the Exams
@@ -10,12 +10,13 @@ This page takes you from a Gradescope exam assignment full of scans to one
 set of pages per question per student, with no names on them. Nothing here
 calls a model or costs money, and nothing leaves your machine.
 
-You will need:
+It starts where [Creating and Scanning the Exam](./create.md) ends. You will
+need:
 
 - the exam's **unit file**, for example `exams/final/final.xml`;
-- the **duplex template** that the exam was printed from, for example
-  `exams/final/final_exam_duplex.pdf` (see step 1);
-- the Gradescope exam assignment, with every paper scanned in.
+- the **duplex template** the exam was printed from, for example
+  `exams/final/final_exam_duplex.pdf`, with its page map checked;
+- the Gradescope exam assignment, with every scan matched to a student.
 
 In the commands below, `<unit>` is the unit file, `<template>` is the duplex
 template, `<export>` is the unzipped Gradescope export, and `<work>` is a new
@@ -23,59 +24,7 @@ working directory.
 
 ---
 
-## 1. Make sure you have the template the exam was printed from
-
-The parser finds each question by matching the scans against the template,
-page by page. The template has to be the exam as printed: the same
-questions, on the same pages.
-
-For an exam you are about to print:
-
-```
-create_qfile --input <unit> --print exam --duplex
-```
-
-This writes `..._exam_duplex.pdf` and, beside it,
-`..._exam_pagemap.json`, which records which template page belongs to which
-question. Keep both, and don't edit the unit file's question text after
-printing (the rubric and solution can still change).
-
-For an exam that has already been printed, check the template before you
-start:
-
-- **If the unit file has changed since you printed,** regenerate the template
-  from the version you printed. For example:
-  `git log -- <unit>` to find the commit, then
-  `git show <commit>:<unit> > printed.xml` and
-  `create_qfile --input printed.xml --print exam --duplex`. Changes to the
-  rubric or solution don't move anything on the page. Changes to the
-  question text, a figure's size, or `<print>` settings can.
-- **Open the template beside one scanned exam** and check that each problem
-  starts on the same page in both.
-
-## 2. Check the page map
-
-```
-llmgrader_exam pagemap --unit <unit> --template <template>
-```
-
-This prints the problems and their pages, and writes `..._pagemap.json`
-beside the template if it was not there already:
-
-```
-final_exam_pagemap.json: 32 pages
-  Problem 1, Critical path: template pages [3, 4, 5, 6] (pages 2-3)
-  Problem 2, ...
-  cover [1, 2], extra [31, 32]
-```
-
-The *template pages* count every side of the duplex PDF, blank backs
-included. The *pages* in parentheses are the "Page n of N" numbers printed
-on the exam. Check them against the paper: every problem, its first and last
-page, and the extra pages at the end. If anything is wrong, stop here. The
-rest depends on it.
-
-## 3. Export the scans from Gradescope
+## 1. Export the scans from Gradescope
 
 In the Gradescope exam assignment, go to **Review Grades** and click
 **Export Submissions**. Gradescope emails or downloads a zip
@@ -88,7 +37,7 @@ any git repository. It contains:
 
 The names come from that file, not from the cover page.
 
-## 4. Strip the covers
+## 2. Strip the covers
 
 Choose a working directory for this exam. Put it next to the export, not in
 a repository: it will hold the students' work and the private roster.
@@ -114,8 +63,9 @@ Anonymized 26 of 26 scans into <work>\anon.
 The roster map is <work>\private\roster_map.csv: keep it private.
 ```
 
-**The scanner's extra pages.** Gradescope's scanning adds one page at the
-front of each scan and one at the back, and `strip` drops them. If your
+**The scanner's extra pages.** Scans may come with one extra page at the
+front and one at the back (the Fall 2026 final's did), and `strip` drops one
+of each by default. If your
 scans differ, pass `--scanner-lead` and `--scanner-trail` with the right
 counts (0 for none).
 
@@ -145,7 +95,7 @@ Gradescope and export again, or grade that student by hand.
 **Re-running `strip`** is safe. A student keeps the anonymous id they had
 before, so later steps don't lose track of anyone.
 
-## 5. Split into questions
+## 3. Split into questions
 
 ```
 llmgrader_exam split --work <work>
@@ -189,7 +139,7 @@ For each student, `<work>/split/<id>/` holds:
 `--dpi` sets the image resolution (default 110). `--only <id> ...` re-splits
 just those students.
 
-## 6. Check the split
+## 4. Check the split
 
 Before any grading, look at the result:
 

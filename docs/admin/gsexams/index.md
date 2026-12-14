@@ -49,8 +49,11 @@ only for scanning.
  9. Upload    GS exam feedback assignment              students see their feedback
 ```
 
-Steps 1–5 are in [Parsing the Exams](./parsing.md), and steps 6–9 are in
-[Grading and Returning Feedback](./grading.md).
+| Steps | Page |
+| --- | --- |
+| 1–2 | [Creating and Scanning the Exam](./create.md) |
+| 3–5 | [Parsing the Exams](./parsing.md) |
+| 6–9 | [Grading and Returning Feedback](./grading.md) |
 
 ## Key features
 
@@ -105,7 +108,7 @@ Setting up the GS exam feedback assignment is also manual, once per exam.
   scan's first page might still carry a name.
 - **Keep the work directory private.** Put it outside any git repository:
   the anonymous scans are still students' work, and `private/` holds the
-  roster. Steps 1–5 run entirely on your machine.
+  roster. Steps 3–5 run entirely on your machine.
 - **The feedback zips carry identity.** Each zip names its student, because
   the autograder needs that to check it is uploaded to the right account.
   The autograder removes that block before Gradescope displays anything.
