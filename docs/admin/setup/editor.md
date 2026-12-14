@@ -93,33 +93,10 @@ at once in a single window, which is the setup we recommend:
 The Explorer then shows both trees side by side, global search covers both, and
 the integrated terminal can `cd` between them.
 
-### Why Add `llmgrader` Even If You Never Edit It
-
-It is tempting to open only your course repo, since that is the only folder you
-will change.  Having `llmgrader` in the workspace is worth it anyway, especially
-if you use an AI agent:
-
-- **The agent can read real examples.**  `example_repo/` contains complete,
-	working unit XML -- multi-part questions, rubric groups, images, binary and
-	partial-credit grading.  An agent that can see those writes far better XML than
-	one working from a description of the format.
-- **The schemas are the ground truth.**  `llmgrader/schemas/unit.xsd` and
-	`llmgrader_config.xsd` define exactly what is valid.  An agent that reads them
-	will not invent elements that fail validation.
-- **The docs are in the same tree.**  Everything under `docs/` is searchable
-	alongside your content.
-
-The [MCP authoring server](./mcp_setup.md) covers much of this ground directly,
-and the two work well together: MCP tells the agent what the format *is*, while
-the repository shows it what good course content actually looks like.
-
-> **Treat `llmgrader` as read-only.** With both folders open, an agent may offer
-> to edit application source when it was only asked to fix your course content.
-> Unless you are working on the grader itself, keep your changes inside the course
-> folder -- it keeps `git pull` on `llmgrader` painless.
-
-If you *are* modifying the grader, the same two-folder workspace is what you
-want; the only difference is that edits to `llmgrader` are then intentional.
+Having `llmgrader` open even if you never edit it matters most when you
+work through an agent: it can read the examples and schemas. See
+[Setting Up an Agent](../agent/setup.md#open-the-course-and-llm-grader-together),
+which also explains why to treat `llmgrader` as read-only.
 
 Beyond the folder setup:
 
@@ -153,9 +130,7 @@ Any editor or IDE is acceptable if it gives you:
 Examples include PyCharm, Sublime Text, Notepad++, or a terminal-based editor
 such as Vim or Neovim.
 
-## Looking Ahead
+## Working Through an Agent
 
-In future versions, we expect to add more editor-assisted and agent-assisted
-workflows for creating XML questions, grading notes, and rubrics. For now, the
-main goal is simply to use an editor that makes structured text editing easy and
-safe.
+Most of this guide assumes you do the work through a coding agent in your
+editor. See [Working with an Agent](../agent/index.md).
