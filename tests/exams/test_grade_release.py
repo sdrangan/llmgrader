@@ -343,3 +343,36 @@ def test_released_feedback_carries_no_markdown_tables(graded, unit_questions, pa
     text, _, _ = build_results(split, work.split / anon_id, grades, unit_questions, page_map,
                                student={"name": "x", "email": "x@x", "sid": "1"})
     assert "Mostly right" in text and "| Part |" not in text and "Rubric evaluation" not in text
+
+
+# ------------------------------------------------- stale grades and samples
+
+def test_a_rubric_edit_makes_only_that_questions_grades_stale(graded, unit_questions, monkeypatch) -> None:
+    work, _, _ = graded
+    assert plan(work, unit_questions).stale == 0
+    assert not plan(work, unit_questions, stale=True).tasks          # nothing changed: nothing to redo
+
+    qtag = next(iter(unit_questions.questions))
+    question = dict(unit_questions.questions[qtag])
+    question["grading_notes"] = str(question.get("grading_notes") or "") + " Be lenient on units."
+    monkeypatch.setitem(unit_questions.questions, qtag, question)
+    unit_questions._shas.clear()
+
+    run = plan(work, unit_questions)
+    assert not run.tasks and run.stale > 0                          # reported, not regraded
+    redo = plan(work, unit_questions, stale=True)
+    assert redo.tasks and {t.qtag for t in redo.tasks} == {qtag}
+    assert len(redo.tasks) == run.stale
+    unit_questions._shas.clear()
+
+
+def test_a_larger_sample_holds_every_smaller_one() -> None:
+    from llmgrader.exams.workdir import ExamSelectError, WorkDir
+
+    ids = [f"x{k:06x}" for k in range(26)]
+    small, half, every = WorkDir.sample("3", ids), WorkDir.sample("50%", ids), WorkDir.sample("100%", ids)
+    assert len(small) == 3 and len(half) == 13 and every == ids
+    assert set(small) <= set(half) <= set(every)
+    assert WorkDir.sample("3", ids) == small                           # fixed, not random per run
+    with pytest.raises(ExamSelectError):
+        WorkDir.sample("half", ids)

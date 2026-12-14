@@ -34,9 +34,11 @@ paid for. Useful options:
 | Option | Does |
 | --- | --- |
 | `--exam <id> ...` | Grade only these exams: any part of the file name or anonymous id. Start with two or three. |
+| `--sample <n>` | Grade a fixed pseudo-random sample: `3` exams, or a share such as `50%`. A larger sample always holds every smaller one. |
 | `--question <n> ...` | Grade only these problems. |
 | `--max-calls <n>` | Refuse a run with more calls than this. |
-| `--regrade` | Grade again what is already graded. |
+| `--stale` | Grade again only what was graded before its question or rubric last changed. |
+| `--regrade` | Grade again everything selected, changed or not. |
 | `--jobs <n>` | Calls run in parallel (default 4). |
 
 The API key comes from `OPENAI_API_KEY`, or from `--api-key`.
@@ -65,13 +67,24 @@ point adjustment (step 4).
 
 ### Tuning a rubric on a few exams
 
-Before grading the whole class, grade one problem on a few exams and read
-their cards:
+Grade one problem at a time across students, not one student at a time.
+Start with a few exams, grow the sample, then grade everyone:
 
 ```
-llmgrader_exam grade --work <work> --exam 124 568 --question 3
-llmgrader_exam card  --work <work> --exam 124 568 --question 3
+llmgrader_exam grade --work <work> --sample 3 --question 3
+llmgrader_exam card  --work <work> --sample 3 --question 3
+# edit the rubric, then regrade only what the edit changed:
+llmgrader_exam grade --work <work> --sample 3 --question 3 --stale
+# when the cards look fair, grow the sample: only the new exams are graded
+llmgrader_exam grade --work <work> --sample 50% --question 3
+llmgrader_exam grade --work <work> --question 3
 ```
+
+Each grade records a fingerprint of the prompt it was graded with: the
+question, solution, grading notes and rubric. A plain `grade` grades only
+what is missing, and reports how many grades are from an older rubric.
+`--stale` regrades exactly those. A card shows an "older rubric" badge on
+them.
 
 `cards.html` holds one card per exam and problem. Each card shows:
 

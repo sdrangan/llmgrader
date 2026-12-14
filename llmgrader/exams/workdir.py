@@ -125,6 +125,24 @@ class WorkDir:
                                   f"{'it' if len(unmatched) == 1 else 'them'}")
         return sorted(chosen)
 
+    @staticmethod
+    def sample(spec: str, ids: list[str]) -> list[str]:
+        """``--sample``: *spec* exams (``3``) or a share of them (``50%``), in a
+        fixed pseudo-random order by anonymous id -- so a larger sample always
+        holds a smaller one, and growing it grades only the exams it adds."""
+        import hashlib
+        import math
+
+        spec = str(spec).strip()
+        try:
+            n = math.ceil(len(ids) * float(spec[:-1]) / 100) if spec.endswith("%") else int(spec)
+        except ValueError:
+            raise ExamSelectError(f"--sample {spec}: give a count (3) or a share (50%)") from None
+        if n < 1:
+            raise ExamSelectError(f"--sample {spec}: selects no exams")
+        order = sorted(ids, key=lambda i: hashlib.sha256(i.encode("utf-8")).hexdigest())
+        return sorted(order[:n])
+
     def anon_ids(self) -> list[str]:
         return sorted(p.stem for p in self.anon.glob("*.pdf"))
 

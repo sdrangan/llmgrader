@@ -26,7 +26,7 @@ import re
 from pathlib import Path
 
 from . import feedback
-from .grade import is_ungraded, read_grades
+from .grade import is_stale, is_ungraded, read_grades
 from .split import SplitResult
 from .workdir import WorkDir
 
@@ -129,11 +129,14 @@ def _item(row: feedback.RubricRow, *, cost: bool = False, evidence: bool = True)
             f"<span class='pts'>{right}</span></div>{ev}</div>")
 
 
-def card(anon_id: str, number: int, q, entry: dict | None, question_dict: dict, split_dir: Path) -> str:
-    """One problem of one exam."""
+def card(anon_id: str, number: int, q, entry: dict | None, question_dict: dict, split_dir: Path,
+         *, stale: bool = False) -> str:
+    """One problem of one exam.  *stale*: graded before the rubric last changed."""
     g = (entry or {}).get("grade") or {}
     anchor = f"{anon_id}-p{number}"
     status = f" <span class='status'>scan: {html.escape(q.status)}</span>" if q.status != "ok" else ""
+    if stale and not is_ungraded(entry):
+        status += " <span class='status'>older rubric: grade --stale</span>"
     model = html.escape((entry or {}).get("model", ""))
     out = [f"<div class='card' id='{anchor}'>"]
 
@@ -206,7 +209,8 @@ def write_cards(work: WorkDir, unit, *, exams: list[str] | None = None,
             score = ("&mdash;" if is_ungraded(entry)
                      else f"{_num(g.get('points') or 0)}/{_num(g.get('max_points') or 0)}")
             index.append(f"<a href='#{anon_id}-p{number}'>{anon_id} P{number} &middot; {score}</a>")
-            body.append(card(anon_id, number, q, entry, question_dict, work.split / anon_id))
+            body.append(card(anon_id, number, q, entry, question_dict, work.split / anon_id,
+                             stale=is_stale(entry, unit.prompt_sha(qtag))))
             count += 1
 
     path = out or (work.root / "cards.html")

@@ -104,6 +104,21 @@ def _select(work, tokens, ids=None) -> list[str]:
         sys.exit(str(exc))
 
 
+def _chosen(work, args) -> list[str]:
+    """The exams ``--exam`` or ``--sample`` picks among the split ones."""
+    from llmgrader.exams.workdir import ExamSelectError
+
+    ids = work.split_ids()
+    if getattr(args, "sample", None):
+        if args.exam:
+            sys.exit("Give --exam or --sample, not both.")
+        try:
+            return work.sample(args.sample, ids)
+        except ExamSelectError as exc:
+            sys.exit(str(exc))
+    return _select(work, args.exam, ids)
+
+
 # ----------------------------------------------------------------- commands
 
 
@@ -238,13 +253,18 @@ def cmd_grade(args) -> int:
 
     exam = Exam(Path(args.work))
     with _Unit(exam.unit) as unit:
-        run = plan(exam.work, unit, model=args.model, regrade=args.regrade,
-                   only=_select(exam.work, args.exam, exam.work.split_ids()),
-                   questions=args.question)
+        only = _chosen(exam.work, args)
+        if args.sample:
+            _say(f"Sample of {len(only)}: {' '.join(only)}")
+        run = plan(exam.work, unit, model=args.model, regrade=args.regrade, stale=args.stale,
+                   only=only, questions=args.question)
         pages = sum(len(t.images) for t in run.tasks)
         models = sorted({t.model for t in run.tasks})
         _say(f"{len(run.tasks)} grading calls ({pages} page images), {run.skipped} already graded; "
              f"model(s): {', '.join(models) or '-'}")
+        if run.stale:
+            _say(f"{run.stale} of the graded ones were graded before the question or rubric last "
+                 f"changed; --stale regrades them.")
         warned = [x for x in run.tasks if x.scan_status in ("check", "missing")]
         if warned:
             _say(f"Scan warnings on {len(warned)} of them (status check or missing; see "
@@ -291,8 +311,7 @@ def cmd_card(args) -> int:
     exam = Exam(Path(args.work))
     with _Unit(exam.unit) as unit:
         try:
-            path, n = write_cards(exam.work, unit,
-                                  exams=_select(exam.work, args.exam, exam.work.split_ids()),
+            path, n = write_cards(exam.work, unit, exams=_chosen(exam.work, args),
                                   questions=args.question,
                                   out=Path(args.out) if args.out else None)
         except FileNotFoundError as exc:
@@ -405,6 +424,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cost", action="store_true", help="print the estimate before grading")
     p.add_argument("--max-calls", type=int, default=None, help="refuse a run with more calls")
     p.add_argument("--regrade", action="store_true", help="grade again what is already graded")
+    p.add_argument("--stale", action="store_true",
+                   help="grade again only what was graded before its question or rubric changed")
+    p.add_argument("--sample", default=None, metavar="N",
+                   help="a fixed pseudo-random N exams (3) or share (50%%); a larger sample holds "
+                        "every smaller one, so growing it grades only the new exams")
     p.add_argument("--exam", nargs="+", default=None, metavar="ID",
                    help="only exams whose file name (submission id) or anonymous id contains one of "
                         "these, e.g. --exam 124 568; default: all")
@@ -420,6 +444,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--exam", nargs="+", default=None, metavar="ID",
                    help="only exams whose file name (submission id) or anonymous id contains one of "
                         "these, e.g. --exam 124 568; default: all")
+    p.add_argument("--sample", default=None, metavar="N",
+                   help="a fixed pseudo-random N exams (3) or share (50%%); a larger sample holds "
+                        "every smaller one, so growing it grades only the new exams")
     p.add_argument("--question", nargs="*", type=int, default=None, help="problem numbers; default: all")
     p.add_argument("--out", default=None, help="default: W/cards.html")
     p.set_defaults(fn=cmd_card)

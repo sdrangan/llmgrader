@@ -40,7 +40,8 @@ llmgrader_exam synth --unit example_repo/exams/calc_exam.xml --template <..._dup
 llmgrader_exam strip --export X --unit <exam.xml> --template <..._duplex.pdf> --work W
 llmgrader_exam split --work W [--exam 124 568]   # one cheap model call per exam; W/overrides.csv corrects it
 llmgrader_exam grade --work W --dry-run
-llmgrader_exam card --work W --exam 124 --question 1   # cards.html: points lost first, pages embedded
+llmgrader_exam grade --work W --sample 3 --question 1 [--stale]   # nested sample; --stale: rubric changed since
+llmgrader_exam card --work W --sample 3 --question 1   # cards.html: points lost first, pages embedded
 pytest tests/exams        # synthetic scans; no model calls
 
 # Have a model answer a unit blind, as a rubric stress test (--dry-run is free)

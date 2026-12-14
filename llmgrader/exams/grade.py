@@ -12,6 +12,11 @@ Grades are written per student to ``grades/<id>.json`` as they finish, so a
 re-run grades only what is missing (``regrade=True`` to redo them), and a
 crash or a stopped run loses nothing already paid for.
 
+Each grade records ``prompt_sha``, a fingerprint of the text prompt it was
+graded with -- question, solution, grading notes and rubric.  Editing the
+rubric changes it, so ``stale=True`` regrades exactly the grades the edit
+affects.  A grade from before the fingerprint counts as stale.
+
 Set-up follows ``llmgrader_test run``: storage is redirected to a temporary
 tree (``RunEnvironment``) so no portal submission rows are written, and a
 package is synthesized around a loose unit file.
@@ -20,6 +25,7 @@ package is synthesized around a loose unit file.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import threading
 import time
@@ -66,6 +72,7 @@ class GradeTask:
     note: str = ""            # split's grader_note: a page shared with another problem
     scan_status: str = "ok"   # split's: ok, check, missing or blank
     scan_flags: list[str] = field(default_factory=list)
+    prompt_sha: str = ""
 
     @property
     def student_text(self) -> str:
@@ -78,6 +85,7 @@ class GradeTask:
 class GradeRun:
     tasks: list[GradeTask] = field(default_factory=list)
     skipped: int = 0
+    stale: int = 0            # of the skipped, graded with a prompt that has since changed
     errors: list[str] = field(default_factory=list)
     estimate_usd: float | None = None
 
@@ -94,6 +102,11 @@ def is_ungraded(entry: dict | None) -> bool:
         return True
     g = entry.get("grade") or {}
     return g.get("result") == "error" and not g.get("rubric_eval")
+
+
+def is_stale(entry: dict | None, prompt_sha: str) -> bool:
+    """A grade made with a different prompt than the unit gives now."""
+    return bool(entry) and entry.get("prompt_sha") != prompt_sha
 
 
 def _data_uri(path: Path) -> str:
@@ -115,6 +128,7 @@ class UnitQuestions:
         self.questions = self.grader.units.get(self.unit_name) or {}
         if not self.questions:
             raise ExamGradeError(f"unit '{self.unit_name}' loaded no questions")
+        self._shas: dict[str, str] = {}
 
     def question(self, qtag: str) -> dict:
         try:
@@ -122,9 +136,19 @@ class UnitQuestions:
         except KeyError:
             raise ExamGradeError(f"qtag '{qtag}' is in the page map but not in the unit") from None
 
+    def prompt_sha(self, qtag: str) -> str:
+        """Fingerprint of the text prompt *qtag* is graded with: changes with the rubric."""
+        if qtag not in self._shas:
+            prompt, _ = self.grader.build_task_prompt(self.question(qtag), SCAN_NOTE)
+            self._shas[qtag] = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
+        return self._shas[qtag]
+
 
 def plan(work: WorkDir, unit: UnitQuestions, *, model: str | None = None, regrade: bool = False,
-         only: list[str] | None = None, questions: list[int] | None = None) -> GradeRun:
+         stale: bool = False, only: list[str] | None = None,
+         questions: list[int] | None = None) -> GradeRun:
+    """What to grade: what is ungraded, plus every grade with *regrade*, or
+    the grades made with an older prompt with *stale*."""
     from llmgrader.services.grader import preferred_model_for
     from llmgrader.services.models import DEFAULT_MODEL_SIMPLE
 
@@ -140,14 +164,19 @@ def plan(work: WorkDir, unit: UnitQuestions, *, model: str | None = None, regrad
         for q in split.questions:
             if questions and q.number not in questions:
                 continue
-            if not regrade and not is_ungraded(done.get(str(q.number))):
-                run.skipped += 1
-                continue
+            entry = done.get(str(q.number))
+            sha = unit.prompt_sha(q.qtag)
+            if not regrade and not is_ungraded(entry):
+                old = is_stale(entry, sha)
+                if not (stale and old):
+                    run.skipped += 1
+                    run.stale += old
+                    continue
             question_dict = unit.question(q.qtag)
             chosen = model or preferred_model_for(question_dict, q.qtag) or DEFAULT_MODEL_SIMPLE
             run.tasks.append(GradeTask(anon_id, q.number, q.qtag,
                                        [work.split / anon_id / name for name in q.images], chosen,
-                                       q.grader_note, q.status, list(q.flags)))
+                                       q.grader_note, q.status, list(q.flags), sha))
     # One problem at a time, every student: consecutive calls then share the
     # whole text prompt (instructions, rubric, question, solution, notes; the
     # student's part is only the images, at the end), which the provider's
@@ -200,7 +229,7 @@ def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str |
                      "full_explanation": "", "rubric_eval": None}
         entry = {"qtag": task.qtag, "model": task.model, "pages": len(task.images),
                  "seconds": round(time.time() - t0, 1), "scan_status": task.scan_status,
-                 "scan_flags": task.scan_flags, "grade": grade}
+                 "scan_flags": task.scan_flags, "prompt_sha": task.prompt_sha, "grade": grade}
         with lock:
             path = work.grades / f"{task.anon_id}.json"
             data = read_grades(path)
