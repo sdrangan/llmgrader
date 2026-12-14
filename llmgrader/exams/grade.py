@@ -88,6 +88,8 @@ class GradeRun:
     stale: int = 0            # of the skipped, graded with a prompt that has since changed
     errors: list[str] = field(default_factory=list)
     estimate_usd: float | None = None
+    #: What the calls of this run cost: (model, tokens in, tokens out), one per call.
+    spent: list[tuple[str, int, int]] = field(default_factory=list)
 
 
 def read_grades(path: Path) -> dict:
@@ -202,12 +204,38 @@ def estimate_cost(run: GradeRun, unit: UnitQuestions) -> float | None:
     return total
 
 
+def session_id(task: GradeTask) -> str:
+    """The key the grader's submission row is stored under, to read its tokens back."""
+    return f"exam:{task.anon_id}:{task.number}"
+
+
+def spent_usd(run: GradeRun) -> float | None:
+    """What this run's calls cost, from their token counts; None if any model is unpriced."""
+    from llmgrader.services.gradetests import price_call
+    from llmgrader.services.models import get_spec
+
+    total = 0.0
+    for model, tokens_in, tokens_out in run.spent:
+        spec = get_spec(model)
+        if spec is None:
+            return None
+        total += price_call(spec, tokens_in, tokens_out)[0]
+    return total
+
+
 def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str | None = None,
-            timeout: float = 120.0, jobs: int = 4, grade_fn=None, progress=None) -> None:
+            timeout: float = 120.0, jobs: int = 4, grade_fn=None, usage_fn=None, progress=None) -> None:
     """Grade every planned task.  *grade_fn* replaces the model call in tests:
-    ``grade_fn(question_dict, student_text, images, model) -> grade dict``."""
+    ``grade_fn(question_dict, student_text, images, model) -> grade dict``.
+    *usage_fn(session_id) -> dict* reads a call's token counts; by default
+    from the submission row the grader wrote in the run's own database."""
+    from llmgrader.services.gradetests import submission_usage
+
     work.grades.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()
+    if usage_fn is None:
+        usage_fn = (lambda sid: {}) if grade_fn is not None else \
+            (lambda sid: submission_usage(unit.grader.db_path, sid))
 
     def call(task: GradeTask) -> dict:
         question_dict = unit.question(task.qtag)
@@ -217,7 +245,7 @@ def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str |
         return unit.grader.grade(
             question_dict, task.student_text, part_label="all", unit_name=unit.unit_name, qtag=task.qtag,
             model=task.model, api_key=api_key, timeout=timeout, solution_images=images or None,
-            session_id=f"exam:{task.anon_id}:{task.number}",
+            session_id=session_id(task),
         )
 
     def one(task: GradeTask) -> None:
@@ -230,7 +258,12 @@ def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str |
         entry = {"qtag": task.qtag, "model": task.model, "pages": len(task.images),
                  "seconds": round(time.time() - t0, 1), "scan_status": task.scan_status,
                  "scan_flags": task.scan_flags, "prompt_sha": task.prompt_sha, "grade": grade}
+        usage = usage_fn(session_id(task)) or {}
+        if usage.get("tokens_in") is not None:
+            entry["tokens_in"], entry["tokens_out"] = usage["tokens_in"], usage.get("tokens_out") or 0
         with lock:
+            if "tokens_in" in entry:
+                run.spent.append((usage.get("model") or task.model, entry["tokens_in"], entry["tokens_out"]))
             path = work.grades / f"{task.anon_id}.json"
             data = read_grades(path)
             data["questions"][str(task.number)] = entry

@@ -42,6 +42,7 @@ llmgrader_exam split --work W [--exam 124 568]   # one cheap model call per exam
 llmgrader_exam grade --work W --dry-run
 llmgrader_exam grade --work W --sample 3 --question 1 [--stale]   # nested sample; --stale: rubric changed since
 llmgrader_exam card --work W --sample 3 --question 1   # cards.html: points lost first, pages embedded
+llmgrader_exam tally --work W --sample 3 --question 1  # who lost each rubric item: counts and ids, no evidence
 pytest tests/exams        # synthetic scans; no model calls
 
 # Install the agent skills into a course repo's .claude/skills (run there; --list changes nothing)

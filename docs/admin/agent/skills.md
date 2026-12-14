@@ -18,10 +18,11 @@ projects never see them.
 | --- | --- | --- |
 | `llmgrader-scanned-exams` | Parsing, grading and returning a scanned paper exam | [Grading Scanned Exams](../gsexams/index.md) |
 
-{: .note }
-The scanned-exam skill is being written alongside the feature. Skills for
-building a course package and for grading tests come next. Until then, those
-pages describe the manual path.
+The scanned-exam skill covers every step after printing: parsing the
+export, grading with rubric tuning, and release. Each step was checked in a
+fresh session on a synthetic exam. Skills for building a course package and
+for grading tests come next; until then, those pages describe the manual
+path.
 
 ## Install
 
