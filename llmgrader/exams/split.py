@@ -45,6 +45,7 @@ from .align import HAS_INK_FRACTION, MATCH_STRONG, MATCH_WEAK, has_ink, PageImag
 from .pagemap import ANSWER, BACK, EXTRA, QUESTION, PageMap
 from .route import (ADDED, ADDED_EXTRA, RoutePage, Routing, page_label, read_cache, route, sha_of,
                     write_cache)
+from .overrides import mentions_page, question_status, read_overrides, write_report
 from .workdir import WorkDir, read_scales
 
 DEFAULT_DPI = 110
@@ -63,6 +64,8 @@ class SplitQuestion:
     student_ink: float = 0.0
     flags: list[str] = field(default_factory=list)
     grader_note: str = ""
+    status: str = "ok"            # ok, check, missing or blank: see overrides.question_status
+    notes: list[str] = field(default_factory=list)   # what the instructor's overrides did
 
     @property
     def blank(self) -> bool:
@@ -80,6 +83,7 @@ class SplitResult:
     extra_images: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
     routed_by: str = ""          # the router's model, "" when placed by position only
+    notes: list[str] = field(default_factory=list)
 
     def question(self, number: int) -> SplitQuestion:
         return next(q for q in self.questions if q.number == number)
@@ -304,7 +308,7 @@ def _problems(ns: list[int]) -> str:
 
 
 def assemble(layout: Layout, out_dir: Path, anon_pdf: Path, routing: Routing | Exception | None = None,
-             *, extra: str = EXTRA_FLAG) -> SplitResult:
+             *, extra: str = EXTRA_FLAG, overrides: list | None = None) -> SplitResult:
     import pymupdf
 
     for old in list(out_dir.glob("q*.png")) + list(out_dir.glob("extra_p*.png")) + list(out_dir.glob("q*.pdf")):
@@ -331,13 +335,40 @@ def assemble(layout: Layout, out_dir: Path, anon_pdf: Path, routing: Routing | E
         keep, shared, worked = _place_routed(layout, routing, result, by_number)
         unrouted_extra = []
 
+    image_of = {p.scan: p.image for p in layout.pages}
+    written = {p.scan: p.written for p in layout.pages}
+    for o in overrides or []:
+        if not image_of.get(o.scan_page):
+            result.flags.append(f"override on line {o.line}: scan page {o.scan_page} is blank or not in "
+                                f"this scan ({layout.pages_in} pages); ignored")
+            continue
+        for n, pages in keep.items():
+            if o.scan_page in pages:
+                pages.remove(o.scan_page)
+                by_number[n].student_ink -= written[o.scan_page]
+        if o.scan_page in unrouted_extra:
+            unrouted_extra.remove(o.scan_page)
+        result.flags = [f for f in result.flags if not mentions_page(f, o.scan_page)]
+        for q in result.questions:
+            q.flags = [f for f in q.flags if not mentions_page(f, o.scan_page)]
+        for n in o.problems:
+            keep[n].append(o.scan_page)
+            by_number[n].student_ink += written[o.scan_page]
+            by_number[n].notes.append(o.describe())
+        if not o.problems:
+            result.notes.append(o.describe())
+    counts: dict[int, int] = {}
+    for pages in keep.values():
+        for s in pages:
+            counts[s] = counts.get(s, 0) + 1
+    shared = {n for n, pages in keep.items() if any(counts[s] > 1 for s in pages)}
+
     if unrouted_extra:
         result.extra_pages = unrouted_extra
         message = f"writing on the extra pages (scan pages {unrouted_extra}); it may continue this answer"
         for q in result.questions:
             q.flags.append(message + ("; attached" if extra == EXTRA_ATTACH else ""))
 
-    image_of = {p.scan: p.image for p in layout.pages}
     pages_dir = out_dir / "pages"
     result.extra_images = []
     for k, s in enumerate(result.extra_pages, start=1):
@@ -371,6 +402,7 @@ def assemble(layout: Layout, out_dir: Path, anon_pdf: Path, routing: Routing | E
             q.grader_note = (f"Some of these pages also have the student's work for other problems. "
                              f"Grade only the work for Problem {q.number} ({q.qtag}).")
         q.student_ink = round(q.student_ink, 5)
+        q.status = question_status(q.flags, q.scan_pages)
     doc.close()
     result.write(out_dir / "split.json")
     return result
@@ -489,6 +521,7 @@ def template_without_cover(template_pdf: str | Path, page_map: PageMap) -> tuple
 
 def lay_out_all(work: WorkDir, template_pdf: str | Path, page_map: PageMap, *,
                 dpi: int = DEFAULT_DPI, only: list[str] | None = None) -> list[Layout]:
+    """*only*: anonymous ids (``WorkDir.select`` turns ``--exam`` into them)."""
     pm, masks = template_without_cover(template_pdf, page_map)
     scales = read_scales(work)
     return [lay_out(work.anon / f"{anon_id}.pdf", work.split / anon_id, pm, masks, dpi=dpi,
@@ -506,8 +539,18 @@ def split_one(anon_pdf: Path, out_dir: Path, page_map: PageMap, templates: list[
 def split_all(work: WorkDir, template_pdf: str | Path, page_map: PageMap, *,
               dpi: int = DEFAULT_DPI, extra: str = EXTRA_FLAG, only: list[str] | None = None,
               router: Router | None = None, progress=None) -> list[SplitResult]:
+    # Read first: a mistake in the file stops the run before anything is paid for.
+    overrides = read_overrides(work, {q.number for q in page_map.questions})
     layouts = lay_out_all(work, template_pdf, page_map, dpi=dpi, only=only)
     routings = route_all(work, layouts, router, progress) if router is not None else {}
-    return [assemble(l, work.split / l.anon_id, work.anon / f"{l.anon_id}.pdf",
-                     routings.get(l.anon_id), extra=extra)
-            for l in layouts]
+    return assemble_all(work, layouts, routings, overrides, extra=extra)
+
+
+def assemble_all(work: WorkDir, layouts: list[Layout], routings: dict, overrides: dict, *,
+                 extra: str = EXTRA_FLAG) -> list[SplitResult]:
+    """Phase 3 for every exam, then the scan report."""
+    results = [assemble(l, work.split / l.anon_id, work.anon / f"{l.anon_id}.pdf", routings.get(l.anon_id),
+                        extra=extra, overrides=overrides.get(l.anon_id))
+               for l in layouts]
+    write_report(work, results)
+    return results

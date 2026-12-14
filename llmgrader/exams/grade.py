@@ -39,6 +39,13 @@ SCAN_NOTE = (
     "wrote. If the handwriting cannot be read, say so in the evidence rather than guessing.]"
 )
 
+#: Added to the student text when a page of the answer was not found in the
+#: scan, so the feedback says the answer may be incomplete rather than wrong.
+INCOMPLETE_NOTE = (
+    "[A page of this answer may be missing from the scan. If the work seems to continue on a "
+    "page you do not have, say so in the feedback, and do not count the missing part as wrong.]"
+)
+
 #: Rough input tokens per page image, for --dry-run's cost estimate only: a
 #: Letter page at 110 dpi is about 935 x 1210 pixels.
 IMAGE_TOKENS_ESTIMATE = 1400       # measured: a Letter page at 110 dpi, gpt-5.6-luna
@@ -57,10 +64,14 @@ class GradeTask:
     images: list[Path]
     model: str
     note: str = ""            # split's grader_note: a page shared with another problem
+    scan_status: str = "ok"   # split's: ok, check, missing or blank
+    scan_flags: list[str] = field(default_factory=list)
 
     @property
     def student_text(self) -> str:
-        return SCAN_NOTE + ("\n" + self.note if self.note else "")
+        notes = [SCAN_NOTE] + ([self.note] if self.note else []) + \
+            ([INCOMPLETE_NOTE] if self.scan_status == "missing" else [])
+        return "\n".join(notes)
 
 
 @dataclass
@@ -136,7 +147,7 @@ def plan(work: WorkDir, unit: UnitQuestions, *, model: str | None = None, regrad
             chosen = model or preferred_model_for(question_dict, q.qtag) or DEFAULT_MODEL_SIMPLE
             run.tasks.append(GradeTask(anon_id, q.number, q.qtag,
                                        [work.split / anon_id / name for name in q.images], chosen,
-                                       q.grader_note))
+                                       q.grader_note, q.status, list(q.flags)))
     return run
 
 
@@ -182,7 +193,8 @@ def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str |
             grade = {"result": "error", "feedback": f"{type(exc).__name__}: {exc}",
                      "full_explanation": "", "rubric_eval": None}
         entry = {"qtag": task.qtag, "model": task.model, "pages": len(task.images),
-                 "seconds": round(time.time() - t0, 1), "grade": grade}
+                 "seconds": round(time.time() - t0, 1), "scan_status": task.scan_status,
+                 "scan_flags": task.scan_flags, "grade": grade}
         with lock:
             path = work.grades / f"{task.anon_id}.json"
             data = read_grades(path)

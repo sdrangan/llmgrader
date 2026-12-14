@@ -27,7 +27,11 @@ h2 { border-bottom: 2px solid #444; margin-top: 2em; }
 .risk-blank { border-left: 6px solid #888; }
 .head { font-weight: 600; }
 .flags { color: #a40; }
-.thumbs img { height: 220px; border: 1px solid #bbb; margin: 4px; }
+.thumbs figure { display: inline-block; margin: 4px; text-align: center; }
+.thumbs img { height: 220px; border: 1px solid #bbb; }
+.thumbs figcaption { font-size: 0.8em; color: #555; }
+.notes { color: #264; }
+.status { font-size: 0.85em; padding: 1px 6px; border-radius: 4px; background: #eee; }
 table.summary td, table.summary th { padding: 2px 10px; text-align: right; }
 """
 
@@ -55,7 +59,9 @@ def write_review(work: WorkDir, unit) -> Path:
            "<p>Grades by anonymous id, riskiest first in each problem: "
            "<span style='color:#c00'>failed call</span>, "
            "<span style='color:#e80'>flagged pages</span>, "
-           "<span style='color:#888'>blank answer</span>.</p>"]
+           "<span style='color:#888'>blank answer</span>. "
+           "To move a page, add a line to overrides.csv (exam, scan page, problems) and run "
+           "<code>split --exam &lt;id&gt;</code> again.</p>"]
 
     # -- the summary table
     out.append("<table class='summary'><tr><th>id</th>" +
@@ -89,7 +95,10 @@ def write_review(work: WorkDir, unit) -> Path:
             head = f"{anon_id}: " + ("not graded" if is_ungraded(entry)
                                      else f"{float(g.get('points') or 0):g} / {float(g.get('max_points') or 0):g}")
             model = f" &middot; {html.escape(entry.get('model', ''))}" if entry else ""
-            out.append(f"<div class='entry {cls}'><div class='head'>{head}{model}</div>")
+            status = f" <span class='status'>scan: {html.escape(q.status)}</span>" if q.status != "ok" else ""
+            out.append(f"<div class='entry {cls}'><div class='head'>{head}{model}{status}</div>")
+            if q.notes:
+                out.append("<ul class='notes'>" + "".join(f"<li>{html.escape(f)}</li>" for f in q.notes) + "</ul>")
             if q.flags:
                 out.append("<ul class='flags'>" + "".join(f"<li>{html.escape(f)}</li>" for f in q.flags) + "</ul>")
             if g.get("feedback"):
@@ -99,8 +108,11 @@ def write_review(work: WorkDir, unit) -> Path:
                     score_text = f": {row.score}" if row.score else ""
                     out.append(f"<div>{row.mark} <b>{html.escape(row.label)}</b>{score_text}"
                                f"<br><small>{html.escape(row.evidence)}</small></div>")
+            # Each page captioned with its scan page number: what overrides.csv names.
             out.append("<div class='thumbs'>" + "".join(
-                f"<a href='split/{anon_id}/{name}'><img src='split/{anon_id}/{name}'></a>" for name in q.images
+                f"<figure><a href='split/{anon_id}/{name}'><img src='split/{anon_id}/{name}'></a>"
+                f"<figcaption>scan page {s}</figcaption></figure>"
+                for name, s in zip(q.images, q.scan_pages)
             ) + "</div></div>")
 
     out.append("</body></html>")

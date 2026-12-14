@@ -95,6 +95,15 @@ class _Unit:
         self.env.close()
 
 
+def _select(work, tokens, ids=None) -> list[str]:
+    from llmgrader.exams.workdir import ExamSelectError
+
+    try:
+        return work.select(tokens, ids)
+    except ExamSelectError as exc:
+        sys.exit(str(exc))
+
+
 # ----------------------------------------------------------------- commands
 
 
@@ -132,7 +141,7 @@ def cmd_strip(args) -> int:
     pm = _load_page_map(unit, template, Path(args.pagemap) if args.pagemap else None, args.print_id)
     Exam.record(work, unit, template, pm)
     results = strip_export(args.export, template, pm, WorkDir(work),
-                           scanner_lead=args.scanner_lead, scanner_trail=args.scanner_trail)
+                           scanner_lead=args.scanner_lead, scanner_trail=args.scanner_trail, exams=args.exam)
     refused = [r for r in results if r.anon_id is None]
     _say(f"Anonymized {len(results) - len(refused)} of {len(results)} scans into {work / 'anon'}.")
     for r in results:
@@ -146,12 +155,22 @@ def cmd_strip(args) -> int:
 
 def cmd_split(args) -> int:
     from llmgrader.exams import route as R
-    from llmgrader.exams.split import Router, assemble, lay_out_all, route_all
+    from llmgrader.exams.split import Router, lay_out_all, route_all
     from llmgrader.services.models import DEFAULT_MODEL_SIMPLE
+
+    from llmgrader.exams.overrides import read_overrides, write_overrides_template
+    from llmgrader.exams.split import assemble_all
 
     exam = Exam(Path(args.work))
     w = exam.work
-    layouts = lay_out_all(w, exam.template, exam.page_map, dpi=args.dpi, only=args.only)
+    ids = _select(w, args.exam)
+    # Read before anything is paid for: a mistake in the file stops the run.
+    from llmgrader.exams.overrides import OverrideError
+    try:
+        overrides = read_overrides(w, {q.number for q in exam.page_map.questions})
+    except OverrideError as exc:
+        sys.exit(str(exc))
+    layouts = lay_out_all(w, exam.template, exam.page_map, dpi=args.dpi, only=ids)
     model = args.model or DEFAULT_MODEL_SIMPLE
     pages = [len(l.routable()) for l in layouts]
     if args.no_llm:
@@ -184,8 +203,7 @@ def cmd_split(args) -> int:
 
         routings = route_all(w, layouts, router, progress)
 
-    results = [assemble(l, w.split / l.anon_id, w.anon / f"{l.anon_id}.pdf", routings.get(l.anon_id),
-                        extra=args.extra) for l in layouts]
+    results = assemble_all(w, layouts, routings, overrides, extra=args.extra)
     flagged = 0
     for r in results:
         notes = r.flags + [f"P{q.number}: {f}" for q in r.questions for f in q.flags]
@@ -193,6 +211,8 @@ def cmd_split(args) -> int:
         pages_out = ", ".join(f"P{q.number} {len(q.images)}p" for q in r.questions)
         _say(f"{r.anon_id}: {r.pages_in} pages -> {pages_out}")
         for note in notes:
+            _say(f"    {note}")
+        for note in r.notes + [n for q in r.questions for n in q.notes]:
             _say(f"    {note}")
     spent = [x for x in routings.values() if not isinstance(x, Exception) and not x.cached]
     if spent:
@@ -206,6 +226,10 @@ def cmd_split(args) -> int:
     failed = sum(isinstance(x, Exception) for x in routings.values())
     _say(f"Split {len(results)} exams; {flagged} with flags (they head the review page)."
          + (f" Routing failed for {failed}: run split again to retry." if failed else ""))
+    _say(f"Scan report: {w.report_path}")
+    made = write_overrides_template(w)
+    _say(f"Corrections: {w.overrides_path}" + (" (created, empty)" if made else
+                                                f" ({sum(len(v) for v in overrides.values())} applied)"))
     return 1 if failed else 0
 
 
@@ -214,12 +238,19 @@ def cmd_grade(args) -> int:
 
     exam = Exam(Path(args.work))
     with _Unit(exam.unit) as unit:
-        run = plan(exam.work, unit, model=args.model, regrade=args.regrade, only=args.only,
+        run = plan(exam.work, unit, model=args.model, regrade=args.regrade,
+                   only=_select(exam.work, args.exam, exam.work.split_ids()),
                    questions=args.question)
         pages = sum(len(t.images) for t in run.tasks)
         models = sorted({t.model for t in run.tasks})
         _say(f"{len(run.tasks)} grading calls ({pages} page images), {run.skipped} already graded; "
              f"model(s): {', '.join(models) or '-'}")
+        warned = [x for x in run.tasks if x.scan_status in ("check", "missing")]
+        if warned:
+            _say(f"Scan warnings on {len(warned)} of them (status check or missing; see "
+                 f"{exam.work.report_path.name}): " + ", ".join(f"{x.anon_id} P{x.number} {x.scan_status}"
+                                                               for x in warned[:12])
+                 + (" ..." if len(warned) > 12 else ""))
         if args.dry_run or args.cost:
             usd = estimate_cost(run, unit)
             _say("Estimated cost: " + (f"${usd:.2f} (rough: images at ~1400 tokens a page)"
@@ -265,7 +296,8 @@ def cmd_release(args) -> int:
              "feedback; set the key, or pass --unsigned for a test against an unsigned autograder.")
         return 1
     with _Unit(exam.unit) as unit:
-        released = release_all(exam.work, unit, exam.page_map, private_key=key, only=args.only)
+        released = release_all(exam.work, unit, exam.page_map, private_key=key,
+                               only=_select(exam.work, args.exam, exam.work.split_ids()))
     ok = [r for r in released if r.zip_path]
     _say(f"Wrote {len(ok)} feedback submissions to {exam.work.feedback}"
          + (" (UNSIGNED)" if not key else ""))
@@ -325,6 +357,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--work", required=True)
     p.add_argument("--scanner-lead", type=int, default=1, help="pages the scanner adds at the front")
     p.add_argument("--scanner-trail", type=int, default=1, help="pages the scanner adds at the back")
+    p.add_argument("--exam", nargs="+", default=None, metavar="ID",
+                   help="only exams whose file name contains one of "
+                        "these, e.g. --exam 124 568; default: all")
     p.set_defaults(fn=cmd_strip)
 
     p = sub.add_parser("split", help="the LLM exam parser: pages per question (routing costs a little; --dry-run first)")
@@ -332,7 +367,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dpi", type=int, default=110)
     p.add_argument("--extra", choices=["flag", "attach"], default="flag",
                    help="writing on the extra pages: flag it, or also attach it to every question")
-    p.add_argument("--only", nargs="*", default=None, help="anonymous ids")
+    p.add_argument("--exam", nargs="+", default=None, metavar="ID",
+                   help="only exams whose file name (submission id) or anonymous id contains one of "
+                        "these, e.g. --exam 124 568; default: all")
     p.add_argument("--model", default=None, help="the router's model (default: the simple tier's)")
     p.add_argument("--no-llm", action="store_true", help="place pages by position only; no model call")
     p.add_argument("--dry-run", action="store_true", help="lay out the pages and estimate the routing cost")
@@ -352,7 +389,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cost", action="store_true", help="print the estimate before grading")
     p.add_argument("--max-calls", type=int, default=None, help="refuse a run with more calls")
     p.add_argument("--regrade", action="store_true", help="grade again what is already graded")
-    p.add_argument("--only", nargs="*", default=None, help="anonymous ids")
+    p.add_argument("--exam", nargs="+", default=None, metavar="ID",
+                   help="only exams whose file name (submission id) or anonymous id contains one of "
+                        "these, e.g. --exam 124 568; default: all")
     p.add_argument("--question", nargs="*", type=int, default=None, help="problem numbers")
     p.set_defaults(fn=cmd_grade)
 
@@ -363,7 +402,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("release", help="write the signed feedback submissions, one per student")
     p.add_argument("--work", required=True)
     p.add_argument("--unsigned", action="store_true", help="for testing against an unsigned autograder")
-    p.add_argument("--only", nargs="*", default=None, help="anonymous ids or SIDs")
+    p.add_argument("--exam", nargs="+", default=None, metavar="ID",
+                   help="only exams whose file name (submission id) or anonymous id contains one of "
+                        "these, e.g. --exam 124 568; default: all")
     p.set_defaults(fn=cmd_release)
 
     p = sub.add_parser("status", help="how far the exam has got")

@@ -27,7 +27,7 @@ from pathlib import Path
 
 from .align import MATCH_WEAK, align_scan, has_ink, page_images
 from .pagemap import PageMap
-from .workdir import RosterEntry, WorkDir, read_scales, write_scales
+from .workdir import RosterEntry, WorkDir, matches_file, read_scales, write_scales
 
 DEFAULT_SCANNER_LEAD = 1
 DEFAULT_SCANNER_TRAIL = 1
@@ -86,6 +86,7 @@ def strip_export(
     *,
     scanner_lead: int = DEFAULT_SCANNER_LEAD,
     scanner_trail: int = DEFAULT_SCANNER_TRAIL,
+    exams: list[str] | None = None,
 ) -> list[StripResult]:
     import pymupdf
 
@@ -94,6 +95,9 @@ def strip_export(
     pdfs = sorted(export_dir.glob("*.pdf"))
     if not pdfs:
         raise StripError(f"{export_dir}: no PDFs")
+    pdfs = [p for p in pdfs if matches_file(p.name, exams)]
+    if not pdfs:
+        raise StripError(f"--exam {' '.join(exams or [])}: no PDF in {export_dir} has that in its name")
 
     roster = {e.submission: e for e in work.read_roster()}
     scales = read_scales(work)
@@ -167,5 +171,6 @@ def strip_export(
             scales[entry.anon_id] = fit.scale
 
     work.write_roster(list(roster.values()))
+    work.write_index({e.anon_id: e.submission for e in roster.values()})
     write_scales(work, scales)
     return results

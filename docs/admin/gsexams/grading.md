@@ -11,7 +11,7 @@ directory whose split you have checked.
 
 {: .warning }
 These steps have been tested with a stand-in grader, not yet on a real
-exam. Grade a few students first (`--only`) and read their grades before
+exam. Grade a few students first (`--exam`) and read their grades before
 grading the class.
 
 ## 1. Grade
@@ -33,13 +33,16 @@ paid for. Useful options:
 
 | Option | Does |
 | --- | --- |
-| `--only <id> ...` | Grade only these students. Start with two or three. |
+| `--exam <id> ...` | Grade only these exams: any part of the file name or anonymous id. Start with two or three. |
 | `--question <n> ...` | Grade only these problems. |
 | `--max-calls <n>` | Refuse a run with more calls than this. |
 | `--regrade` | Grade again what is already graded. |
 | `--jobs <n>` | Calls run in parallel (default 4). |
 
 The API key comes from `OPENAI_API_KEY`, or from `--api-key`.
+
+Before grading, `grade` lists the problems whose scan status is `check` or
+`missing` (see [the scan report](./parsing.md#the-scan-report)).
 
 ## 2. Review
 
@@ -56,7 +59,7 @@ evidence, and the student's pages as thumbnails. The riskiest come first:
 - blank answers.
 
 To grade a student's problem again, run
-`grade --regrade --only <id> --question <n>`, then run `review` again. A
+`grade --regrade --exam <id> --question <n>`, then run `review` again. A
 grade that is wrong after a regrade is fixed in Gradescope instead, with a
 point adjustment (step 4).
 

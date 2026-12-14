@@ -38,7 +38,8 @@ create_qfile --input exams/midterm.xml --print exam --pdf      # --soln for the 
 # Grade a scanned paper exam (plans/scanned_exam_grading.md); only `grade` costs money
 llmgrader_exam synth --unit example_repo/exams/calc_exam.xml --template <..._duplex.pdf> --out X
 llmgrader_exam strip --export X --unit <exam.xml> --template <..._duplex.pdf> --work W
-llmgrader_exam split --work W && llmgrader_exam grade --work W --dry-run
+llmgrader_exam split --work W [--exam 124 568]   # one cheap model call per exam; W/overrides.csv corrects it
+llmgrader_exam grade --work W --dry-run
 pytest tests/exams        # synthetic scans; no model calls
 
 # Have a model answer a unit blind, as a rubric stress test (--dry-run is free)

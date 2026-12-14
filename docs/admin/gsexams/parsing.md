@@ -92,6 +92,13 @@ name. Open that PDF and look at what's wrong: usually a cover scanned upside
 down, a missing cover, or a different exam version. You can fix the scan in
 Gradescope and export again, or grade that student by hand.
 
+**One exam, or a few.** `strip`, `split`, `grade` and `release` all take
+`--exam`, followed by any part of the export's file names or the anonymous
+ids: `--exam 124 568` takes the exams whose file name contains 124 or 568.
+The default is every exam. `strip` writes `anon/exam_index.csv`, which maps
+each file name to its anonymous id (no names), so later steps can find exams
+by file name too.
+
 **Re-running `strip`** is safe. A student keeps the anonymous id they had
 before, so later steps don't lose track of anyone.
 
@@ -163,8 +170,7 @@ For each student, `<work>/split/<id>/` holds:
 - `split.json`, which records where every page went and every flag;
 - `route.json`, the model's answer for each page, with its evidence.
 
-`--dpi` sets the image resolution (default 110). `--only <id> ...` re-splits
-just those students. Without the model (`--no-llm`, or if a call fails),
+`--dpi` sets the image resolution (default 110). Without the model (`--no-llm`, or if a call fails),
 pages go where they were printed, a sheet the student added goes with the
 page before it, and writing on the extra pages is flagged on every problem
 (`--extra attach` also gives those pages to every problem).
@@ -193,9 +199,51 @@ llmgrader_exam status --work <work>
 
 This prints how far the exam has got: anonymized, split, graded, released.
 
-If a page landed in the wrong place, note the anonymous id, the problem and
-the flag text from the output. The anonymous id is enough to find it again;
-you don't need to share the scan itself.
+### The scan report
+
+`split` also writes `<work>/scan_report.csv`: one row per exam and problem,
+plus one row per exam for flags about the whole exam, with the scan pages
+and the flags. The status column says where to look:
+
+| Status | Means |
+| --- | --- |
+| `missing` | A page of this problem was not found in the scan, or a blank sheet was scanned in its place. Check the original in Gradescope. |
+| `check` | The split flagged something: pages moved by the model, added paper, a footer the model misread, a name seen on a page. |
+| `blank` | Nothing written, and nothing else flagged. |
+| `ok` | Nothing to look at. |
+
+Re-splitting some exams (`--exam`) rewrites their rows and keeps the rest.
+The grader reads the status too: a problem with a `missing` page is graded
+with a note telling the model the answer may be incomplete, so its feedback
+says so rather than marking the missing part wrong. Every grade records its
+scan status.
+
+### Correcting the split
+
+Where a page went to the wrong problem, say where it goes in
+`<work>/overrides.csv`. `split` creates it the first time, with just a
+header:
+
+```
+exam,scan_page,problems,note
+x3f8810,23,5,P5 statement page
+456438621,29,2 3,extra page has 2(b) and 3(a)
+x00736e,31,none,scratch work
+```
+
+- `exam` is an anonymous id or the export's file name, or any part of one
+  that names a single exam.
+- `scan_page` is the page number under each thumbnail on the review page,
+  which is also the number the flags give.
+- `problems` lists the problems the page goes to, such as `2`, `2 3` or
+  `P2`, or `none` to leave it out of grading.
+
+An override replaces wherever the split put that page and clears the flags
+about it, since you have looked. Apply it with
+`llmgrader_exam split --work <work> --exam <id>`. The model's answers are
+cached, so this costs nothing. A mistake in the file (an exam that doesn't
+exist, a page that isn't a number, a problem the exam doesn't have) stops
+`split` before anything runs, listing every bad line.
 
 When the split looks right, go on to
 [Grading and Returning Feedback](./grading.md).
