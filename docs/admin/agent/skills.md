@@ -16,13 +16,15 @@ projects never see them.
 
 | Skill | For | Guide |
 | --- | --- | --- |
+| `llmgrader-course-authoring` | Writing and revising questions, rubrics and the course config; checking and building the package | [Authoring with an Agent](../buildcourse/agent.md) |
 | `llmgrader-scanned-exams` | Parsing, grading and returning a scanned paper exam | [Grading Scanned Exams](../gsexams/index.md) |
 
 The scanned-exam skill covers every step after printing: parsing the
-export, grading with rubric tuning, and release. Each step was checked in a
-fresh session on a synthetic exam. Skills for building a course package and
-for grading tests come next; until then, those pages describe the manual
-path.
+export, grading with rubric tuning, and release. The authoring skill covers
+everything up to the built package, and stops before any paid grading. Each
+was checked in a fresh session. A skill for testing a rubric with paid
+grading calls (grading tests and AI answers) comes next. Until then, those
+pages describe the manual path.
 
 ## Install
 

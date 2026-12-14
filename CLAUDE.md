@@ -45,6 +45,9 @@ llmgrader_exam card --work W --sample 3 --question 1   # cards.html: points lost
 llmgrader_exam tally --work W --sample 3 --question 1  # who lost each rubric item: counts and ids, no evidence
 pytest tests/exams        # synthetic scans; no model calls
 
+# Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
+llmgrader_validate units/unit02_fsm/prob/fsm.xml
+
 # Install the agent skills into a course repo's .claude/skills (run there; --list changes nothing)
 llmgrader_agent_setup
 
@@ -317,6 +320,15 @@ students and at the instructor's judgments, and the student-data rules. A
 change to a CLI step updates its skill phase file and its guide page's
 "Ask the agent" / "Where it stops for you" sections in the same PR, and the
 skill links to the page's manual section rather than copying flags.
+
+`llmgrader-course-authoring` runs on `llmgrader_validate`
+(`services/authoring_check.py`). It wraps `UnitParser.validate_unit_text` and
+`validate_course_package_config`, and adds the cross-file checks a loose unit
+cannot make: `<img>` paths resolve (`/pkg_assets/` through the config's
+`<assets>`, or the legacy `images/` folder), and the unit is listed in the
+config. The curated question examples live in that skill's `examples/`, and
+the authoring MCP's `example_tools` reads them from there until the MCP is
+retired.
 
 ### Package versions and MCP usage
 

@@ -251,10 +251,20 @@ Running the fresh-session check (1.7) on `parse.md` before starting
 
 # Part 4 -- Later
 
-- **Course building** (`buildcourse/`): a `llmgrader-course-authoring`
-  skill covering drafting a unit, validating it, `create_soln_pkg` and running
-  the app locally. It absorbs the authoring MCP's content, which is then
-  retired (Decision 2). Rewrite `buildcourse/agent.md` around it.
+- **Course building: built.** The `llmgrader-course-authoring` skill has
+  `question.md` (plan, draft, validate, show) and `package.md` (config,
+  preview, build, autograders), with five stops. It needed one prerequisite:
+  **`llmgrader_validate`**, a free check of one unit or the whole course,
+  which also catches what only cross-file checks can (image paths, a unit
+  missing from the config). `buildcourse/agent.md` is rewritten around the
+  skill, and `upload.md` follows the 1.5 template. The curated examples moved
+  into the skill's `examples/`.
+  - **Still to do, Decision 2:** retire the authoring MCP. Its examples are
+    in the skill. Its rubric guidance is in `question.md`, linking
+    `rubrics.md`. Its validators are `llmgrader_validate` and
+    `llmgrader_test check`. What remains is deleting `llmgrader/mcp/`,
+    `llmgrader_mcp_setup`, `tests/mcp/` and `setup/mcp_setup.md`, and the MCP
+    section of `buildcourse/agent.md`.
 - **Grading tests and the blind answer tool** (`gradetests.md`, `aitest.md`):
   `llmgrader-grading-tests`, with the same cost stops.
 - **Deploy and Gradescope setup:** mostly clicking in web UIs; probably a
