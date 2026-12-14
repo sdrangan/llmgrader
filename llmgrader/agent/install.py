@@ -180,7 +180,9 @@ def apply_plan(plan: Plan, *, force: bool = False) -> None:
         skills.pop(name)  # retired skills whose directory was already gone
 
     manifest["llmgrader_version"] = llmgrader_version()
-    manifest["source"] = str(plan.source)
+    # No source path: the manifest is committed with the course, and a path on
+    # the installing machine means nothing to anyone else.
+    manifest.pop("source", None)
     (plan.target / MANIFEST_NAME).write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
