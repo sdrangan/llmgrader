@@ -19,7 +19,8 @@ assignment too, so without the signature anyone could upload a score of their
 choosing, and without the student check a signed file could be uploaded to a
 classmate's account.
 
-A student with a question not graded, or not split, is refused and named:
+A student with a question not graded, or not split, is refused, by anonymous
+id in the command's output (names appear only in the files written here):
 releasing part of an exam would show a score that is not the student's.
 ``feedback/scores.csv`` lists every released total for the gradebook.
 """

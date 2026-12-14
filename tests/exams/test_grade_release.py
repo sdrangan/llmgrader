@@ -376,3 +376,67 @@ def test_a_larger_sample_holds_every_smaller_one() -> None:
     assert WorkDir.sample("3", ids) == small                           # fixed, not random per run
     with pytest.raises(ExamSelectError):
         WorkDir.sample("half", ids)
+
+
+def test_a_run_reports_what_its_calls_actually_cost(split, unit_questions, tmp_path) -> None:
+    """Each grade keeps the call's token counts, read back from the run's own
+    database by session id, and the run adds up what it spent."""
+    from llmgrader.exams.grade import session_id, spent_usd
+    from llmgrader.exams.workdir import WorkDir
+    from llmgrader.services.gradetests import price_call
+    from llmgrader.services.models import get_spec
+
+    work, _, _ = split
+    copy = WorkDir(tmp_path / "work")
+    shutil.copytree(work.root, copy.root, dirs_exist_ok=True)
+    one = copy.split_ids()[0]
+    run = plan(copy, unit_questions, only=[one], questions=[1])
+    asked = []
+
+    def usage(sid):
+        asked.append(sid)
+        return {"model": "gpt-5.6-luna", "tokens_in": 5000, "tokens_out": 700}
+
+    execute(run, copy, unit_questions, grade_fn=fake_grade, usage_fn=usage, jobs=1)
+    [task] = run.tasks
+    assert asked == [session_id(task)]
+    entry = read_grades(copy.grades / f"{one}.json")["questions"]["1"]
+    assert (entry["tokens_in"], entry["tokens_out"]) == (5000, 700)
+    assert run.spent == [("gpt-5.6-luna", 5000, 700)]
+    assert spent_usd(run) == pytest.approx(price_call(get_spec("gpt-5.6-luna"), 5000, 700)[0])
+
+
+def test_tally_counts_who_lost_each_rubric_item_and_quotes_no_one(graded, unit_questions) -> None:
+    from llmgrader.exams.tally import format_tally, tally
+
+    work, run, ids = graded
+    [t] = tally(work, unit_questions, questions=[1])
+    assert len(t.graded) == len(work.split_ids()) and not t.ungraded and not t.stale
+    scored = [i for i in t.items if i.possible is not None]
+    assert scored and all(len(i.lost_by) <= len(t.graded) for i in t.items)
+    # the stand-in misses the last item every time, and nothing else
+    assert [len(i.lost_by) for i in t.items].count(len(t.graded)) == 1
+    lines = format_tally([t])
+    assert lines[0].startswith(f"Problem 1 ({t.qtag}): {len(t.graded)} graded, mean ")
+    evidence = {str(e.get("evidence") or "")
+                for i in work.split_ids()
+                for e in (read_grades(work.grades / f"{i}.json")["questions"]["1"]["grade"]
+                          .get("rubric_eval") or {}).values()} - {""}
+    assert not any(ev in line for ev in evidence for line in lines)
+
+
+def test_release_output_names_no_student(split, template, page_map, unit, tmp_path, capsys) -> None:
+    """An agent reads this output: refusals come by anonymous id only."""
+    from llmgrader.exams.workdir import WorkDir
+    from llmgrader.scripts.llmgrader_exam import Exam, main
+
+    work, _, by_name = split
+    copy = WorkDir(tmp_path / "work")
+    shutil.copytree(work.root, copy.root, dirs_exist_ok=True)
+    Exam.record(copy.root, unit, template, page_map)
+    assert main(["release", "--work", str(copy.root), "--unsigned"]) == 1     # nothing graded
+    out = capsys.readouterr().out
+    assert out.count("NOT RELEASED") == len(by_name)
+    for name, anon_id in by_name.items():
+        assert f"NOT RELEASED {anon_id}:" in out
+        assert not any(part in out for part in name.split()), name

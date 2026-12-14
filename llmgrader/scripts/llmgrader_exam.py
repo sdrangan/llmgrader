@@ -277,8 +277,8 @@ def cmd_grade(args) -> int:
                  + (" ..." if len(warned) > 12 else ""))
         if args.dry_run or args.cost:
             usd = estimate_cost(run, unit)
-            _say("Estimated cost: " + (f"${usd:.2f} (rough: images at ~1400 tokens a page)"
-                                       if usd is not None else "unknown for this model"))
+            _say("Estimated cost: " + (f"${usd:.{2 if usd >= 1 else 3}f} (rough: images at ~1400 "
+                                       "tokens a page)" if usd is not None else "unknown for this model"))
         if args.dry_run or not run.tasks:
             return 0
         if args.max_calls is not None and len(run.tasks) > args.max_calls:
@@ -295,6 +295,12 @@ def cmd_grade(args) -> int:
                 timeout=args.timeout, jobs=args.jobs, progress=progress)
     for e in run.errors:
         _say(f"ERROR {e}")
+    if run.spent:
+        from llmgrader.exams.grade import spent_usd
+        usd = spent_usd(run)
+        _say(f"Spent: {len(run.spent)} calls, {sum(x[1] for x in run.spent)} tokens in, "
+             f"{sum(x[2] for x in run.spent)} out, "
+             + (f"about ${usd:.3f}." if usd is not None else "cost unknown for this model."))
     _say(f"Graded {len(run.tasks) - len(run.errors)} of {len(run.tasks)}. Next: llmgrader_exam review")
     return 1 if run.errors else 0
 
@@ -324,6 +330,20 @@ def cmd_card(args) -> int:
     return 0
 
 
+def cmd_tally(args) -> int:
+    from llmgrader.exams.tally import format_tally, tally
+
+    exam = Exam(Path(args.work))
+    with _Unit(exam.unit) as unit:
+        try:
+            tallies = tally(exam.work, unit, exams=_chosen(exam.work, args), questions=args.question)
+        except FileNotFoundError as exc:
+            sys.exit(str(exc))
+    for line in format_tally(tallies):
+        _say(line)
+    return 0
+
+
 def cmd_release(args) -> int:
     from llmgrader.exams.release import release_all
     from llmgrader.services.signing import private_key_from_env
@@ -340,10 +360,12 @@ def cmd_release(args) -> int:
     ok = [r for r in released if r.zip_path]
     _say(f"Wrote {len(ok)} feedback submissions to {exam.work.feedback}"
          + (" (UNSIGNED)" if not key else ""))
+    # By anonymous id only: this output is read by agents, and the names are
+    # in the zips' file names and scores.csv, which the instructor opens.
     for r in released:
         if r.problems:
-            _say(f"  NOT RELEASED {r.name} ({r.anon_id}): {'; '.join(r.problems)}")
-    _say(f"Totals: {exam.work.feedback / 'scores.csv'}")
+            _say(f"  NOT RELEASED {r.anon_id}: {'; '.join(r.problems)}")
+    _say(f"Totals, with names: {exam.work.feedback / 'scores.csv'}")
     return 0 if len(ok) == len(released) else 1
 
 
@@ -457,6 +479,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--question", nargs="*", type=int, default=None, help="problem numbers; default: all")
     p.add_argument("--out", default=None, help="default: W/cards.html")
     p.set_defaults(fn=cmd_card)
+
+    p = sub.add_parser("tally", help="how many exams lost each rubric item: counts and ids, no evidence")
+    p.add_argument("--work", required=True)
+    p.add_argument("--exam", nargs="+", default=None, metavar="ID",
+                   help="any part of the file names or anonymous ids")
+    p.add_argument("--sample", default=None, metavar="N",
+                   help="a fixed pseudo-random sample: a count, or a share such as 50%%")
+    p.add_argument("--question", nargs="*", type=int, default=None, help="problem numbers; default: all")
+    p.set_defaults(fn=cmd_tally)
 
     p = sub.add_parser("release", help="write the signed feedback submissions, one per student")
     p.add_argument("--work", required=True)

@@ -110,9 +110,23 @@ later run.
    path of `review.html`. The instructor checks the pages and decides on every
    correction. You write `overrides.csv` lines only from what they tell you.
    Don't go on to grading until they accept the split.
-
-Grading and release have stops too; they are listed when those phase files
-are written.
+3. **Before every grading run**, a regrade, a `--stale` run and a bigger
+   sample included: run its `--dry-run` with the same selection, and show the
+   calls, the stale count, the scan warnings and the estimated cost. On the
+   go-ahead, run it with `--max-calls` set to the dry run's call count, and
+   report the `Spent:` line.
+4. **After a sample is graded.** Report the scores and the items that cost
+   points, as counts from `llmgrader_exam tally`. Give the path of
+   `cards.html`. The instructor reads the cards and decides whether the
+   grades are fair.
+5. **At a rubric edit.** Propose it as a diff of the unit file in the course
+   repository, and apply it only on the instructor's word. Then run the
+   `--stale` dry run for the same selection and stop: that is stop 3.
+6. **Before growing the sample or grading everyone.** Recommend a size and
+   let the instructor choose; then stop 3 for that selection.
+7. **Before release.** Report who will be released, which anonymous ids
+   won't be and why, and any grades from an older rubric. Wait for the go-ahead. Uploading to Gradescope is
+   always the instructor's.
 
 Every stop is one of three kinds: before anything that costs money, before
 anything that reaches students, and at every judgment the instructor owns.

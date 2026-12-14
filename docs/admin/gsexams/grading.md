@@ -6,15 +6,70 @@ nav_order: 3
 
 # Grading and Returning Feedback
 
-This page picks up after [Parsing the Exams](./parsing.md), with a work
-directory whose split you have checked.
+This page grades every exam against the unit's rubric and returns the
+feedback to students. Grading costs money, about 2 cents an exam and problem,
+so you grade one problem on a few exams first and tune the rubric on their
+cards before grading everyone.
+
+It picks up after [Parsing the Exams](./parsing.md), with a work directory
+whose split you have accepted.
 
 {: .warning }
-These steps have been tested with a stand-in grader, not yet on a real
-exam. Grade a few students first (`--exam`) and read their grades before
-grading the class.
+Grading has been run on a real class's final. Release has so far been
+tested only with a stand-in grader. Check each step's output before going on
+to the next.
 
-## 1. Grade
+## Ask the agent
+
+> Grade problem 1 on one exam first and show me its card.
+
+The agent runs the free dry run first and waits for your go-ahead. After
+the run it reports the scores, the rubric items that cost points (as counts,
+such as "2 of 3 lost (b) II stated"), and the path of the card file to open. When
+a grade looks unfair, it proposes a rubric change as a diff of the unit file
+and regrades only what the change affects. When you're happy with the cards,
+ask it to grow the sample or grade everyone.
+
+> The grades are final. Release the feedback.
+
+The agent checks that everything is graded and that the signing key is set,
+tells you who will and won't be released, and waits. It writes the zips and
+gives you the folder to upload from. It never opens the zips or the totals
+file, because they carry names. Uploading is yours.
+
+## Where it stops for you
+
+These continue the numbering of [parsing](./parsing.md#where-it-stops-for-you)'s
+stops, as in the skill.
+
+3. **Before every grading run**, including a regrade and a bigger sample:
+   the dry run (exams, calls, grades from an older rubric, scan warnings,
+   estimated cost) -- you decide whether to spend it. The run is capped at
+   that many calls, and the agent reports what it actually cost.
+4. **After a sample is graded**: the scores, the items that cost points as
+   counts, and the path of `cards.html` -- you read the cards and decide
+   whether the grades are fair.
+5. **At a rubric change**: a diff of the unit file -- you decide whether to
+   apply it. After applying it, the agent shows the dry run for regrading
+   the affected grades (stop 3).
+6. **Before growing the sample or grading everyone**: a recommended size --
+   you choose.
+7. **Before release**: who will be released and who won't be, by anonymous
+   id, and any grades made before a rubric change -- you decide whether to release. Uploading to Gradescope is always
+   yours.
+
+## What to check yourself
+
+- The cards of every sample, before growing it: is each grade one you would
+  give?
+- Each failed call and each answer graded with a scan warning, on the review
+  page.
+- After release, one student's feedback in Gradescope, before you upload the
+  rest.
+
+## Doing it by hand
+
+### 1. Grade
 
 ```
 llmgrader_exam grade --work <work> --dry-run    # free: counts the calls and estimates the cost
@@ -43,10 +98,14 @@ paid for. Useful options:
 
 The API key comes from `OPENAI_API_KEY`, or from `--api-key`.
 
+At the end of a run, `Spent:` gives the calls' token counts and what they
+actually cost. Each grade also keeps its own call's `tokens_in` and
+`tokens_out`.
+
 Before grading, `grade` lists the problems whose scan status is `check` or
 `missing` (see [the scan report](./parsing.md#the-scan-report)).
 
-## 2. Review
+### 2. Review
 
 ```
 llmgrader_exam review --work <work>
@@ -65,7 +124,7 @@ To grade a student's problem again, run
 grade that is wrong after a regrade is fixed in Gradescope instead, with a
 point adjustment (step 4).
 
-### Tuning a rubric on a few exams
+#### Tuning a rubric on a few exams
 
 Grade one problem at a time across students, not one student at a time.
 Start with a few exams, grow the sample, then grade everyone:
@@ -79,6 +138,22 @@ llmgrader_exam grade --work <work> --sample 3 --question 3 --stale
 llmgrader_exam grade --work <work> --sample 50% --question 3
 llmgrader_exam grade --work <work> --question 3
 ```
+
+To see which rubric items cost points, and on which exams, without opening
+a card:
+
+```
+llmgrader_exam tally --work <work> --sample 3 --question 3
+```
+
+```
+Problem 3 (Pipelined multiply): 3 graded, mean 11.3 / 20
+  2 of 3 lost  (b) II stated [2 pts], 4 pts in all: x3f9a21 x8e214a
+  1 of 3 lost  (a) stages counted [3 pts], 1 pts in all: x8e214a
+  0 of 3 lost  (c) loop unrolled [4 pts]
+```
+
+It prints counts and anonymous ids, never evidence.
 
 Each grade records a fingerprint of the prompt it was graded with: the
 question, solution, grading notes and rubric. A plain `grade` grades only
@@ -95,13 +170,14 @@ them.
 - every rubric item as awarded / possible;
 - the student's pages, full width.
 
-The pages are embedded in the file, so it can be sent to a phone or shown in
-a chat with an agent. If a score looks unfair, change the rubric in the unit
+The pages are embedded in the file, so it can be sent to a phone. Don't
+paste it into a chat with an agent: that sends the students' pages to the
+agent's provider. Agents read `tally` instead. If a score looks unfair, change the rubric in the unit
 XML. Then run `grade --regrade` and `card` again on the same exams. Each round
 costs about 2 cents per exam and problem. When the cards look fair, grade
 everyone.
 
-## 3. Release
+### 3. Release
 
 ```
 generate_signing_keys                     # once; keep LLMGRADER_PRIVATE_KEY secret
@@ -110,10 +186,11 @@ llmgrader_exam release --work <work>
 
 This writes `<work>/feedback/<Last>_<First>_<SID>.zip` for each student,
 and `<work>/feedback/scores.csv` with every total. A student with any
-problem not graded is refused and named: releasing part of an exam would
-show a total that is not theirs.
+problem not graded is refused, and listed by anonymous id: releasing part of
+an exam would show a total that is not theirs. The names are only in the
+files, so the command's output can be read by an agent.
 
-## 4. Upload to the GS exam feedback assignment
+### 4. Upload to the GS exam feedback assignment
 
 **Set it up once per exam:**
 
