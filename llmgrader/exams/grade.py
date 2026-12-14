@@ -41,7 +41,7 @@ SCAN_NOTE = (
 
 #: Rough input tokens per page image, for --dry-run's cost estimate only: a
 #: Letter page at 110 dpi is about 935 x 1210 pixels.
-IMAGE_TOKENS_ESTIMATE = 800
+IMAGE_TOKENS_ESTIMATE = 1400       # measured: a Letter page at 110 dpi, gpt-5.6-luna
 OUTPUT_TOKENS_ESTIMATE = 900
 
 
@@ -56,6 +56,11 @@ class GradeTask:
     qtag: str
     images: list[Path]
     model: str
+    note: str = ""            # split's grader_note: a page shared with another problem
+
+    @property
+    def student_text(self) -> str:
+        return SCAN_NOTE + ("\n" + self.note if self.note else "")
 
 
 @dataclass
@@ -130,7 +135,8 @@ def plan(work: WorkDir, unit: UnitQuestions, *, model: str | None = None, regrad
             question_dict = unit.question(q.qtag)
             chosen = model or preferred_model_for(question_dict, q.qtag) or DEFAULT_MODEL_SIMPLE
             run.tasks.append(GradeTask(anon_id, q.number, q.qtag,
-                                       [work.split / anon_id / name for name in q.images], chosen))
+                                       [work.split / anon_id / name for name in q.images], chosen,
+                                       q.grader_note))
     return run
 
 
@@ -161,9 +167,9 @@ def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str |
         question_dict = unit.question(task.qtag)
         images = [_data_uri(p) for p in task.images]
         if grade_fn is not None:
-            return grade_fn(question_dict, SCAN_NOTE, images, task.model)
+            return grade_fn(question_dict, task.student_text, images, task.model)
         return unit.grader.grade(
-            question_dict, SCAN_NOTE, part_label="all", unit_name=unit.unit_name, qtag=task.qtag,
+            question_dict, task.student_text, part_label="all", unit_name=unit.unit_name, qtag=task.qtag,
             model=task.model, api_key=api_key, timeout=timeout, solution_images=images or None,
             session_id=f"exam:{task.anon_id}:{task.number}",
         )

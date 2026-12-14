@@ -116,3 +116,20 @@ def test_writing_on_the_extra_page_is_flagged_and_can_be_attached(export, templa
 
     [attached] = split_all(work, template, page_map, extra=EXTRA_ATTACH)
     assert all(9 in q.scan_pages for q in attached.questions)
+
+
+def test_a_shrunk_skewed_a4_scan_still_splits(template, page_map, tmp_path) -> None:
+    """What a real final's scans looked like: printed at 92% to fit, scanned
+    onto A4-shaped pages, some sheets 5-6 degrees off."""
+    from llmgrader.exams.synthetic import SyntheticStudent, build_export
+
+    student = SyntheticStudent("900000010", "Fay Example", "fay@example.edu", "N10000010",
+                               print_scale=0.92, a4=True, rotation_deg=5.5, shift_px=(6, -4))
+    exp = build_export(template, tmp_path / "export", students=[student], answer_pages=[5, 9])
+    work = WorkDir(tmp_path / "work")
+    [stripped] = strip_export(exp, template, page_map, work)
+    assert stripped.ok, stripped.problems
+    assert 1.12 <= stripped.scale <= 1.18      # 1/0.92 for the print, x 11.69/11 for A4
+    [r] = split_all(work, template, page_map)
+    assert [q.scan_pages for q in r.questions] == [[1, 3], [5, 7]]
+    assert not any(q.flags for q in r.questions)

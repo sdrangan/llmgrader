@@ -52,8 +52,22 @@ MATCH_RADIUS = 1
 #: pages have nothing in common to line up and no shift is applied.
 MAX_SHIFT = 30
 
-#: Skew angles tried when straightening a scanned page, in degrees.
-DESKEW_ANGLES = np.arange(-2.0, 2.01, 0.25)
+#: Skew angles tried when straightening a scanned page, in degrees: coarse,
+#: then refined around the best.  Real scans arrive 5-6 degrees off.
+DESKEW_ANGLES = np.arange(-8.0, 8.01, 1.0)
+DESKEW_REFINE = np.arange(-0.75, 0.76, 0.25)
+
+#: Scales tried for a scan printed or scanned at a different size ("fit to
+#: page" shrinks a few percent).  Registration only shifts, and a 3% scale is
+#: 10 pixels at the top and bottom of a page, far outside MATCH_RADIUS.
+#: Coarse steps, then refined.  An A4-shaped scan of a sheet printed at 92%
+#: needs about 1.15.
+SCALES = np.round(np.arange(0.85, 1.2001, 0.02), 3)
+SCALE_REFINE = (-0.015, -0.01, -0.005, 0.0, 0.005, 0.01, 0.015)
+#: Pages used to fit the scale: the matched pages with the most print.
+SCALE_FIT_PAGES = 6
+#: A scan whose text-heavy pages already match this well is not rescaled.
+SCALE_GOOD_ENOUGH = 0.85
 
 #: The bottom of the page holding the *Page n of N* footer.
 FOOTER_FRACTION = 0.08
@@ -101,10 +115,19 @@ def page_gray(page, width: int = PAGE_W, height: int = PAGE_H) -> np.ndarray:
     from PIL import Image
 
     f = 2
-    zoom = max(width * f / page.rect.width, height * f / page.rect.height)
+    W, H = width * f, height * f
+    # One zoom for both axes, fitting the page inside the Letter-shaped canvas:
+    # scans are not always Letter-shaped (Gradescope's are A4-shaped images),
+    # and stretching one to fit distorts it by ~9% across the page.  What size
+    # remains between scan and template is fitted later (fit_scale).
+    zoom = min(W / page.rect.width, H / page.rect.height)
     pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY, alpha=False)
     img = Image.frombytes("L", (pix.width, pix.height), pix.samples)
-    big = np.asarray(img.resize((width * f, height * f), Image.Resampling.BILINEAR), dtype=np.float32)
+    sw, sh = min(W, round(page.rect.width * zoom)), min(H, round(page.rect.height * zoom))
+    img = img.resize((sw, sh), Image.Resampling.BILINEAR)
+    canvas = Image.new("L", (W, H), 255)
+    canvas.paste(img, ((W - sw) // 2, (H - sh) // 2))
+    big = np.asarray(canvas, dtype=np.float32)
     return big.reshape(height, f, width, f).min(axis=(1, 3)) / 255.0
 
 
@@ -142,12 +165,14 @@ def deskew(gray: np.ndarray) -> np.ndarray:
     from PIL import Image
 
     mask = Image.fromarray(ink_mask(gray).astype(np.uint8) * 255)
-    best, best_angle = -1.0, 0.0
-    for angle in DESKEW_ANGLES:
-        rows = (np.asarray(mask.rotate(float(angle), resample=Image.Resampling.NEAREST)) > 127).sum(axis=1)
-        v = float(rows.astype(np.float64).var())
-        if v > best:
-            best, best_angle = v, float(angle)
+
+    def sharpness(angle: float) -> float:
+        rows = (np.asarray(mask.rotate(angle, resample=Image.Resampling.NEAREST)) > 127).sum(axis=1)
+        return float(rows.astype(np.float64).var())
+
+    coarse = max((float(a) for a in DESKEW_ANGLES), key=sharpness)
+    best_angle = max((coarse + float(d) for d in DESKEW_REFINE), key=sharpness)
+    best_angle = round(best_angle, 3)
     if best_angle == 0.0:
         return gray
     img = Image.fromarray((gray * 255).astype(np.uint8))
@@ -173,6 +198,7 @@ class PageImage:
     mask: np.ndarray
     body: np.ndarray            # the mask without the footer band
     spectrum: np.ndarray        # of the mask at half resolution, for registration
+    gray: np.ndarray | None = None   # a scan's straightened page, uint8, kept to rescale it
 
     @property
     def body_ink(self) -> int:
@@ -183,12 +209,28 @@ class PageImage:
         return self.body_ink < BLANK_MIN_PIXELS
 
 
-def _page_image(mask: np.ndarray) -> PageImage:
+def _page_image(mask: np.ndarray, gray: np.ndarray | None = None) -> PageImage:
     body = mask.copy()
     body[int(mask.shape[0] * (1 - FOOTER_FRACTION)):] = False
     h, w = mask.shape
     half = mask[:h - h % 2, :w - w % 2].reshape(h // 2, 2, w // 2, 2).any(axis=(1, 3))
-    return PageImage(mask, body, np.fft.rfft2(half.astype(np.float32)))
+    keep = None if gray is None else (gray * 255).astype(np.uint8)
+    return PageImage(mask, body, np.fft.rfft2(half.astype(np.float32)), keep)
+
+
+def scaled(page: PageImage, scale: float) -> PageImage:
+    """A scanned page resized by *scale* about its centre, on white paper."""
+    from PIL import Image
+
+    if page.gray is None or scale == 1.0:
+        return page
+    h, w = page.gray.shape
+    sw, sh = max(1, round(w * scale)), max(1, round(h * scale))
+    img = Image.fromarray(page.gray).resize((sw, sh), Image.Resampling.BILINEAR)
+    canvas = Image.new("L", (w, h), 255)
+    canvas.paste(img, ((w - sw) // 2, (h - sh) // 2))
+    gray = np.asarray(canvas, dtype=np.float32) / 255.0
+    return _page_image(ink_mask(gray), gray)
 
 
 def page_images(path_or_doc, *, scan: bool) -> list[PageImage]:
@@ -201,7 +243,11 @@ def page_images(path_or_doc, *, scan: bool) -> list[PageImage]:
         out = []
         for page in doc:
             gray = page_gray(page)
-            out.append(_page_image(ink_mask(deskew(gray) if scan else gray)))
+            if scan:
+                gray = deskew(gray)
+                out.append(_page_image(ink_mask(gray), gray))
+            else:
+                out.append(_page_image(ink_mask(gray)))
         return out
     finally:
         if own:
@@ -392,3 +438,55 @@ def _move_out_of_order(matches: list[PageMatch], scores: _Scores, blank: list[bo
                 changed = True
         if not changed:
             break
+
+
+# ------------------------------------------------------------------ scale
+
+
+@dataclass
+class ScanFit:
+    """A scan's alignment, the pages it was made on, and the scale applied."""
+    alignment: Alignment
+    scans: list[PageImage]
+    scale: float = 1.0
+
+
+def fit_scale(scans: list[PageImage], templates: list[PageImage], alignment: Alignment) -> float:
+    """The scale at which the matched text-heavy pages match best, or 1.0.
+
+    Fitted on the pages the first alignment matched, the ones with the most
+    print (the cover, problem statements): an answer page is one line, and a
+    shift lines that up at any scale."""
+    pairs = [(m.scan - 1, m.template - 1) for m in alignment.matches
+             if m.template is not None and not templates[m.template - 1].blank]
+    pairs.sort(key=lambda p: -templates[p[1]].body_ink)
+    pairs = pairs[:SCALE_FIT_PAGES]
+    if not pairs:
+        return 1.0
+
+    def mean_recall(scale: float) -> float:
+        return float(np.mean([recall(scaled(scans[i], scale), templates[j])[0] or 0.0 for i, j in pairs]))
+
+    if mean_recall(1.0) >= SCALE_GOOD_ENOUGH:
+        return 1.0
+    best = max(SCALES, key=mean_recall)
+    fine = [round(float(best) + d, 4) for d in SCALE_REFINE]
+    return max(fine, key=mean_recall)
+
+
+def align_scan(scans: list[PageImage], templates: list[PageImage]) -> ScanFit:
+    """``align``, then again at the scan's own scale if that aligns better.
+
+    A scan printed shrunk to fit, or scanned at a slightly different size,
+    matches its template's print only near the middle of each page: the
+    order still comes out, but every page with text on it is weak.  The
+    rescaled alignment is kept only when its score is higher."""
+    first = align(scans, templates)
+    scale = fit_scale(scans, templates, first)
+    if scale == 1.0:
+        return ScanFit(first, scans)
+    rescaled = [scaled(s, scale) for s in scans]
+    second = align(rescaled, templates)
+    if second.score > first.score:
+        return ScanFit(second, rescaled, scale)
+    return ScanFit(first, scans)

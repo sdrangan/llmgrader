@@ -24,7 +24,7 @@ a real class's exam. Check each step's output before going on to the next.
 | --- | --- |
 | **Gradescope exam assignment** | The Exam/Quiz assignment you scan the papers into. It is used only for scanning; its export is the input to everything below. |
 | **Cover stripper** | `llmgrader_exam strip`. It removes the cover sheet, so the scans that follow carry no name, and it writes the private list mapping anonymous ids to students. |
-| **LLM exam parser** | `llmgrader_exam split`. It splits each anonymous scan into one set of pages per question. It is deterministic: it calls no model. |
+| **LLM exam parser** | `llmgrader_exam split`. It splits each anonymous scan into one set of pages per question. Which page is which is found by matching the print; where each answer is, by one cheap model call per exam. |
 | **LLM exam grader** | `llmgrader_exam grade`. It grades each question's pages with a model, then collects the grades into one **feedback submission** per student. |
 | **GS exam feedback assignment** | A Gradescope *programming* assignment that receives the feedback submissions and shows each student their grades and feedback. |
 
@@ -42,8 +42,8 @@ only for scanning.
  2. Scan      Gradescope exam assignment               as usual
  3. Export    Gradescope: Export Submissions           one PDF per student
  4. Strip     llmgrader_exam strip                     no name past this point
- 5. Split     llmgrader_exam split                     pages per question
- 6. Grade     llmgrader_exam grade                     the only step that costs money
+ 5. Split     llmgrader_exam split                     pages per question (under a cent an exam)
+ 6. Grade     llmgrader_exam grade                     the main cost
  7. Review    llmgrader_exam review                    every grade, riskiest first
  8. Release   llmgrader_exam release                   one signed zip per student
  9. Upload    GS exam feedback assignment              students see their feedback
@@ -97,10 +97,12 @@ Setting up the GS exam feedback assignment is also manual, once per exam.
   export's metadata. It is read only when the feedback zips are written.
   Everything else in the work directory is labelled by anonymous ids such
   as `x3f9a21`.
-- **What the model sees.** One question's pages, a note saying they are a
-  handwritten scan, and the question, solution and rubric. The pages go to
-  OpenAI through your API key, as portal grading does. It never sees a name,
-  SID or email. The cover page is never sent.
+- **What the model sees.** Two kinds of call, both after the cover is gone.
+  The split shows the model every non-blank page of one exam with the
+  problems' statements, to sort the answers. Grading shows it one problem's
+  pages with that problem's question, solution and rubric. The pages go to
+  OpenAI through your API key, as portal grading does. Neither call sees a
+  name, SID or email, and the cover page is never sent.
 - **What anonymity cannot cover.** The cover stripper removes the cover. It
   cannot remove a name that a student writes on an inner page.
 - **What the parser refuses.** If a scan's cover page cannot be found, that
@@ -108,7 +110,8 @@ Setting up the GS exam feedback assignment is also manual, once per exam.
   scan's first page might still carry a name.
 - **Keep the work directory private.** Put it outside any git repository:
   the anonymous scans are still students' work, and `private/` holds the
-  roster. Steps 3–5 run entirely on your machine.
+  roster. Steps 3 and 4 run entirely on your machine; step 5 sends the
+  pages after the cover to the model, as grading does.
 - **The feedback zips carry identity.** Each zip names its student, because
   the autograder needs that to check it is uploaded to the right account.
   The autograder removes that block before Gradescope displays anything.

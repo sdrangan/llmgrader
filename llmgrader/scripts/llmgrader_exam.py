@@ -1,7 +1,8 @@
 """llmgrader_exam: grade a scanned paper exam.  See plans/scanned_exam_grading.md.
 
     llmgrader_exam strip   --export <gradescope export> --unit exam.xml --template exam_duplex.pdf --work W
-    llmgrader_exam split   --work W
+    llmgrader_exam split   --work W --dry-run          # lays out the pages, estimates routing
+    llmgrader_exam split   --work W                    # one cheap model call per exam
     llmgrader_exam grade   --work W --dry-run          # counts the calls and estimates the cost
     llmgrader_exam grade   --work W                    # costs money
     llmgrader_exam review  --work W                    # writes W/review.html
@@ -144,21 +145,68 @@ def cmd_strip(args) -> int:
 
 
 def cmd_split(args) -> int:
-    from llmgrader.exams.split import split_all
+    from llmgrader.exams import route as R
+    from llmgrader.exams.split import Router, assemble, lay_out_all, route_all
+    from llmgrader.services.models import DEFAULT_MODEL_SIMPLE
 
     exam = Exam(Path(args.work))
-    results = split_all(exam.work, exam.template, exam.page_map, dpi=args.dpi, extra=args.extra,
-                        only=args.only)
+    w = exam.work
+    layouts = lay_out_all(w, exam.template, exam.page_map, dpi=args.dpi, only=args.only)
+    model = args.model or DEFAULT_MODEL_SIMPLE
+    pages = [len(l.routable()) for l in layouts]
+    if args.no_llm:
+        _say(f"Laid out {len(layouts)} exams; placing pages by position only (--no-llm).")
+    else:
+        _say(f"Laid out {len(layouts)} exams; {sum(pages)} non-blank pages to route, "
+             f"one call per exam, model {model}.")
+        if args.dry_run:
+            usd = R.estimate_cost(model, pages)
+            _say("Estimated cost: " + (f"${usd:.2f} at most (rough: ~1400 tokens a page; cached "
+                                       "exams cost nothing)" if usd is not None else "unknown for this model"))
+            return 0
+
+    routings = {}
+    if not args.no_llm:
+        with _Unit(exam.unit) as unit:
+            questions = {q.qtag: unit.question(q.qtag) for q in exam.page_map.questions}
+        problems_text = R.exam_text(exam.page_map, questions)
+        call = R.make_openai_router(model=model, api_key=args.api_key or os.environ.get("OPENAI_API_KEY"),
+                                    timeout=args.timeout)
+        router = Router(model, call, problems_text, {q.number for q in exam.page_map.questions},
+                        reroute=args.reroute, jobs=args.jobs)
+
+        def progress(layout, result):
+            if isinstance(result, Exception):
+                _say(f"  {layout.anon_id}: routing FAILED: {type(result).__name__}: {result}")
+            else:
+                how = "cached" if result.cached else f"{result.tokens_in} in / {result.tokens_out} out tokens"
+                _say(f"  {layout.anon_id}: routed {len(result.pages)} pages ({how})")
+
+        routings = route_all(w, layouts, router, progress)
+
+    results = [assemble(l, w.split / l.anon_id, w.anon / f"{l.anon_id}.pdf", routings.get(l.anon_id),
+                        extra=args.extra) for l in layouts]
     flagged = 0
     for r in results:
         notes = r.flags + [f"P{q.number}: {f}" for q in r.questions for f in q.flags]
         flagged += bool(notes)
-        pages = ", ".join(f"P{q.number} {len(q.images)}p" for q in r.questions)
-        _say(f"{r.anon_id}: {r.pages_in} pages -> {pages}")
+        pages_out = ", ".join(f"P{q.number} {len(q.images)}p" for q in r.questions)
+        _say(f"{r.anon_id}: {r.pages_in} pages -> {pages_out}")
         for note in notes:
             _say(f"    {note}")
-    _say(f"Split {len(results)} exams; {flagged} with flags (they head the review page).")
-    return 0
+    spent = [x for x in routings.values() if not isinstance(x, Exception) and not x.cached]
+    if spent:
+        from llmgrader.services.gradetests import price_call
+        from llmgrader.services.models import get_spec
+        spec = get_spec(model)
+        if spec is not None:
+            usd = sum(price_call(spec, x.tokens_in, x.tokens_out)[0] for x in spent)
+            _say(f"Routing: {len(spent)} calls, {sum(x.tokens_in for x in spent)} tokens in, "
+                 f"{sum(x.tokens_out for x in spent)} out, about ${usd:.3f}.")
+    failed = sum(isinstance(x, Exception) for x in routings.values())
+    _say(f"Split {len(results)} exams; {flagged} with flags (they head the review page)."
+         + (f" Routing failed for {failed}: run split again to retry." if failed else ""))
+    return 1 if failed else 0
 
 
 def cmd_grade(args) -> int:
@@ -174,7 +222,7 @@ def cmd_grade(args) -> int:
              f"model(s): {', '.join(models) or '-'}")
         if args.dry_run or args.cost:
             usd = estimate_cost(run, unit)
-            _say("Estimated cost: " + (f"${usd:.2f} (rough: images at ~800 tokens a page)"
+            _say("Estimated cost: " + (f"${usd:.2f} (rough: images at ~1400 tokens a page)"
                                        if usd is not None else "unknown for this model"))
         if args.dry_run or not run.tasks:
             return 0
@@ -279,12 +327,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scanner-trail", type=int, default=1, help="pages the scanner adds at the back")
     p.set_defaults(fn=cmd_strip)
 
-    p = sub.add_parser("split", help="the LLM exam parser: pages per question")
+    p = sub.add_parser("split", help="the LLM exam parser: pages per question (routing costs a little; --dry-run first)")
     p.add_argument("--work", required=True)
     p.add_argument("--dpi", type=int, default=110)
     p.add_argument("--extra", choices=["flag", "attach"], default="flag",
                    help="writing on the extra pages: flag it, or also attach it to every question")
     p.add_argument("--only", nargs="*", default=None, help="anonymous ids")
+    p.add_argument("--model", default=None, help="the router's model (default: the simple tier's)")
+    p.add_argument("--no-llm", action="store_true", help="place pages by position only; no model call")
+    p.add_argument("--dry-run", action="store_true", help="lay out the pages and estimate the routing cost")
+    p.add_argument("--reroute", action="store_true", help="call the router again even where it is cached")
+    p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--timeout", type=float, default=180.0)
+    p.add_argument("--api-key", default=None, help="default: $OPENAI_API_KEY")
     p.set_defaults(fn=cmd_split)
 
     p = sub.add_parser("grade", help="the LLM exam grader (costs money; --dry-run first)")

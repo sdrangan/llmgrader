@@ -25,9 +25,9 @@ import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .align import MATCH_WEAK, align, has_ink, page_images
+from .align import MATCH_WEAK, align_scan, has_ink, page_images
 from .pagemap import PageMap
-from .workdir import RosterEntry, WorkDir
+from .workdir import RosterEntry, WorkDir, read_scales, write_scales
 
 DEFAULT_SCANNER_LEAD = 1
 DEFAULT_SCANNER_TRAIL = 1
@@ -43,6 +43,7 @@ class StripResult:
     anon_id: str | None
     pages_in: int
     pages_out: int = 0
+    scale: float = 1.0                                  # the scan's size against the template
     problems: list[str] = field(default_factory=list)   # not anonymized
     warnings: list[str] = field(default_factory=list)   # anonymized, but look
 
@@ -95,6 +96,7 @@ def strip_export(
         raise StripError(f"{export_dir}: no PDFs")
 
     roster = {e.submission: e for e in work.read_roster()}
+    scales = read_scales(work)
     taken = {e.anon_id for e in roster.values()}
     template_images = page_images(str(template_pdf), scan=False)
     cover = page_map.cover_pages
@@ -120,8 +122,10 @@ def strip_export(
                 result.problems.append("no pages left after the scanner's own pages")
                 continue
             body = list(range(scanner_lead, last))            # 0-based doc pages
-            scan_images = page_images(doc, scan=True)
-            alignment = align([scan_images[i] for i in body], template_images)
+            all_images = page_images(doc, scan=True)
+            fit = align_scan([all_images[i] for i in body], template_images)
+            alignment, scan_images = fit.alignment, fit.scans     # indexed like body
+            result.scale = fit.scale
 
             front = [m for m in alignment.matches if m.template == cover_front]
             if not front or front[0].recall is None or front[0].recall < MATCH_WEAK:
@@ -134,7 +138,7 @@ def strip_export(
             last_cover_scan = max(m.scan for m in alignment.matches if m.template in cover)
             keep = body[last_cover_scan:]                     # after the cover sheet
             for m in alignment.matches:
-                if m.template in cover[1:] and has_ink(scan_images[body[m.scan - 1]].mask):
+                if m.template in cover[1:] and has_ink(scan_images[m.scan - 1].mask):
                     result.warnings.append(
                         "writing on the back of the cover was dropped with it; check the scan"
                     )
@@ -160,6 +164,8 @@ def strip_export(
             out.save(work.anon / f"{entry.anon_id}.pdf", garbage=3, deflate=True)
             out.close()
             result.pages_out = len(keep)
+            scales[entry.anon_id] = fit.scale
 
     work.write_roster(list(roster.values()))
+    write_scales(work, scales)
     return results

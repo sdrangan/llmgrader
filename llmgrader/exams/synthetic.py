@@ -45,6 +45,12 @@ class SyntheticStudent:
     rotation_deg: float = 0.6
     shift_px: tuple[int, int] = (4, -3)
     scanner_pages: tuple[int, int] = (1, 1)
+    #: Printed shrunk to fit (a printer's "fit to page"): 0.92 is what a real
+    #: final's scans showed.
+    print_scale: float = 1.0
+    #: Scanned onto an A4-shaped page, as Gradescope's scans are: the Letter
+    #: sheet's sides are cut and paper added above and below.
+    a4: bool = False
 
 
 def _scribble(draw, box, rng: random.Random, lines: int = 6) -> None:
@@ -67,8 +73,19 @@ def _scan_image(img, student: SyntheticStudent, rng: random.Random):
     from PIL import Image, ImageFilter
 
     img = img.convert("L")
+    if student.print_scale != 1.0:
+        w, h = img.size
+        small = img.resize((round(w * student.print_scale), round(h * student.print_scale)),
+                           Image.Resampling.BILINEAR)
+        img = Image.new("L", (w, h), 255)
+        img.paste(small, ((w - small.width) // 2, (h - small.height) // 2))
     img = img.rotate(student.rotation_deg + rng.uniform(-0.2, 0.2), resample=Image.Resampling.BICUBIC,
                      fillcolor=255, translate=student.shift_px)
+    if student.a4:
+        w, h = img.size
+        page = Image.new("L", (round(w * 8.27 / 8.5), round(h * 11.69 / 11.0)), 255)
+        page.paste(img, ((page.width - w) // 2, (page.height - h) // 2))
+        img = page
     img = img.filter(ImageFilter.GaussianBlur(0.6))
     # Paper tone: white becomes light gray.
     return img.point(lambda v: int(v * 0.93 + 4))
@@ -129,7 +146,7 @@ def build_scan(template_pdf: str | Path, student: SyntheticStudent, *, seed: int
         images.append(sep)
 
     out = pymupdf.open()
-    width_pt, height_pt = src[0].rect.width, src[0].rect.height
+    width_pt, height_pt = (595.0, 842.0) if student.a4 else (src[0].rect.width, src[0].rect.height)
     for img in images:
         buf = io.BytesIO()
         _scan_image(img, student, rng).save(buf, format="PNG")

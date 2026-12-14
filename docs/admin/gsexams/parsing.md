@@ -7,8 +7,8 @@ nav_order: 2
 # Parsing the Exams
 
 This page takes you from a Gradescope exam assignment full of scans to one
-set of pages per question per student, with no names on them. Nothing here
-calls a model or costs money, and nothing leaves your machine.
+set of pages per question per student, with no names on them. Only the split
+calls a model: one cheap call per exam, which sees no cover page and no name.
 
 It starts where [Creating and Scanning the Exam](./create.md) ends. You will
 need:
@@ -98,19 +98,42 @@ before, so later steps don't lose track of anyone.
 ## 3. Split into questions
 
 ```
-llmgrader_exam split --work <work>
+llmgrader_exam split --work <work> --dry-run     # free: counts the pages, estimates the cost
+llmgrader_exam split --work <work>               # one model call per exam
 ```
 
-Each scanned page is matched to the template page it was printed from, using
-the printed text, and students' writing doesn't get in the way. The order of
-the exam tells apart pages that look the same, such as two answer pages.
+The split has two halves.
+
+**Which page is which** is decided by matching. Each scanned page is
+straightened, sized to the template, and matched to the template page it was
+printed from by its printed text; students' writing doesn't get in the way.
+The order of the exam tells apart pages that look the same, such as two
+answer pages. This needs no model.
+
+**Where the answers are** is decided by a model. Students don't stay on their
+problem's pages: they continue on the back, on an extra page or on paper
+they added, write "P3 cont." or "see page 12", and sometimes answer one
+problem in another's space. So one call per exam shows the model every page
+that is not blank, with the problems' statements (never the solution or the
+rubric), and asks which problems the handwriting on each page belongs to,
+with a line of evidence. It also reads each page's *Page n of N* footer; where
+that disagrees with a confident match of the printed text, the match wins and
+the page is flagged.
+
+The model's answers are saved per exam, so running `split` again costs
+nothing unless the scan changes (`--reroute` asks again). The model is the
+simple tier's default; `--model` picks another. On the Fall 2026 final it
+cost under a cent an exam. `--no-llm` skips the model and places pages by
+where they were printed only.
 
 Output, one line per student:
 
 ```
-x3f9a21: 32 pages -> P1 4p, P2 4p, P3 6p, P4 4p, P5 4p
-x8e214a: 34 pages -> P1 6p, P2 4p, P3 6p, P4 4p, P5 4p
-    P1: added page (scan page 5, after template page 4) included
+Laid out 26 exams; 380 non-blank pages to route, one call per exam, model gpt-5.6-luna.
+x3f9a21: 30 pages -> P1 2p, P2 4p, P3 2p, P4 3p, P5 3p
+x8e214a: 32 pages -> P1 2p, P2 5p, P3 2p, P4 3p, P5 3p
+    P2: scan page 29 (extra page) routed here: P2(b) cont.
+Routing: 26 calls, ... about $0.14.
 Split 26 exams; 1 with flags (they head the review page).
 ```
 
@@ -120,24 +143,31 @@ look at:
 
 | On the scan | Where it goes |
 | --- | --- |
-| A printed page | Its question, always, even when blank. |
-| The back of a page, with writing on it | With its front. A blank back is left out. |
-| Paper the student added | With the question on the page before it. **Flagged.** |
-| A sheet scanned out of order | Placed by its printed text. **Flagged.** |
-| A page missing from the scan | **Flagged** on its question. |
-| A page that matches only weakly | **Flagged.** Usually a faint or low-resolution scan. |
-| Writing on the extra pages at the end | **Flagged** on every question. With `--extra attach`, those pages are also given to every question. |
-| No writing on a question at all | **Flagged** as a blank answer. |
+| A printed page | Its own problem, always, even when blank; and also any other problem the model finds work for on it (**flagged**). |
+| The back of a page, with writing on it | Where the model says; usually with its front. A blank back is left out. |
+| Paper the student added | Where the model says. **Flagged.** |
+| Writing on the extra pages at the end | Where the model says. **Flagged.** Writing it assigns to no problem is flagged too. |
+| A page missing from the scan, or a blank sheet where a printed page should be | **Flagged** on its problem. |
+| A page the model numbered differently from its print | Placed by its print. **Flagged.** |
+| A name or ID the model sees on a page | **Flagged**, so you can check it before grading. |
+| No writing on a problem at all | **Flagged** as a blank answer. |
+
+A problem that shares a page with another is told, when it is graded, to
+grade only its own work.
 
 For each student, `<work>/split/<id>/` holds:
 
 - `q<n>.pdf`, the pages for Problem n;
 - `q<n>_p<k>.png`, the same pages as images, which is what the grader
   receives;
-- `split.json`, which records the matches and flags.
+- `split.json`, which records where every page went and every flag;
+- `route.json`, the model's answer for each page, with its evidence.
 
 `--dpi` sets the image resolution (default 110). `--only <id> ...` re-splits
-just those students.
+just those students. Without the model (`--no-llm`, or if a call fails),
+pages go where they were printed, a sheet the student added goes with the
+page before it, and writing on the extra pages is flagged on every problem
+(`--extra attach` also gives those pages to every problem).
 
 ## 4. Check the split
 

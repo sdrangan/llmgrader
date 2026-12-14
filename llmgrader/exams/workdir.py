@@ -86,3 +86,27 @@ class WorkDir:
             writer.writeheader()
             for e in sorted(entries, key=lambda e: e.anon_id):
                 writer.writerow(e.__dict__)
+
+
+# ------------------------------------------------------------------ scan scales
+
+#: Each anonymous scan's scale against the template, fitted by ``strip`` and
+#: reused by ``split`` so the slow fit runs once.  Not private: it holds
+#: anonymous ids and numbers.
+SCALES_FILE = "scan_scale.json"
+
+
+def read_scales(work: "WorkDir") -> dict[str, float]:
+    import json
+
+    path = work.anon / SCALES_FILE
+    if not path.exists():
+        return {}
+    return {k: float(v) for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+
+
+def write_scales(work: "WorkDir", scales: dict[str, float]) -> None:
+    import json
+
+    work.anon.mkdir(parents=True, exist_ok=True)
+    (work.anon / SCALES_FILE).write_text(json.dumps(scales, indent=2, sort_keys=True), encoding="utf-8")
