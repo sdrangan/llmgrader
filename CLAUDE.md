@@ -35,6 +35,15 @@ llmgrader_mcp_build --materials      # run beside llmgrader_mcp_config.xml
 # Print a unit's <print> block as an exam (title page, answer pages, Page n of N)
 create_qfile --input exams/midterm.xml --print exam --pdf      # --soln for the key
 
+# Grade a scanned paper exam (plans/scanned_exam_grading.md); only `grade` costs money
+llmgrader_exam synth --unit example_repo/exams/calc_exam.xml --template <..._duplex.pdf> --out X
+llmgrader_exam strip --export X --unit <exam.xml> --template <..._duplex.pdf> --work W
+llmgrader_exam split --work W [--exam 124 568]   # one cheap model call per exam; W/overrides.csv corrects it
+llmgrader_exam grade --work W --dry-run
+llmgrader_exam grade --work W --sample 3 --question 1 [--stale]   # nested sample; --stale: rubric changed since
+llmgrader_exam card --work W --sample 3 --question 1   # cards.html: points lost first, pages embedded
+pytest tests/exams        # synthetic scans; no model calls
+
 # Have a model answer a unit blind, as a rubric stress test (--dry-run is free)
 llmgrader_answer example_repo/unit1/calculus.xml --dry-run --cost
 llmgrader_answer example_repo/unit1/calculus.xml --out ai_answers.xml
@@ -250,6 +259,41 @@ never dropped; an unresolved question image is a loud warning naming `--pkg`
 rather than the fatal error `run` raises, so an image-free unit works from a
 loose unit file. See `docs/admin/buildcourse/aitest.md` and
 `plans/answer_cli.md`.
+
+### Scanned exams
+
+`llmgrader/exams/` + the `llmgrader_exam` console script grade a paper exam
+scanned into Gradescope and return the feedback through a separate Gradescope
+*programming* assignment, since Gradescope cannot import into an Exam/Quiz
+rubric (`plans/scanned_exam_grading.md`, `docs/admin/gsexams/`).
+Steps, one module each: `strip` (cover stripper), `split` (the "LLM exam
+parser" -- deterministic), `grade`, `review`, `release`; `align` matches pages
+and `pagemap` says which template page is which question.
+
+**Anonymity is structural.** Identities come only from the export's
+`submission_metadata.yml`, into `<work>/private/roster_map.csv`; the cover
+page is never read, and a scan whose cover cannot be *found* by alignment is
+refused rather than written. Only `strip` and `release` read `private/`;
+`grade` reads `split/` and nothing else.
+
+**Pages are matched, not counted.** Students add paper, so `align` registers
+each scanned page (deskew, then cross-correlation -- not phase correlation,
+which lines up the handwriting on an answer page instead of its one printed
+line) and scores it by the fraction of the template's print found on it,
+footer excluded; dynamic programming over the exam's order separates the
+look-alike answer pages, and a second pass moves sheets scanned out of order.
+Thresholds were tuned on synthetic scans (`synthetic.py`, 150 dpi); below
+~150 dpi small print blurs and answer pages flag as weak.
+
+`grade` calls `Grader.grade` unchanged, with `SCAN_NOTE` as the student text
+and the pages as student images, inside `gradetests.RunEnvironment`. Release
+signs `results.json` with `LLMGRADER_PRIVATE_KEY` and adds `student` and
+`exam` blocks; `autograde.py` switches to exam-feedback mode when
+`exam_feedback.txt` exists (`build_autograder --exam-feedback`): signature
+required, student matched against `submission_metadata.json`, identity blocks
+stripped before Gradescope sees them. The card layout (`feedback.py`) is the
+one chosen in Gradescope: HTML, no `<table>` (it renders as monospace), text
+wrapped at 80, pages embedded as PNG data URIs (a PDF only downloads).
 
 ### Package versions and MCP usage
 

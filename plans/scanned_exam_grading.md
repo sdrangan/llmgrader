@@ -67,13 +67,16 @@ so some scans are longer still. The parser therefore cannot route by position.
 It first drops the scanner's first and last pages, then matches every
 remaining page to a template page:
 
-- **Exams printed from now on** carry a small machine-readable mark per page (a
-  QR code with the exam id and page number, added by `create_qfile --print`).
-  Decoding it is deterministic and cheap.
-- **Exams already printed** (Final F2026) have no mark. Every printed page has
-  its text and a *Page n of N* footer, so each scanned page is matched to the
-  template page it looks most like, after both are rendered small and in
-  grayscale. Blank backs match each other, so they are placed by their front.
+- **As built (2026-12-14), pages are matched by registration**, for every exam,
+  with no mark on the page. Each scan page is deskewed, registered to a
+  template page by cross-correlation, and scored by the fraction of the
+  template's print found on it (footer excluded). Dynamic programming over the
+  exam's order separates the look-alike answer pages; a second pass moves
+  sheets scanned out of order. Blank backs match each other, so they are placed
+  by their front. See `llmgrader/exams/align.py`.
+- **A per-page QR mark** (exam id and page number, from `create_qfile --print`)
+  is a possible later improvement, not built: registration already handles
+  Final F2026, which has no mark, and a mark would not remove the need for it.
 - **A page that matches nothing** is paper the student added. It goes with
   the question on the page before it, and is flagged for review.
 
@@ -215,12 +218,23 @@ the template's "Problem n." headings; that logic moves here. Tests: a
 question that spans two pages, `page_per_question` both ways, `extra_pages`,
 and the duplex offset.
 
+**Built (2026-12-14)** as `llmgrader/exams/pagemap.py`; `create_qfile --print`
+writes `<base>_pagemap.json`. No per-page mark (see decision 2). Checked on
+`calc_exam` and on the Final F2026 template.
+
 ### Stage 3 -- cover stripper and LLM exam parser
 
 One console script with two subcommands (`strip`, `split`). Input is the
 Gradescope export directory and the page map. Checked against instructor-filled
 `calc_exam` scans: one with writing on a back, one with an added sheet, and
 one scanned out of order.
+
+**Built (2026-12-14)** as `llmgrader_exam strip` / `split`
+(`llmgrader/exams/{align,strip,split}.py`). Checked against *synthetic* scans
+(`llmgrader_exam synth`, `synthetic.py`): writing on a back, an added sheet,
+skew and shift, a missing sheet, sheets out of order, a cover that cannot be
+found (refused). `pytest tests/exams`. Not yet checked: real handwriting on
+paper, scanned by Gradescope.
 
 ### Stage 4 -- LLM exam grader
 
@@ -229,11 +243,22 @@ set of instructor-filled exams whose hand grades are known and report how far
 apart the scores are, per question. The bar for using it on a real exam is
 decided from that report, not set in advance.
 
+**Code built (2026-12-14)**, no model call made yet: `llmgrader_exam grade`
+(`--dry-run`, `--cost`, `--max-calls`, reruns grade only what is missing) and
+`review`. The scan note goes in as the student text rather than as a
+`PromptBuilder` preamble, so `Grader` is unchanged. Tested with a stand-in
+grade function. Still to do: hand-filled `calc_exam` copies and a paid run,
+then the comparison report.
+
 ### Stage 5 -- release and the signed autograder
 
 Release joins the grades to the roster map and writes the signed zips.
 `build_autograder --exam-feedback` adds the student check. The layout chosen in
 Stage 1 is used. Tests: tampered file, wrong student, missing `student` block.
+
+**Built (2026-12-14)**: `llmgrader_exam release`, `autograde.py` exam mode,
+`build_autograder --exam-feedback [--exam-id]`. Tests cover the three above
+plus another exam's file and an unsigned file. Not yet uploaded to Gradescope.
 
 ### Stage 6 -- dry run end to end
 

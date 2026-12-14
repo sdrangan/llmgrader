@@ -21,6 +21,9 @@ dependencies = [
 # Building lecture slides into a course package for the course MCP
 # (llmgrader_mcp_build, create_soln_pkg).  Not needed to serve them.
 mcp-build = ["python-pptx>=1.0", "pymupdf>=1.24"]
+# Grading scanned paper exams (llmgrader_exam, and the page map that
+# create_qfile --duplex writes).
+exams = ["pymupdf>=1.24", "numpy", "pillow", "pyyaml"]
 
 [build-system]
 requires = ["setuptools", "wheel"]
@@ -57,3 +60,4 @@ llmgrader_test = "llmgrader.scripts.llmgrader_test:main"
 llmgrader_answer = "llmgrader.scripts.llmgrader_answer:main"
 llmgrader_mcp_build = "llmgrader.scripts.llmgrader_mcp_build:main"
 generate_signing_keys = "llmgrader.scripts.generate_signing_keys:main"
+llmgrader_exam = "llmgrader.scripts.llmgrader_exam:main"

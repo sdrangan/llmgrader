@@ -195,6 +195,7 @@ tests/live/_report.json
 # Rendered from the example XML by the course-build scripts.
 example_repo/**/*.html
 example_repo/**/*.pdf
+example_repo/**/*_pagemap.json
 
 # Built by `create_soln_pkg`. A directory exclude, so nothing inside it can be
 # re-included by the rules above -- which is the intent.
