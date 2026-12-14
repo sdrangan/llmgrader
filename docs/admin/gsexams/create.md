@@ -12,7 +12,24 @@ This page covers everything before LLM Grader reads a single scan:
 - setting up the Gradescope exam assignment;
 - scanning the papers.
 
-## 1. Write the exam and print it
+## Ask the agent
+
+> Print exams/final/final.xml as an exam for duplex printing and show me its
+> page map.
+
+The agent runs `create_qfile` and `llmgrader_exam pagemap` and shows you
+which printed pages belong to which problem. There is no skill for this
+step; the commands below are all it needs. Setting up the Gradescope
+assignment and scanning are yours.
+
+## Where it stops for you
+
+1. **The page map**: each problem's printed pages -- you compare them with
+   the printed exam before it is copied. Every later step relies on them.
+
+## Doing it by hand
+
+### 1. Write the exam and print it
 
 An exam is a unit file with a `<print>` block, printed with
 `create_qfile --print`. [Printing a Unit as an Exam](../buildcourse/print.md)
@@ -51,7 +68,7 @@ describes the block and the command. For an exam that LLM Grader will grade:
   text, a figure's size or the `<print>` settings can move a problem to a
   different page, and the scans would no longer match the template.
 
-## 2. Check the page map
+### 2. Check the page map
 
 ```
 llmgrader_exam pagemap --unit <unit> --template <..._exam_duplex.pdf>
@@ -74,7 +91,7 @@ last page, and the extra pages at the end.
 The command also writes `..._exam_pagemap.json` if it is missing, for
 example for an exam printed before `create_qfile` wrote one.
 
-### An exam that has already been printed
+#### An exam that has already been printed
 
 The template has to be the exam *as printed*. If the unit file has changed
 since then, rebuild the template from the version you printed:
@@ -88,7 +105,7 @@ create_qfile --input printed.xml --print exam --duplex
 Then open the template beside one scanned exam and check that each problem
 starts on the same page in both.
 
-## 3. Create the Gradescope exam assignment
+### 3. Create the Gradescope exam assignment
 
 Create an **Exam / Quiz** assignment in Gradescope and upload
 `..._exam_duplex.pdf` as its template. For the steps, see Gradescope's own
@@ -101,7 +118,7 @@ if you also want to grade by hand there. In that case, include the back of
 each answer page in its question's region (see
 [Double-sided scanning](../buildcourse/print.md#double-sided-scanning-for-gradescope)).
 
-## 4. Scan the papers
+### 4. Scan the papers
 
 - Scan **double-sided**, so writing on the backs is captured.
 - Upload the scans to the exam assignment and let Gradescope split them into
