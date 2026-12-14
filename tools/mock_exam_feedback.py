@@ -324,51 +324,23 @@ def layout_c(questions, grades) -> list[dict]:
     return tests
 
 
-WRAP = 80
-
-
-def _wrapped(text: str, indent: str = "") -> str:
-    """Escape and hard-wrap at WRAP characters.  Gradescope shows a <table>
-    in HTML output as unwrapped monospace text, so nothing here relies on the
-    browser to wrap."""
-    import textwrap
-
-    lines = textwrap.wrap(text, WRAP, initial_indent=indent, subsequent_indent=indent)
-    return "<br>".join(html.escape(line).replace("  ", "&nbsp;&nbsp;") for line in lines)
-
-
 def layout_d(questions, grades, pages_dir: Path) -> list[dict]:
-    """One card per question, HTML: the summary, then each rubric item as a
-    short block (item and points, the evidence wrapped below it), then every
-    page of the answer with ink on it, embedded as an image."""
-    import base64
+    """The chosen layout, rendered by llmgrader.exams.feedback -- the same
+    code the release step uses -- so the mock shows what students will see."""
+    from llmgrader.exams import feedback
 
     tests = []
     for q, g in zip(questions, grades):
-        parts = [f"<p>{_wrapped(g['feedback'])}</p>"]
-        for item in q.items:
-            e = g["rubric_eval"][item.id]
-            label = f"({item.part}) {item.display_text}" if item.part else item.display_text
-            mark = "&#10003;" if e["point_awarded"] == item.points else "&#10007;"
-            parts.append(
-                f"<p>{mark} <strong>{html.escape(label)}</strong>: "
-                f"{_pts(e['point_awarded'])} / {_pts(item.points)}<br>"
-                f"{_wrapped(e['evidence'], indent='    ')}</p>"
-            )
-
+        question_dict = {"rubrics": {
+            item.id: {"display_text": item.display_text, "part": item.part or "all",
+                      "point_adjustment": item.points}
+            for item in q.items
+        }}
+        rows = feedback.rubric_rows(question_dict, g)
         pngs = sorted(pages_dir.glob(f"q{q.number}_p*.png"), key=lambda p: int(p.stem.split("_p")[1]))
-        parts.append(
-            f"<p><strong>Your answer</strong> ({len(pngs)} page{'s' if len(pngs) != 1 else ''}; "
-            f"also under Code &rarr; pages/q{q.number}.pdf)</p>"
-        )
-        for k, png in enumerate(pngs, start=1):
-            b64 = base64.b64encode(png.read_bytes()).decode("ascii")
-            parts.append(
-                f"<p>Page {k} of {len(pngs)}<br>"
-                f'<img src="data:image/png;base64,{b64}" alt="Problem {q.number}, page {k}" '
-                f'style="max-width:100%;border:1px solid #ccc"></p>'
-            )
-        tests.append(_test(_title(q), g["points"], g["max_points"], "".join(parts), "html"))
+        body = feedback.card_html(g["feedback"], rows, [p.read_bytes() for p in pngs],
+                                  pdf_name=f"pages/q{q.number}.pdf")
+        tests.append(_test(_title(q), g["points"], g["max_points"], body, "html"))
     return tests
 
 

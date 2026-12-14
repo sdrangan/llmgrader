@@ -818,6 +818,19 @@ def main():
             if pages is None:
                 return 1
             print(f'Successfully created {duplex_file} ({pages} pages, {2 * pages} with blank backs)')
+            if args.print_id is not None and not args.soln:
+                # The scanned-exam parser reads which pages belong to which
+                # question from this file rather than guessing it.
+                from llmgrader.exams.pagemap import PageMapError, page_map_for_unit
+
+                pagemap_file = os.path.splitext(output_file)[0] + '_pagemap.json'
+                try:
+                    page_map_for_unit(input_path, pdf_file, print_id=args.print_id or None,
+                                      duplex_input=False).write(pagemap_file)
+                except PageMapError as exc:
+                    print(f'Error: could not map pages to questions: {exc}')
+                    return 1
+                print(f'Successfully created {pagemap_file}')
 
     return 0
 

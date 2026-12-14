@@ -1,0 +1,326 @@
+"""llmgrader_exam: grade a scanned paper exam.  See plans/scanned_exam_grading.md.
+
+    llmgrader_exam strip   --export <gradescope export> --unit exam.xml --template exam_duplex.pdf --work W
+    llmgrader_exam split   --work W
+    llmgrader_exam grade   --work W --dry-run          # counts the calls and estimates the cost
+    llmgrader_exam grade   --work W                    # costs money
+    llmgrader_exam review  --work W                    # writes W/review.html
+    llmgrader_exam release --work W                    # writes W/feedback/<student>.zip
+    llmgrader_exam status  --work W
+
+``strip`` records the unit, the template and its page map in ``W/exam.json``,
+so later steps need only ``--work``.  ``pagemap`` and ``synth`` are helpers:
+the page map of an exam printed before ``create_qfile`` wrote one, and a
+synthetic export (no student in it) to try the pipeline on.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+
+def _say(text: str = "") -> None:
+    print(text, flush=True)
+
+
+# ----------------------------------------------------------------- config
+
+
+def _default_pagemap_path(template: Path) -> Path:
+    stem = template.name[:-len("_duplex.pdf")] if template.name.endswith("_duplex.pdf") else template.stem
+    return template.with_name(stem + "_pagemap.json")
+
+
+def _load_page_map(unit: Path, template: Path, pagemap: Path | None, print_id: str | None):
+    from llmgrader.exams.pagemap import PageMap, page_map_for_unit
+
+    path = pagemap or _default_pagemap_path(template)
+    if path.exists():
+        return PageMap.read(path)
+    _say(f"No page map at {path}; building it from the template.")
+    return page_map_for_unit(unit, template, print_id=print_id, duplex_input=True)
+
+
+class Exam:
+    """What W/exam.json records."""
+
+    def __init__(self, work: Path):
+        from llmgrader.exams.pagemap import PageMap
+        from llmgrader.exams.workdir import WorkDir
+
+        path = work / "exam.json"
+        if not path.exists():
+            sys.exit(f"{path} not found: run `llmgrader_exam strip` first.")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.work = WorkDir(work)
+        self.unit = Path(data["unit"])
+        self.template = Path(data["template"])
+        self.page_map = PageMap.from_dict(data["page_map"])
+
+    @staticmethod
+    def record(work: Path, unit: Path, template: Path, page_map) -> None:
+        work.mkdir(parents=True, exist_ok=True)
+        from dataclasses import asdict
+
+        (work / "exam.json").write_text(json.dumps({
+            "unit": str(unit.resolve()),
+            "template": str(template.resolve()),
+            "page_map": asdict(page_map),
+        }, indent=2), encoding="utf-8")
+
+
+class _Unit:
+    """UnitQuestions inside a RunEnvironment, closed on exit."""
+
+    def __init__(self, unit_path: Path):
+        self.unit_path = unit_path
+
+    def __enter__(self):
+        from llmgrader.exams.grade import UnitQuestions
+        from llmgrader.services.gradetests import RunEnvironment
+
+        self.env = RunEnvironment()
+        try:
+            return UnitQuestions(self.unit_path, self.env)
+        except Exception:
+            self.env.close()
+            raise
+
+    def __exit__(self, *exc):
+        self.env.close()
+
+
+# ----------------------------------------------------------------- commands
+
+
+def cmd_pagemap(args) -> int:
+    from llmgrader.exams.pagemap import page_map_for_unit
+
+    template = Path(args.template)
+    pm = page_map_for_unit(args.unit, template, print_id=args.print_id, duplex_input=True)
+    out = Path(args.out) if args.out else _default_pagemap_path(template)
+    pm.write(out)
+    _say(f"{out}: {pm.page_count} pages")
+    for q in pm.questions:
+        _say(f"  Problem {q.number}, {q.qtag}: template pages {q.pages} ({pm.printed_label(q.number)})")
+    _say(f"  cover {pm.cover_pages}, extra {pm.extra_pages}")
+    return 0
+
+
+def cmd_synth(args) -> int:
+    from llmgrader.exams.pagemap import ANSWER
+    from llmgrader.exams.synthetic import build_export
+
+    template = Path(args.template)
+    pm = _load_page_map(Path(args.unit), template, None, args.print_id)
+    answer_pages = [p.index for p in pm.pages if p.role == ANSWER]
+    out = build_export(template, args.out, answer_pages=answer_pages, seed=args.seed)
+    _say(f"Wrote a synthetic export (four made-up students) to {out}")
+    return 0
+
+
+def cmd_strip(args) -> int:
+    from llmgrader.exams.strip import strip_export
+    from llmgrader.exams.workdir import WorkDir
+
+    unit, template, work = Path(args.unit), Path(args.template), Path(args.work)
+    pm = _load_page_map(unit, template, Path(args.pagemap) if args.pagemap else None, args.print_id)
+    Exam.record(work, unit, template, pm)
+    results = strip_export(args.export, template, pm, WorkDir(work),
+                           scanner_lead=args.scanner_lead, scanner_trail=args.scanner_trail)
+    refused = [r for r in results if r.anon_id is None]
+    _say(f"Anonymized {len(results) - len(refused)} of {len(results)} scans into {work / 'anon'}.")
+    for r in results:
+        for note in r.problems:
+            _say(f"  REFUSED {r.submission}: {note}")
+        for note in r.warnings:
+            _say(f"  {r.submission} ({r.anon_id}): {note}")
+    _say(f"The roster map is {WorkDir(work).roster_path}: keep it private.")
+    return 1 if refused else 0
+
+
+def cmd_split(args) -> int:
+    from llmgrader.exams.split import split_all
+
+    exam = Exam(Path(args.work))
+    results = split_all(exam.work, exam.template, exam.page_map, dpi=args.dpi, extra=args.extra,
+                        only=args.only)
+    flagged = 0
+    for r in results:
+        notes = r.flags + [f"P{q.number}: {f}" for q in r.questions for f in q.flags]
+        flagged += bool(notes)
+        pages = ", ".join(f"P{q.number} {len(q.images)}p" for q in r.questions)
+        _say(f"{r.anon_id}: {r.pages_in} pages -> {pages}")
+        for note in notes:
+            _say(f"    {note}")
+    _say(f"Split {len(results)} exams; {flagged} with flags (they head the review page).")
+    return 0
+
+
+def cmd_grade(args) -> int:
+    from llmgrader.exams.grade import estimate_cost, execute, plan
+
+    exam = Exam(Path(args.work))
+    with _Unit(exam.unit) as unit:
+        run = plan(exam.work, unit, model=args.model, regrade=args.regrade, only=args.only,
+                   questions=args.question)
+        pages = sum(len(t.images) for t in run.tasks)
+        models = sorted({t.model for t in run.tasks})
+        _say(f"{len(run.tasks)} grading calls ({pages} page images), {run.skipped} already graded; "
+             f"model(s): {', '.join(models) or '-'}")
+        if args.dry_run or args.cost:
+            usd = estimate_cost(run, unit)
+            _say("Estimated cost: " + (f"${usd:.2f} (rough: images at ~800 tokens a page)"
+                                       if usd is not None else "unknown for this model"))
+        if args.dry_run or not run.tasks:
+            return 0
+        if args.max_calls is not None and len(run.tasks) > args.max_calls:
+            _say(f"Refusing: {len(run.tasks)} calls is more than --max-calls {args.max_calls}.")
+            return 1
+
+        def progress(task, entry):
+            g = entry["grade"]
+            score = "error" if g.get("result") == "error" and not g.get("rubric_eval") \
+                else f"{float(g.get('points') or 0):g}/{float(g.get('max_points') or 0):g}"
+            _say(f"  {task.anon_id} P{task.number}: {score} ({entry['seconds']}s)")
+
+        execute(run, exam.work, unit, api_key=args.api_key or os.environ.get("OPENAI_API_KEY"),
+                timeout=args.timeout, jobs=args.jobs, progress=progress)
+    for e in run.errors:
+        _say(f"ERROR {e}")
+    _say(f"Graded {len(run.tasks) - len(run.errors)} of {len(run.tasks)}. Next: llmgrader_exam review")
+    return 1 if run.errors else 0
+
+
+def cmd_review(args) -> int:
+    from llmgrader.exams.review import write_review
+
+    exam = Exam(Path(args.work))
+    with _Unit(exam.unit) as unit:
+        path = write_review(exam.work, unit)
+    _say(f"Wrote {path}")
+    return 0
+
+
+def cmd_release(args) -> int:
+    from llmgrader.exams.release import release_all
+    from llmgrader.services.signing import private_key_from_env
+
+    exam = Exam(Path(args.work))
+    key = None if args.unsigned else private_key_from_env()
+    if not key and not args.unsigned:
+        _say("LLMGRADER_PRIVATE_KEY is not set. The exam feedback autograder refuses unsigned "
+             "feedback; set the key, or pass --unsigned for a test against an unsigned autograder.")
+        return 1
+    with _Unit(exam.unit) as unit:
+        released = release_all(exam.work, unit, exam.page_map, private_key=key, only=args.only)
+    ok = [r for r in released if r.zip_path]
+    _say(f"Wrote {len(ok)} feedback submissions to {exam.work.feedback}"
+         + (" (UNSIGNED)" if not key else ""))
+    for r in released:
+        if r.problems:
+            _say(f"  NOT RELEASED {r.name} ({r.anon_id}): {'; '.join(r.problems)}")
+    _say(f"Totals: {exam.work.feedback / 'scores.csv'}")
+    return 0 if len(ok) == len(released) else 1
+
+
+def cmd_status(args) -> int:
+    from llmgrader.exams.grade import is_ungraded, read_grades
+
+    exam = Exam(Path(args.work))
+    w = exam.work
+    n_q = len(exam.page_map.questions)
+    graded = sum(
+        sum(not is_ungraded(e) for e in read_grades(w.grades / f"{i}.json")["questions"].values())
+        for i in w.split_ids()
+    )
+    _say(f"exam: {exam.page_map.unit_id} ({exam.unit})")
+    _say(f"anonymized: {len(w.anon_ids())}   split: {len(w.split_ids())}   "
+         f"graded: {graded} of {len(w.split_ids()) * n_q} questions")
+    _say(f"review: {'yes' if w.review_path.exists() else 'no'}   "
+         f"released: {len(list(w.feedback.glob('*.zip'))) if w.feedback.exists() else 0}")
+    return 0
+
+
+# ----------------------------------------------------------------- parser
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="llmgrader_exam", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("pagemap", help="write the page map of an already-printed exam")
+    p.add_argument("--unit", required=True)
+    p.add_argument("--template", required=True, help="the ..._duplex.pdf")
+    p.add_argument("--print-id", default=None)
+    p.add_argument("--out", default=None)
+    p.set_defaults(fn=cmd_pagemap)
+
+    p = sub.add_parser("synth", help="write a synthetic Gradescope export to try the pipeline on")
+    p.add_argument("--unit", required=True)
+    p.add_argument("--template", required=True)
+    p.add_argument("--print-id", default=None)
+    p.add_argument("--out", required=True)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(fn=cmd_synth)
+
+    p = sub.add_parser("strip", help="the cover stripper: anonymous scans and the private roster map")
+    p.add_argument("--export", required=True, help="the Gradescope exam assignment's export directory")
+    p.add_argument("--unit", required=True)
+    p.add_argument("--template", required=True, help="the ..._duplex.pdf the exam was printed from")
+    p.add_argument("--pagemap", default=None, help="default: beside the template")
+    p.add_argument("--print-id", default=None)
+    p.add_argument("--work", required=True)
+    p.add_argument("--scanner-lead", type=int, default=1, help="pages the scanner adds at the front")
+    p.add_argument("--scanner-trail", type=int, default=1, help="pages the scanner adds at the back")
+    p.set_defaults(fn=cmd_strip)
+
+    p = sub.add_parser("split", help="the LLM exam parser: pages per question")
+    p.add_argument("--work", required=True)
+    p.add_argument("--dpi", type=int, default=110)
+    p.add_argument("--extra", choices=["flag", "attach"], default="flag",
+                   help="writing on the extra pages: flag it, or also attach it to every question")
+    p.add_argument("--only", nargs="*", default=None, help="anonymous ids")
+    p.set_defaults(fn=cmd_split)
+
+    p = sub.add_parser("grade", help="the LLM exam grader (costs money; --dry-run first)")
+    p.add_argument("--work", required=True)
+    p.add_argument("--model", default=None, help="default: each question's preferred_model")
+    p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--timeout", type=float, default=120.0)
+    p.add_argument("--api-key", default=None, help="default: $OPENAI_API_KEY")
+    p.add_argument("--dry-run", action="store_true", help="count the calls and estimate the cost")
+    p.add_argument("--cost", action="store_true", help="print the estimate before grading")
+    p.add_argument("--max-calls", type=int, default=None, help="refuse a run with more calls")
+    p.add_argument("--regrade", action="store_true", help="grade again what is already graded")
+    p.add_argument("--only", nargs="*", default=None, help="anonymous ids")
+    p.add_argument("--question", nargs="*", type=int, default=None, help="problem numbers")
+    p.set_defaults(fn=cmd_grade)
+
+    p = sub.add_parser("review", help="write review.html: every grade, riskiest first")
+    p.add_argument("--work", required=True)
+    p.set_defaults(fn=cmd_review)
+
+    p = sub.add_parser("release", help="write the signed feedback submissions, one per student")
+    p.add_argument("--work", required=True)
+    p.add_argument("--unsigned", action="store_true", help="for testing against an unsigned autograder")
+    p.add_argument("--only", nargs="*", default=None, help="anonymous ids or SIDs")
+    p.set_defaults(fn=cmd_release)
+
+    p = sub.add_parser("status", help="how far the exam has got")
+    p.add_argument("--work", required=True)
+    p.set_defaults(fn=cmd_status)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
