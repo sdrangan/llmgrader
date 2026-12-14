@@ -262,7 +262,7 @@ loose unit file. See `docs/admin/buildcourse/aitest.md` and
 `llmgrader/exams/` + the `llmgrader_exam` console script grade a paper exam
 scanned into Gradescope and return the feedback through a separate Gradescope
 *programming* assignment, since Gradescope cannot import into an Exam/Quiz
-rubric (`plans/scanned_exam_grading.md`, `docs/admin/buildcourse/scanned.md`).
+rubric (`plans/scanned_exam_grading.md`, `docs/admin/gsexams/`).
 Steps, one module each: `strip` (cover stripper), `split` (the "LLM exam
 parser" -- deterministic), `grade`, `review`, `release`; `align` matches pages
 and `pagemap` says which template page is which question.

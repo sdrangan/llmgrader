@@ -133,7 +133,7 @@ writes `exams/midterm_f2026_exam.html` and `exams/midterm_f2026_exam.pdf`.
 | `--print` | Render the unit's only block. With several, it asks for an id; with none, it prints the unit's title and every question. |
 | `--soln` | **The key**: each question is followed by its solution, and the answer pages are left out. Writes `..._exam_soln.html`. |
 | `--pdf` | Also write the PDF, with the *Page n of N* footer. |
-| `--duplex` | Also write `..._duplex.pdf`, with a blank page after every page: the template for a double-sided scan, and `..._pagemap.json` for [grading the scans](./scanned.md). Implies `--pdf`. See [below](#double-sided-scanning-for-gradescope). |
+| `--duplex` | Also write `..._duplex.pdf`, with a blank page after every page: the template for a double-sided scan, and `..._pagemap.json` for [grading the scans](../gsexams/). Implies `--pdf`. See [below](#double-sided-scanning-for-gradescope). |
 | `--config` | As without `--print`: resolves `/pkg_assets/...` figures (see [Creating HTML Files](./htmlnotes.md)). |
 
 The PDF needs Playwright and an internet connection, as without `--print`:
@@ -173,7 +173,7 @@ because that is what is on the paper. The blank pages carry no footer.
 
 `--duplex` also writes `exams/midterm_f2026_exam_pagemap.json`, which says
 which page belongs to which question. It is what lets LLM Grader grade the
-scans: see [Grading Scanned Exams](./scanned.md).
+scans: see [Grading Scanned Exams](../gsexams/).
 
 When you mark question regions in Gradescope, add the back of each answer page
 to that question's region, so that work a student continued onto the back is
