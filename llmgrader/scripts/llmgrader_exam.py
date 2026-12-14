@@ -104,18 +104,22 @@ def _select(work, tokens, ids=None) -> list[str]:
         sys.exit(str(exc))
 
 
-def _chosen(work, args) -> list[str]:
-    """The exams ``--exam`` or ``--sample`` picks among the split ones."""
+def _chosen(work, args, ids=None) -> list[str]:
+    """The exams ``--exam`` or ``--sample`` picks, among *ids* (default: the split ones).
+
+    A sample is drawn from every stripped exam, not from *ids*, so ``--sample 10``
+    names the same ten exams at split, grade and card, however many are split."""
     from llmgrader.exams.workdir import ExamSelectError
 
-    ids = work.split_ids()
+    ids = work.split_ids() if ids is None else ids
     if getattr(args, "sample", None):
         if args.exam:
             sys.exit("Give --exam or --sample, not both.")
         try:
-            return work.sample(args.sample, ids)
+            picked = work.sample(args.sample, work.anon_ids() or ids)
         except ExamSelectError as exc:
             sys.exit(str(exc))
+        return [i for i in picked if i in ids]
     return _select(work, args.exam, ids)
 
 
@@ -178,7 +182,7 @@ def cmd_split(args) -> int:
 
     exam = Exam(Path(args.work))
     w = exam.work
-    ids = _select(w, args.exam)
+    ids = _chosen(w, args, w.anon_ids())
     # Read before anything is paid for: a mistake in the file stops the run.
     from llmgrader.exams.overrides import OverrideError
     try:
@@ -405,6 +409,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--exam", nargs="+", default=None, metavar="ID",
                    help="only exams whose file name (submission id) or anonymous id contains one of "
                         "these, e.g. --exam 124 568; default: all")
+    p.add_argument("--sample", default=None, metavar="N",
+                   help="a fixed pseudo-random N exams (3) or share (50%%); a larger sample holds "
+                        "every smaller one")
     p.add_argument("--model", default=None, help="the router's model (default: the simple tier's)")
     p.add_argument("--no-llm", action="store_true", help="place pages by position only; no model call")
     p.add_argument("--dry-run", action="store_true", help="lay out the pages and estimate the routing cost")

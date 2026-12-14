@@ -326,7 +326,7 @@ def test_cards_lead_with_the_points_lost_and_embed_the_pages(graded, unit_questi
     page = path.read_text(encoding="utf-8")
     assert n == 1 and one in page and "Example" not in page
     assert "Points lost" in page and "&minus;" in page          # the stand-in misses the last item
-    assert page.index("Points lost") < page.index("Every rubric item") < page.index("data:image/png")
+    assert page.index("Points lost") < page.index("Every rubric item") < page.index("data:image/")
     assert "<table" not in page and "| Part |" not in page
 
 

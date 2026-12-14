@@ -114,6 +114,26 @@ def part_chips(question_dict: dict, grade: dict) -> str:
     return f"<div class='chips'>{chips}</div>"
 
 
+#: Pages are embedded as JPEG at this quality: a scanned page is a third to a
+#: quarter of its PNG size, which keeps a file of many cards whole on a phone.
+JPEG_QUALITY = 70
+
+
+def page_data_uri(path: Path) -> str:
+    """*path* (a page PNG) as a data URI, re-encoded as grayscale JPEG when Pillow is there."""
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(path) as im:
+            buf = io.BytesIO()
+            im.convert("L").save(buf, "JPEG", quality=JPEG_QUALITY, optimize=True)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    except ImportError:
+        return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+
+
 def _item(row: feedback.RubricRow, *, cost: bool = False, evidence: bool = True) -> str:
     if row.met is None:
         cls, right = "note", ""
@@ -175,8 +195,7 @@ def card(anon_id: str, number: int, q, entry: dict | None, question_dict: dict, 
     n = len(q.images)
     out.append(f"<h3>The student's pages ({n})</h3>" if n else "<h3>No pages</h3>")
     for name, scan in zip(q.images, q.scan_pages):
-        b64 = base64.b64encode((split_dir / name).read_bytes()).decode("ascii")
-        out.append(f"<figure><img src='data:image/png;base64,{b64}' alt='scan page {scan}'>"
+        out.append(f"<figure><img src='{page_data_uri(split_dir / name)}' alt='scan page {scan}'>"
                    f"<figcaption>scan page {scan}</figcaption></figure>")
 
     explanation = _explanation(g.get("full_explanation", "")) if g else ""
