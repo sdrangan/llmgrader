@@ -44,6 +44,9 @@ llmgrader_exam grade --work W --sample 3 --question 1 [--stale]   # nested sampl
 llmgrader_exam card --work W --sample 3 --question 1   # cards.html: points lost first, pages embedded
 pytest tests/exams        # synthetic scans; no model calls
 
+# Install the agent skills into ~/.claude/skills (--list changes nothing)
+llmgrader_agent_setup
+
 # Have a model answer a unit blind, as a rubric stress test (--dry-run is free)
 llmgrader_answer example_repo/unit1/calculus.xml --dry-run --cost
 llmgrader_answer example_repo/unit1/calculus.xml --out ai_answers.xml
@@ -294,6 +297,23 @@ required, student matched against `submission_metadata.json`, identity blocks
 stripped before Gradescope sees them. The card layout (`feedback.py`) is the
 one chosen in Gradescope: HTML, no `<table>` (it renders as monospace), text
 wrapped at 80, pages embedded as PNG data URIs (a PDF only downloads).
+
+### Agent skills
+
+The admin guide is agent-first (`plans/agent_guides.md`, `docs/admin/agent/`).
+Skills ship in `llmgrader/agent/skills/<name>/` as package data, and
+`llmgrader_agent_setup` (`llmgrader/agent/install.py`) copies them into
+`~/.claude/skills/`. They belong to LLM Grader, never to a course. The copy
+is generated: a manifest of file hashes beside it lets a rerun update an
+untouched skill, and makes it refuse one edited in place or not installed by
+it. All refusals are found before anything is written.
+
+Part 1 of the plan is the convention every skill follows: an overview plus
+one file per phase, **stops** before paid calls, before anything that reaches
+students and at the instructor's judgments, and the student-data rules. A
+change to a CLI step updates its skill phase file and its guide page's
+"Ask the agent" / "Where it stops for you" sections in the same PR, and the
+skill links to the page's manual section rather than copying flags.
 
 ### Package versions and MCP usage
 
