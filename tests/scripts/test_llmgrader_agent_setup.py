@@ -44,6 +44,20 @@ def test_install_copies_skills_and_records_hashes(dirs):
     assert not (target / "README.md").exists()
     manifest = json.loads((target / MANIFEST_NAME).read_text(encoding="utf-8"))
     assert set(manifest["skills"]["llmgrader-a"]["files"]) == {"SKILL.md", "parse.md"}
+    assert str(source) not in (target / MANIFEST_NAME).read_text(encoding="utf-8")
+
+
+def test_an_older_manifests_source_path_is_dropped(dirs):
+    source, target = dirs
+    make_skill(source, "llmgrader-a")
+    run(source, target)
+    path = target / MANIFEST_NAME
+    old = json.loads(path.read_text(encoding="utf-8"))
+    old["source"] = "C:\\Users\\someone\\llmgrader\\agent\\skills"
+    path.write_text(json.dumps(old), encoding="utf-8")
+
+    run(source, target)
+    assert "source" not in json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_rerun_is_a_noop(dirs):
