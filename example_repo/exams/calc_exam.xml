@@ -1,0 +1,135 @@
+<unit id="calc_exam" title="Example Exam: Calculus" version="1.0"
+      unit_type="midterm" semester="Spring 2026">
+
+    <!-- A short paper exam for the scanned-exam documentation and tests
+         (plans/scanned_exam_grading.md).  Its filled-in copies are written by
+         the instructor, never by students, so they can live in the repo.
+         Not listed in llmgrader_config.xml: it is printed, not served.
+
+         Print it with create_qfile, as an exam with a duplex template;
+         the command is in docs/admin/buildcourse/print.md. -->
+
+
+    <question qtag="Chain rule" preferred_model="simple">
+        <question_text><![CDATA[
+        <p>Compute the derivative with respect to \(x\) of each function.  Show your work.</p>
+        <ol type="a">
+            <li>\(f(x) = \sin(x^2)\)</li>
+            <li>\(g(x) = \ln\left(1 + e^{2x}\right)\)</li>
+        </ol>
+        ]]></question_text>
+
+        <solution><![CDATA[
+        <ol type="a">
+            <li>With \(u = x^2\), \(f = \sin u\) and \(f'(x) = \cos(u)\,u' = 2x\cos(x^2)\).</li>
+            <li>With \(u = 1 + e^{2x}\), \(g = \ln u\) and
+                \[
+                g'(x) = \frac{u'}{u} = \frac{2e^{2x}}{1 + e^{2x}}.
+                \]
+            </li>
+        </ol>
+        ]]></solution>
+        <partial_credit>true</partial_credit>
+        <required>true</required>
+        <parts>
+            <part>
+                <part_label>a</part_label>
+                <points>4</points>
+            </part>
+            <part>
+                <part_label>b</part_label>
+                <points>6</points>
+            </part>
+        </parts>
+        <rubrics>
+            <item id="a_outer" part="a" point_adjustment="+2">
+                <display_text>Outer derivative cos(x^2)</display_text>
+                <condition>Student differentiates the outer function to \(\cos(x^2)\), keeping \(x^2\) as its argument.</condition>
+            </item>
+            <item id="a_inner" part="a" point_adjustment="+2">
+                <display_text>Inner factor 2x</display_text>
+                <condition>Student multiplies by the derivative of the inner function, \(2x\), giving \(f'(x) = 2x\cos(x^2)\).</condition>
+            </item>
+            <item id="b_log" part="b" point_adjustment="+2">
+                <display_text>Derivative of ln u is u'/u</display_text>
+                <condition>Student writes the derivative as the derivative of \(1 + e^{2x}\) divided by \(1 + e^{2x}\).</condition>
+            </item>
+            <item id="b_exp" part="b" point_adjustment="+2">
+                <display_text>Derivative of e^{2x} is 2e^{2x}</display_text>
+                <condition>Student differentiates \(e^{2x}\) to \(2e^{2x}\), including the factor of 2.</condition>
+            </item>
+            <item id="b_final" part="b" point_adjustment="+2">
+                <display_text>Final answer for g'(x)</display_text>
+                <condition>Student gives \(g'(x) = 2e^{2x}/(1 + e^{2x})\) or an equivalent expression.</condition>
+            </item>
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+    </question>
+
+    <question qtag="Integration by parts" preferred_model="simple">
+        <question_text><![CDATA[
+        <p>Compute
+        \[
+            \int_{0}^{\pi} x \sin x \, dx.
+        \]
+        Show your work.</p>
+        ]]></question_text>
+
+        <solution><![CDATA[
+        <p>Take \(u = x\) and \(dv = \sin x\,dx\), so \(du = dx\) and \(v = -\cos x\).  Then</p>
+        \[
+        \int_{0}^{\pi} x \sin x \, dx
+            = \Big[-x\cos x\Big]_{0}^{\pi} + \int_{0}^{\pi} \cos x \, dx
+            = \pi + \Big[\sin x\Big]_{0}^{\pi}
+            = \pi.
+        \]
+        ]]></solution>
+        <partial_credit>true</partial_credit>
+        <required>true</required>
+        <parts>
+            <part>
+                <part_label>all</part_label>
+                <points>10</points>
+            </part>
+        </parts>
+        <rubrics>
+            <item id="u_dv" point_adjustment="+3">
+                <display_text>Choice of u and dv</display_text>
+                <condition>Student takes \(u = x\) and \(dv = \sin x\,dx\), or an equivalent choice that makes the remaining integral simpler.</condition>
+            </item>
+            <item id="v_sign" point_adjustment="+3">
+                <display_text>v = -cos x, with the sign</display_text>
+                <condition>Student finds \(v = -\cos x\), with the minus sign.  A dropped sign that is carried through consistently earns 1 of the 3 points.</condition>
+            </item>
+            <item id="limits" point_adjustment="+2">
+                <display_text>Boundary term at 0 and pi</display_text>
+                <condition>Student evaluates \([-x\cos x]_0^\pi = \pi\) correctly.</condition>
+            </item>
+            <item id="final" point_adjustment="+2">
+                <display_text>Final answer pi</display_text>
+                <condition>Student gives the final value \(\pi\).</condition>
+            </item>
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+    </question>
+
+    <print id="exam" extra_pages="1">
+        <title_page>
+            <course>Demo Class</course>
+            <instructors>Prof. Sundeep Rangan</instructors>
+            <date>Spring 2026</date>
+            <duration>30 minutes</duration>
+            <fields>
+                <field>Name</field>
+                <field>NetID</field>
+            </fields>
+            <instructions>
+                <item>Closed book; no calculators.</item>
+                <item>Write your answers on the pages provided.</item>
+                <item><strong>Do not write any solutions on this cover page.</strong>  For privacy, it will be removed prior to grading.</item>
+            </instructions>
+        </title_page>
+        <question qtag="Chain rule"/>
+        <question qtag="Integration by parts"/>
+    </print>
+</unit>
