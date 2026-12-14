@@ -178,3 +178,37 @@ def test_a_confident_print_match_beats_the_routers_reading(ed_export, template, 
     assert 7 in q1.scan_pages
     assert not any("not found in the scan" in f for f in q2.flags)
     assert any("scan page 9 (extra page) belongs to no problem" in f for f in r.flags)
+
+
+def test_a_blank_answer_page_is_blank_not_missing(tmp_path) -> None:
+    """A real final's answer pages print one short line, too little ink for
+    the page to count as not blank. An unwritten one is matched to its
+    template but never shown to the router, so it must still count as found:
+    the answer is blank, not missing a page."""
+    from conftest import PAGES, draw_template
+    from conftest import UNIT
+    from llmgrader.exams.overrides import BLANK
+    from llmgrader.exams.pagemap import page_map_for_unit
+    from llmgrader.exams.synthetic import SyntheticStudent, build_export
+
+    pages = [list(p) for p in PAGES]
+    pages[2], pages[4] = ["Problem 1"], ["Problem 2"]   # the answer pages: one short line
+    template = draw_template(tmp_path / "sparse_exam_duplex.pdf", pages)
+    page_map = page_map_for_unit(UNIT, template, print_id="exam", duplex_input=True)
+    student = SyntheticStudent("900000010", "Flo Example", "flo@example.edu", "N10000010",
+                               write_on=[5])          # Problem 1's answer page only
+    export = build_export(template, tmp_path / "export", students=[student])
+    work = WorkDir(tmp_path / "work")
+    strip_export(export, template, page_map, work)
+
+    reads = {1: (2, []), 3: (3, [{"problem": 1, "parts": ["a"], "evidence": "f'(x)"}]),
+             5: (4, []), 7: (5, []), 9: (6, [])}
+    call = StandIn(reads=reads)
+    [r] = split_all(work, template, page_map, router=_router(call, page_map))
+
+    assert "scan page 7" not in call.labels            # P2's answer page: no ink, not routed
+    q2 = r.question(2)
+    assert q2.scan_pages == [5, 7]                     # its statement and its blank answer page
+    assert not any("not found" in f for f in q2.flags + r.flags), q2.flags
+    assert q2.status == BLANK
+    assert r.question(1).status != BLANK

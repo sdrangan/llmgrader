@@ -209,7 +209,7 @@ and the flags. The status column says where to look:
 | --- | --- |
 | `missing` | A page of this problem was not found in the scan, or a blank sheet was scanned in its place. Check the original in Gradescope. |
 | `check` | The split flagged something: pages moved by the model, added paper, a footer the model misread, a name seen on a page. |
-| `blank` | Nothing written, and nothing else flagged. |
+| `blank` | Nothing written, and nothing else flagged. An unwritten answer page is still found by its print, so a problem left blank is `blank`, not `missing`. |
 | `ok` | Nothing to look at. |
 
 Re-splitting some exams (`--exam`) rewrites their rows and keeps the rest.
