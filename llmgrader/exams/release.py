@@ -73,7 +73,7 @@ def build_results(split: SplitResult, split_dir: Path, grades: dict, unit, page_
         question_dict = unit.question(q.qtag)
         rows = feedback.rubric_rows(question_dict, g)
         images = [(split_dir / name).read_bytes() for name in q.images]
-        body = feedback.card_html(str(g.get("feedback") or ""), rows, images,
+        body = feedback.card_html(feedback.summary_text(g.get("feedback")), rows, images,
                                   pdf_name=f"pages/q{q.number}.pdf" if q.pdf else "")
         label = page_map.printed_label(q.number)
         title = f"Problem {q.number}. {q.qtag}" + (f" ({label})" if label else "")

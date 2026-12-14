@@ -285,6 +285,22 @@ def cmd_review(args) -> int:
     return 0
 
 
+def cmd_card(args) -> int:
+    from llmgrader.exams.card import write_cards
+
+    exam = Exam(Path(args.work))
+    with _Unit(exam.unit) as unit:
+        try:
+            path, n = write_cards(exam.work, unit,
+                                  exams=_select(exam.work, args.exam, exam.work.split_ids()),
+                                  questions=args.question,
+                                  out=Path(args.out) if args.out else None)
+        except FileNotFoundError as exc:
+            sys.exit(str(exc))
+    _say(f"Wrote {n} card{'s' if n != 1 else ''} to {path}")
+    return 0
+
+
 def cmd_release(args) -> int:
     from llmgrader.exams.release import release_all
     from llmgrader.services.signing import private_key_from_env
@@ -398,6 +414,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("review", help="write review.html: every grade, riskiest first")
     p.add_argument("--work", required=True)
     p.set_defaults(fn=cmd_review)
+
+    p = sub.add_parser("card", help="write cards.html: chosen grades, pages embedded, for any screen")
+    p.add_argument("--work", required=True)
+    p.add_argument("--exam", nargs="+", default=None, metavar="ID",
+                   help="only exams whose file name (submission id) or anonymous id contains one of "
+                        "these, e.g. --exam 124 568; default: all")
+    p.add_argument("--question", nargs="*", type=int, default=None, help="problem numbers; default: all")
+    p.add_argument("--out", default=None, help="default: W/cards.html")
+    p.set_defaults(fn=cmd_card)
 
     p = sub.add_parser("release", help="write the signed feedback submissions, one per student")
     p.add_argument("--work", required=True)

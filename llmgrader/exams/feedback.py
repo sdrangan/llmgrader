@@ -19,6 +19,7 @@ from __future__ import annotations
 import base64
 import html
 import json
+import re
 import textwrap
 from dataclasses import dataclass
 
@@ -54,12 +55,36 @@ def _num(x) -> str:
     return f"{float(x):g}"
 
 
+#: Where the grader's own tables start in ``feedback``.  ``Grader.grade``
+#: appends a part table and a rubric table to the summary as Markdown; every
+#: page here builds those from the structured grade instead, so they are cut.
+_TABLES = re.compile(r"\s*^(?:\| Part \||Rubric evaluation:)", re.M)
+
+
+def summary_text(feedback_text) -> str:
+    """The grader's summary, without the Markdown tables appended to it."""
+    text = str(feedback_text or "")
+    m = _TABLES.search(text)
+    return (text[:m.start()] if m else text).strip()
+
+
 @dataclass
 class RubricRow:
     label: str
     mark: str
     score: str          # "2 / 2", "met", "not met" or ""
     evidence: str
+    part: str = "all"
+    awarded: float | None = None
+    possible: float | None = None    # the item's point_adjustment; negative for a penalty
+    met: bool | None = None          # None for a feedback-only item
+
+    @property
+    def lost(self) -> float:
+        """Points this item cost the student: 0 when met in full."""
+        if self.awarded is None or self.possible is None:
+            return 0.0
+        return max(0.0, self.possible - self.awarded) if self.possible >= 0 else max(0.0, -self.awarded)
 
 
 def rubric_rows(question_dict: dict, grade: dict) -> list[RubricRow]:
@@ -77,17 +102,19 @@ def rubric_rows(question_dict: dict, grade: dict) -> list[RubricRow]:
             label = f"({part}) {label}"
         evidence = str(e.get("evidence") or "")
         if item.get("scored", True) is False:
-            rows.append(RubricRow(label, NOTE, "", evidence))
+            rows.append(RubricRow(label, NOTE, "", evidence, part=part))
             continue
         points = item.get("point_adjustment")
         awarded = e.get("point_awarded")
         if points is not None and awarded is not None:
             full = float(awarded) >= float(points) if float(points) >= 0 else float(awarded) == 0
             rows.append(RubricRow(label, CHECK if full else CROSS,
-                                  f"{_num(awarded)} / {_num(points)}", evidence))
+                                  f"{_num(awarded)} / {_num(points)}", evidence, part=part,
+                                  awarded=float(awarded), possible=float(points), met=full))
         else:
             met = e.get("result") == "pass"
-            rows.append(RubricRow(label, CHECK if met else CROSS, "met" if met else "not met", evidence))
+            rows.append(RubricRow(label, CHECK if met else CROSS, "met" if met else "not met", evidence,
+                                  part=part, met=met))
     return rows
 
 

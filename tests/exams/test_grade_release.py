@@ -283,3 +283,63 @@ def test_build_autograder_exam_feedback_needs_the_key(tmp_path, monkeypatch) -> 
     monkeypatch.setattr("sys.argv", ["build_autograder", "--exam-feedback"])
     with pytest.raises(SystemExit):
         build_autograder.main()
+
+
+# ------------------------------------------------------------- grade cards
+
+GRADER_FEEDBACK = """Mostly right; label the wires.
+
+| Part | points | max_points | result |
+| --- | --- | --- | --- |
+| a | 6.0 | 8.0 | partial |
+
+Rubric evaluation:
+| Criteria | Points | Evaluation |
+| --- | --- | --- |
+| Part a: Structure | 3.0 / 5.0 | Wires missing. |"""
+
+
+def test_summary_text_drops_the_graders_markdown_tables() -> None:
+    assert feedback.summary_text(GRADER_FEEDBACK) == "Mostly right; label the wires."
+    assert feedback.summary_text("Just a summary.") == "Just a summary."
+    assert feedback.summary_text(None) == ""
+
+
+def test_a_rubric_row_knows_what_it_cost() -> None:
+    question = {"rubrics": {
+        "a": {"display_text": "Scored", "part": "a", "point_adjustment": 5.0},
+        "p": {"display_text": "Penalty", "part": "all", "point_adjustment": -2.0},
+        "b": {"display_text": "Binary", "part": "b"},
+    }}
+    grade = {"rubric_eval": {"a": {"point_awarded": 3.0}, "p": {"point_awarded": -2.0},
+                             "b": {"result": "fail"}}}
+    rows = feedback.rubric_rows(question, grade)
+    assert [(r.part, r.met, r.lost) for r in rows] == [("a", False, 2.0), ("all", False, 2.0), ("b", False, 0.0)]
+
+
+def test_cards_lead_with_the_points_lost_and_embed_the_pages(graded, unit_questions, tmp_path) -> None:
+    from llmgrader.exams.card import write_cards
+
+    work, _, ids = graded
+    one = sorted(ids.values())[0]
+    path, n = write_cards(work, unit_questions, exams=[one], questions=[1], out=tmp_path / "c.html")
+    page = path.read_text(encoding="utf-8")
+    assert n == 1 and one in page and "Example" not in page
+    assert "Points lost" in page and "&minus;" in page          # the stand-in misses the last item
+    assert page.index("Points lost") < page.index("Every rubric item") < page.index("data:image/png")
+    assert "<table" not in page and "| Part |" not in page
+
+
+def test_released_feedback_carries_no_markdown_tables(graded, unit_questions, page_map) -> None:
+    from llmgrader.exams.release import build_results
+    from llmgrader.exams.split import SplitResult
+
+    work, _, ids = graded
+    anon_id = sorted(ids.values())[0]
+    grades = read_grades(work.grades / f"{anon_id}.json")["questions"]
+    for entry in grades.values():
+        entry["grade"]["feedback"] = GRADER_FEEDBACK
+    split = SplitResult.read(work.split / anon_id / "split.json")
+    text, _, _ = build_results(split, work.split / anon_id, grades, unit_questions, page_map,
+                               student={"name": "x", "email": "x@x", "sid": "1"})
+    assert "Mostly right" in text and "| Part |" not in text and "Rubric evaluation" not in text

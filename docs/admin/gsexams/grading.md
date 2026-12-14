@@ -63,6 +63,31 @@ To grade a student's problem again, run
 grade that is wrong after a regrade is fixed in Gradescope instead, with a
 point adjustment (step 4).
 
+### Tuning a rubric on a few exams
+
+Before grading the whole class, grade one problem on a few exams and read
+their cards:
+
+```
+llmgrader_exam grade --work <work> --exam 124 568 --question 3
+llmgrader_exam card  --work <work> --exam 124 568 --question 3
+```
+
+`cards.html` holds one card per exam and problem. Each card shows:
+
+- the score and a chip for each part;
+- the grader's summary;
+- **Points lost**: only the rubric items that cost points, each with what it
+  cost and the evidence;
+- every rubric item as awarded / possible;
+- the student's pages, full width.
+
+The pages are embedded in the file, so it can be sent to a phone or shown in
+a chat with an agent. If a score looks unfair, change the rubric in the unit
+XML. Then run `grade --regrade` and `card` again on the same exams. Each round
+costs about 2 cents per exam and problem. When the cards look fair, grade
+everyone.
+
 ## 3. Release
 
 ```

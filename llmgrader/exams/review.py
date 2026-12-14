@@ -102,7 +102,7 @@ def write_review(work: WorkDir, unit) -> Path:
             if q.flags:
                 out.append("<ul class='flags'>" + "".join(f"<li>{html.escape(f)}</li>" for f in q.flags) + "</ul>")
             if g.get("feedback"):
-                out.append(f"<p>{html.escape(str(g['feedback']))}</p>")
+                out.append(f"<p>{html.escape(feedback.summary_text(g['feedback']))}</p>")
             if not is_ungraded(entry):
                 for row in feedback.rubric_rows(question_dict, g):
                     score_text = f": {row.score}" if row.score else ""
