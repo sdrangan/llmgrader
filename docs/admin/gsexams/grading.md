@@ -37,6 +37,13 @@ tells you who will and won't be released, and waits. It writes the zips and
 gives you the folder to upload from. It never opens the zips or the totals
 file, because they carry names. Uploading is yours.
 
+> Build the autograder for the exam feedback assignment.
+
+The agent checks that `LLMGRADER_PUBLIC_KEY` is set and reads the exam's
+unit id from the work directory, then builds `autograder.zip` in the work
+directory and gives you its path. This can be done before release: the
+autograder holds no grades. Uploading it is yours.
+
 ## Where it stops for you
 
 These continue the numbering of [parsing](./parsing.md#where-it-stops-for-you)'s
@@ -184,8 +191,10 @@ generate_signing_keys                     # once; keep LLMGRADER_PRIVATE_KEY sec
 llmgrader_exam release --work <work>
 ```
 
-This writes `<work>/feedback/<Last>_<First>_<SID>.zip` for each student,
-and `<work>/feedback/scores.csv` with every total. A student with any
+This writes `<work>/feedback/<first>_<last>_<netid>_submission.zip` for each student,
+and `<work>/feedback/scores.csv` with every total. The netid is the part of
+the student's Gradescope email before the `@`, or their SID if the roster has
+no email; `scores.csv` has a netid column too. A student with any
 problem not graded is refused, and listed by anonymous id: releasing part of
 an exam would show a total that is not theirs. The names are only in the
 files, so the command's output can be read by an agent.
@@ -198,8 +207,16 @@ files, so the command's output can be read by an agent.
 2. Build its autograder and upload `autograder.zip`:
 
    ```
+   cd <work>
    build_autograder --exam-feedback --exam-id <unit id>
    ```
+
+   The unit id is the first line of `llmgrader_exam status`. The command
+   writes `autograder/` and `autograder.zip` in the directory it runs in,
+   replacing an `autograder/` already there, so run it in the work directory
+   rather than in a course repository. It needs `LLMGRADER_PUBLIC_KEY`, from
+   the same key pair as the `LLMGRADER_PRIVATE_KEY` that signed the zips:
+   an autograder built from another pair refuses every zip.
 
    Before showing a student anything, the autograder checks three things:
    - the feedback's signature;
@@ -215,7 +232,10 @@ files, so the command's output can be read by an agent.
    land there too.
 
 **Then, for each student:** on **Manage Submissions**, upload that student's
-zip *to that student*; the file name says who it belongs to. Each problem
+zip *to that student*. The file name, such as
+`jane_doe_jd1234_submission.zip`, says who it belongs to: the name, then the
+netid. A zip uploaded to the wrong student scores 0 with a message saying it
+is for a different student, and nothing of it is shown. Each problem
 appears as a card with the score, the summary, each rubric item with its
 evidence, and the student's own pages. Students see the cards once you
 **publish grades**.

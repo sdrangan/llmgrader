@@ -6,7 +6,7 @@
     llmgrader_exam grade   --work W --dry-run          # counts the calls and estimates the cost
     llmgrader_exam grade   --work W                    # costs money
     llmgrader_exam review  --work W                    # writes W/review.html
-    llmgrader_exam release --work W                    # writes W/feedback/<student>.zip
+    llmgrader_exam release --work W                    # writes W/feedback/<first>_<last>_<netid>_submission.zip
     llmgrader_exam status  --work W
 
 ``strip`` records the unit, the template and its page map in ``W/exam.json``,
