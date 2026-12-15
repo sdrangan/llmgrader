@@ -35,7 +35,7 @@ ask it to grow the sample or grade everyone.
 The agent checks that everything is graded and that the signing key is set,
 tells you who will and won't be released, and waits. It writes the zips and
 gives you the folder to upload from. It never opens the zips or the totals
-file, because they carry names. Uploading is yours.
+file, because they carry names.
 
 > Build the autograder for the exam feedback assignment.
 
@@ -43,6 +43,18 @@ The agent checks that `LLMGRADER_PUBLIC_KEY` is set and reads the exam's
 unit id from the work directory, then builds `autograder.zip` in the work
 directory and gives you its path. This can be done before release: the
 autograder holds no grades. Uploading it is yours.
+
+> Upload the feedback to Gradescope.
+
+The agent first runs a dry run: a browser opens, you log in to Gradescope,
+and it matches every student to the upload dialog's student list without
+uploading anything. It reports how many matched and which anonymous ids did
+not, and waits. The first time, it uploads one student for you to check in
+Gradescope, then the rest on your go-ahead. A student it can't match or
+upload is listed and skipped, and the run goes on. Once the autograders have
+run, it checks every student's score on Manage Submissions against
+`scores.csv`. It never looks at the Gradescope pages itself, and never asks
+for your password.
 
 ## Where it stops for you
 
@@ -62,8 +74,10 @@ stops, as in the skill.
 6. **Before growing the sample or grading everyone**: a recommended size --
    you choose.
 7. **Before release**: who will be released and who won't be, by anonymous
-   id, and any grades made before a rubric change -- you decide whether to release. Uploading to Gradescope is always
-   yours.
+   id, and any grades made before a rubric change -- you decide whether to release.
+8. **Before uploading**: the dry run's matches, and the first time on an
+   assignment one student's upload for you to check -- you decide whether to
+   upload the rest. Publishing grades is always yours.
 
 ## What to check yourself
 
@@ -249,6 +263,59 @@ appears as a card with the score, the summary, each rubric item with its
 evidence, and the student's own pages. Students see the cards once you
 **publish grades**.
 
+Uploading by hand works, and so does letting `llmgrader_exam upload` do
+it, below.
+
 {: .note }
 It is not yet confirmed whether uploading a zip again keeps a point
 adjustment. Until it is, make adjustments only after the final upload.
+
+#### Uploading every zip at once
+
+```
+llmgrader_exam upload --work <work> --assignment <url> --dry-run
+llmgrader_exam upload --work <work> --exam <one id>     # check it in Gradescope
+llmgrader_exam upload --work <work>                     # the rest
+llmgrader_exam upload --work <work> --verify            # once the autograders have run
+```
+
+`<url>` is the feedback assignment, such as
+`https://www.gradescope.com/courses/1382380/assignments/9225907`. It is saved
+in `<work>/gradescope.json`, so later runs need only `--work`.
+
+Gradescope has no way to upload for a student except its web page, so this
+drives that page with Playwright, in a browser window you can watch. It does
+what you would do on **Manage Submissions**:
+
+1. click **Upload Submission**;
+2. add the zip to the drag-and-drop area;
+3. type the student's name into **Student Name** and pick them;
+4. click **Upload**.
+
+Then it goes back to Manage Submissions for the next one. Each zip is
+matched to the dialog's student list by the roster's email, or else its
+exact name. Two students with the same name are refused rather than guessed.
+
+- **Login.** The first run, and whenever Gradescope's session has expired,
+  you log in in that window, by password or your school's sign-in. The login
+  is kept in a browser profile under `~/.llmgrader/gradescope-browser`, outside
+  any repository. Your password manager's extension is not in that browser,
+  so copy the password from it.
+- **Errors.** A student it can't match, or whose upload fails, is listed by
+  anonymous id with the reason, and the run goes on to the next.
+- **Checking.** `--verify` uploads nothing. It reads every student's score
+  from Manage Submissions and lists any that is missing or differs from
+  `scores.csv`. Run it a few minutes after the uploads: a score shows 0 while
+  its autograder is still running.
+- **Output.** What the command prints names students by anonymous id only, so
+  an agent can run it.
+- **Re-uploading** after a regrade is the same command with `--exam` and the
+  students' ids: Gradescope keeps the earlier submission in the student's
+  history and shows the new one.
+- **When Gradescope changes its page.** The command stops with an error
+  naming the step. `--inspect OUT.json` records the upload dialog's
+  structure, with every name and email scrambled to its shape, for fixing
+  `llmgrader/exams/gsupload.py`.
+
+It took about 20 seconds a student for a class of 26.
+
