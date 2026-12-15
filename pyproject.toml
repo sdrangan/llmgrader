@@ -33,7 +33,7 @@ build-backend = "setuptools.build_meta"
 include = ["llmgrader*"]
 
 [tool.setuptools.package-data]
-llmgrader = ["schemas/*.xsd", "mcp/resources/*.json", "agent/skills/**/*"]
+llmgrader = ["schemas/*.xsd", "agent/skills/**/*"]
 
 [tool.pytest.ini_options]
 # UI tests require Playwright browsers; run separately with:
@@ -54,10 +54,8 @@ build_autograder = "llmgrader.scripts.build_autograder:main"
 create_qfile = "llmgrader.scripts.create_qfile:main"
 create_soln_pkg = "llmgrader.scripts.create_soln_pkg:main"
 llmgrader_env_vars = "llmgrader.scripts.llmgrader_env_vars:main"
-llmgrader_mcp_setup = "llmgrader.scripts.llmgrader_mcp_setup:main"
 llmgrader_agent_setup = "llmgrader.scripts.llmgrader_agent_setup:main"
 llmgrader_validate = "llmgrader.scripts.llmgrader_validate:main"
-llmgrader_mcp_server = "llmgrader.mcp.server:main"
 llmgrader_test = "llmgrader.scripts.llmgrader_test:main"
 llmgrader_answer = "llmgrader.scripts.llmgrader_answer:main"
 llmgrader_mcp_build = "llmgrader.scripts.llmgrader_mcp_build:main"

@@ -125,8 +125,8 @@ files like it.
 - **To write your own questions**, continue to
   [Build Your Own Course](./buildcourse.md), which walks through the same loop
   with one question of your own.  [Building a Course Package](../buildcourse/) is
-  the full reference once you are past that.  If you use VS Code with an AI agent,
-  the [MCP server](../setup/mcp_setup.md) can read the homework and solutions you
+  the full reference once you are past that.  With an
+  [agent set up](../agent/setup.md), it can read the homework and solutions you
   already have and draft the XML for you, which is much faster than writing it by
   hand.
 

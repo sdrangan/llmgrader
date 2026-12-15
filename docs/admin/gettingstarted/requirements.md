@@ -35,11 +35,12 @@ how little you actually need -- and, just as important, what you do *not* need.
   XML, and you will spend most of your time editing structured text.  Any editor
   will work, but the documentation and workflows here assume VS Code.  See
   [Selecting an IDE](../setup/editor.md).
-- **An AI coding agent of your choice inside VS Code** -- GitHub Copilot, Claude
-  Code, Cursor, or similar.  LLM Grader ships an
-  [MCP server](../setup/mcp_setup.md) that lets an agent scan your existing course
-  materials, draft question and rubric XML, and validate it for you.  This is by
-  far the fastest way to turn homework you already have into a course package.
+- **An AI coding agent inside VS Code.**  We recommend Claude Code: LLM Grader
+  ships [skills](../agent/skills.md) for it that draft question and rubric XML
+  from the course materials you already have, validate it, and build the
+  package, stopping for your review at each step that matters.  This is by far
+  the fastest way to turn homework you already have into a course package.  See
+  [Setting Up an Agent](../agent/setup.md).
 
 ## When You Are Ready to Deploy
 

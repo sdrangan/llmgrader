@@ -259,12 +259,11 @@ Running the fresh-session check (1.7) on `parse.md` before starting
   missing from the config). `buildcourse/agent.md` is rewritten around the
   skill, and `upload.md` follows the 1.5 template. The curated examples moved
   into the skill's `examples/`.
-  - **Still to do, Decision 2:** retire the authoring MCP. Its examples are
-    in the skill. Its rubric guidance is in `question.md`, linking
-    `rubrics.md`. Its validators are `llmgrader_validate` and
-    `llmgrader_test check`. What remains is deleting `llmgrader/mcp/`,
-    `llmgrader_mcp_setup`, `tests/mcp/` and `setup/mcp_setup.md`, and the MCP
-    section of `buildcourse/agent.md`.
+  - **Decision 2: done.** The authoring MCP is retired. Its examples are in
+    the skill. Its rubric guidance is in `question.md`, linking `rubrics.md`.
+    Its validators are `llmgrader_validate` and `llmgrader_test check`.
+    `llmgrader/mcp/`, `llmgrader_mcp_server`, `llmgrader_mcp_setup`,
+    `tests/mcp/` and `setup/mcp_setup.md` are deleted, with no alias.
 - **Grading tests and the blind answer tool** (`gradetests.md`, `aitest.md`):
   `llmgrader-grading-tests`, with the same cost stops.
 - **Deploy and Gradescope setup:** mostly clicking in web UIs; probably a
@@ -276,7 +275,7 @@ Running the fresh-session check (1.7) on `parse.md` before starting
 
 1. **What anonymized text the agent may read** is the exam agent's call,
    since it owns the anonymity design (1.4).
-2. **The authoring MCP server: retire it, in Part 4.** Instructors author in
+2. **The authoring MCP server: retire it, in Part 4.** (Done.) Instructors author in
    a repository with a local agent that has a shell. That agent can run the
    real validators (`create_soln_pkg`, `llmgrader_test check`) and read
    `example_repo/` and the schemas directly, so the MCP's tools duplicate the

@@ -14,7 +14,6 @@ has_children: false
 This project currently has unit tests covering:
 
 - **Service layer** (`tests/services/`) — grading logic, XML parsing, prompt construction, authentication, and API routes
-- **MCP server** (`tests/mcp/`) — course XML authoring tools, validation, and example browsing
 - **Scripts** (`tests/scripts/`) — CLI utilities for building solution packages and question files
 
 More tests will be added in the future.
