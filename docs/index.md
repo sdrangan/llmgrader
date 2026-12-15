@@ -41,7 +41,7 @@ again, as many times as they need.
 
 ### Let students study with their own AI
 
-<img src="./images/home/mcp_chat.png" alt="A student asks Claude about the crossbar timing problem in Unit 9 and gives their attempt. Claude reads the course, says A and B are right, and points out that C's master is still busy at cycle 100, asking a question instead of giving the answer" width="560" style="border: 1px solid #d0d7de; border-radius: 8px;">
+<img src="./images/home/mcp_chat.png" alt="A student asks Claude about the crossbar timing problem in Unit 9 and gives their attempt. Claude reads the course, says A and B are right, and points out that C's master is still busy at cycle 100, asking a question instead of giving the answer" width="560">
 
 Students connect the assistant they already use, such as Claude, ChatGPT or
 GitHub Copilot, to the course. Their assistant can then open your problems, read
