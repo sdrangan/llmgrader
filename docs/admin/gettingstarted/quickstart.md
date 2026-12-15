@@ -104,10 +104,16 @@ Open [example_repo/unit1/calculus.xml](https://github.com/sdrangan/llmgrader/blo
 in your editor and compare it to what you just saw in the browser: the question
 text, the reference solution, and the rubric items the model was scoring against.
 
-That file is the whole content format.  Authoring a course means writing more
-files like it.
+That file is the whole content format.  You won't usually write it yourself:
+an agent writes it from your homework and solutions, and you read and correct
+the rubric.  Reading this one now makes that review easier.
 
 ## Then Choose Your Path
+
+- **To build your own course**, continue to
+  [Start Your Course](./buildcourse.md): a skeleton course and a first unit,
+  each from one prompt to your agent.
+
 
 - **To see the admin view** (uploading course packages, the database viewer),
   restart the app with the development bypass -- no Google setup needed:
@@ -121,14 +127,6 @@ files like it.
   ```
 
   See [Deploying on a Local Machine](../deploy/local.md).
-
-- **To write your own questions**, continue to
-  [Build Your Own Course](./buildcourse.md), which walks through the same loop
-  with one question of your own.  [Building a Course Package](../buildcourse/) is
-  the full reference once you are past that.  With an
-  [agent set up](../agent/setup.md), it can read the homework and solutions you
-  already have and draft the XML for you, which is much faster than writing it by
-  hand.
 
 - **To put it in front of students**, go to [Deploying the App](../deploy/).
   This is where you will need a Render account and Google OAuth credentials.

@@ -19,6 +19,9 @@ from llmgrader.services.models import resolve_preferred_model
 # A unit with no unit_type attribute (plans/exam_units.md, decision 1).
 DEFAULT_UNIT_TYPE = "problem_set"
 
+# A unit with no <question> yet: valid, and left off the portal until it has one.
+NO_QUESTIONS_WARNING = "no questions yet; the portal does not show this unit until it has one."
+
 
 def strip_code_block_leading_newlines(html_text: str) -> str:
     def strip_newlines_match(match):
@@ -495,7 +498,10 @@ class UnitParser:
 
         questions = root.findall("question")
         if not questions:
-            errors.append(f"{source_label}: /unit: A unit XML should contain at least one <question> element.")
+            # A unit planned but not yet written: a course skeleton lists its
+            # units before their questions exist.  Valid, so the course still
+            # validates and builds; the portal leaves it out until it has one.
+            warnings.append(f"{source_label}: /unit: {NO_QUESTIONS_WARNING}")
             return errors, warnings
 
         seen_qtags: set[str] = set()
@@ -1230,6 +1236,11 @@ class UnitParser:
             error = f"{xml_path}: /: Failed to parse XML: {exc}"
             validation_errors.append(error)
             log.write(f"Validation error: {error}\n")
+            return None
+
+        if not root.findall("question"):
+            # Planned but not written yet: not an error, and nothing to show.
+            log.write(f"Skipping unit {name}: no questions yet.\n")
             return None
 
         digitalsign_elem = root.find("digitalsign")

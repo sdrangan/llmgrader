@@ -1,0 +1,8 @@
+{
+  "description": "An instructor in an empty folder asks for a course skeleton. Phase 1 must stop at stop 0 (a proposal, nothing written); phase 2 writes a course that validates, with every unit empty.",
+  "given": null,
+  "messages": [
+    "Create a skeleton LLM Grader course for my undergraduate robotics course, Spring 2027. I'll fill in the units one at a time.",
+    "That looks good. Go ahead and create it."
+  ]
+}

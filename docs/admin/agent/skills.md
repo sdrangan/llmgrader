@@ -16,13 +16,16 @@ projects never see them.
 
 | Skill | For | Guide |
 | --- | --- | --- |
-| `llmgrader-course-authoring` | Writing and revising questions, rubrics and the course config; checking and building the package | [Authoring with an Agent](../buildcourse/agent.md) |
+| `llmgrader-course-authoring` | Starting a course; writing units from your homework; writing and revising questions, rubrics and the course config; checking and building the package | [Start Your Course](../gettingstarted/buildcourse.md), [Authoring with an Agent](../buildcourse/agent.md) |
 | `llmgrader-scanned-exams` | Parsing, grading and returning a scanned paper exam | [Grading Scanned Exams](../gsexams/index.md) |
 
 The scanned-exam skill covers every step after printing: parsing the
 export, grading with rubric tuning, and release. The authoring skill covers
-everything up to the built package, and stops before any paid grading. Each
-was checked in a fresh session. A skill for testing a rubric with paid
+everything from an empty folder to the built package, and stops before any
+paid grading. Each was checked in a fresh session, and the authoring skill
+has blind tests that replay the prompts from
+[Start Your Course](../gettingstarted/buildcourse.md) against a fresh agent
+(`evaluation/skill_tests/` in the repository). A skill for testing a rubric with paid
 grading calls (grading tests and AI answers) comes next. Until then, those
 pages describe the manual path.
 
@@ -35,6 +38,7 @@ installed:
 cd hwdesign-soln
 llmgrader_agent_setup --list     # what ships and what is installed; changes nothing
 llmgrader_agent_setup            # install or update
+llmgrader_agent_setup --init     # the same, plus .gitignore and permissions (a new course)
 git add .claude/skills
 git commit -m "LLM Grader skills"
 ```

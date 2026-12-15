@@ -51,6 +51,10 @@ llmgrader_validate units/unit02_fsm/prob/fsm.xml
 
 # Install the agent skills into a course repo's .claude/skills (run there; --list changes nothing)
 llmgrader_agent_setup
+llmgrader_agent_setup --init    # also .gitignore and .claude/settings.json permissions: a new course
+
+# Blind skill tests: a fresh Claude Code session on the guide's prompts (Claude usage, no OpenAI)
+python evaluation/skill_tests/run_blind.py skeleton --arm skill --model sonnet
 
 # Have a model answer a unit blind, as a rubric stress test (--dry-run is free)
 llmgrader_answer example_repo/unit1/calculus.xml --dry-run --cost
@@ -333,6 +337,29 @@ students and at the instructor's judgments, and the student-data rules. A
 change to a CLI step updates its skill phase file and its guide page's
 "Ask the agent" / "Where it stops for you" sections in the same PR, and the
 skill links to the page's manual section rather than copying flags.
+
+**The getting-started guide assumes an agent.**
+`docs/admin/gettingstarted/buildcourse.md` is a sequence of prompts (a
+skeleton course, then a unit from the instructor's homework, then a
+preview); the hand-written walkthrough is `docs/admin/buildcourse/byhand.md`.
+A skeleton lists every planned unit as an empty `<unit>`: an empty unit is
+a validation *warning* (`NO_QUESTIONS_WARNING`), and `UnitParser` skips it
+without a banner, so students see a unit once it has a question.
+`llmgrader_agent_setup --init` (`agent/init_course.py`) writes the parts
+every course shares; the course itself, whose id is permanent, is the
+skill's `course.md` phase with a stop before anything is written.
+`FREE_COMMANDS` there is the permission list, and a test holds
+`docs/admin/agent/setup.md`'s JSON block to it.
+
+Skills are tested in two halves. `tests/agent/test_shipped_skills.py`
+(free) checks that every command, flag (against the real `--help`), guide
+page and section a skill names exists. `evaluation/skill_tests/` holds blind
+runs: `run_blind.py` drives `claude -p` through a scenario's messages in a
+folder outside the repo, and `checks.py` scores each phase (stopped before
+writing, validates, no paid call, no commit).
+`tests/agent/test_skill_checks.py` runs those checks against each
+scenario's reference answer, and holds the scenarios' first messages equal
+to the guide's prompts.
 
 `llmgrader-course-authoring` runs on `llmgrader_validate`
 (`services/authoring_check.py`). It wraps `UnitParser.validate_unit_text` and

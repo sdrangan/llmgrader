@@ -125,6 +125,42 @@ def test_parse_skips_semantically_invalid_rubric_units_and_sets_alert(tmp_path: 
     assert any("requires positive rubric items" in error for error in package.validation_errors)
 
 
+def test_a_unit_with_no_questions_validates_with_a_warning(tmp_path: Path) -> None:
+    """A course skeleton lists its units before their questions are written."""
+    unit = tmp_path / "planned.xml"
+    unit.write_text('<unit id="planned" title="Unit 2: Kinematics">\n</unit>\n', encoding="utf-8")
+
+    assert UnitParser.validate_unit_file(str(unit)) == []
+    result = UnitParser.validate_unit_text(unit.read_text(encoding="utf-8"))
+    assert result["valid"]
+    assert any("no questions yet" in w for w in result["warnings"])
+
+
+def test_parse_hides_a_unit_with_no_questions_without_an_alert(tmp_path: Path) -> None:
+    """The portal shows a planned unit once it has a question, and raises no
+    banner before then: an empty unit is not a broken one."""
+    _stage_package(tmp_path, "config_good.xml")
+    (tmp_path / "planned.xml").write_text('<unit id="planned"></unit>\n', encoding="utf-8")
+    config = tmp_path / "llmgrader_config.xml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(
+            "</units>",
+            "<unit><name>Planned Unit</name><source>planned.xml</source>"
+            "<destination>planned.xml</destination></unit></units>",
+        ),
+        encoding="utf-8",
+    )
+
+    package = _make_parser(tmp_path).parse()
+
+    assert "Planned Unit" not in package.units
+    assert "Planned Unit" not in package.units_list
+    assert {"type": "unit", "name": "Planned Unit"} not in package.units_order
+    assert package.units  # the written units still load
+    assert package.validation_errors == []
+    assert package.validation_alert is None
+
+
 def _stage_image_package(tmp_path: Path) -> Path:
     """Stage the image-unit test package, including the PNG fixture."""
     shutil.copy2(RESOURCE_DIR / "config_image_unit.xml", tmp_path / "llmgrader_config.xml")

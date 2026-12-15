@@ -1,280 +1,195 @@
 ---
-title: Build Your Own Course
+title: Start Your Course
 parent: Getting Started
 nav_order: 3
 has_children: false
 ---
 
-# Build Your Own Course
+# Start Your Course with an Agent
 
-The [Quickstart](./quickstart.md) ran the example course that ships with the
-repository.  This page builds a course of your own, with one question you write
-yourself, and grades it on your laptop.
+This page builds a course of your own with a coding agent: first a skeleton
+with every unit empty, then one unit from homework you already have, then a
+preview on your laptop. You describe what you want, and the agent writes the
+XML, checks it and builds the package. It stops at each decision that's
+yours.
 
-It is deliberately small: **one unit, one question**.  The goal is to go all the
-way through the loop once, so the structure is familiar before you scale up.  You
-will not need a server, a deployment, or a Gradescope assignment.
+Each step gives the prompt to type, what the agent comes back with, and what
+you decide. The prompts are examples, so write them in your own words. The
+agent works from LLM Grader's
+[course-authoring skill](../agent/skills.md), which loads when your request
+matches it.
 
-Every command below was run start to finish while writing this page.
+You need the items in [What You Need](./requirements.md): an OpenAI key only
+for the last step, and an agent. The guide assumes Claude Code in VS Code
+([Setting Up an Agent](../agent/setup.md) covers others). To do all of this
+without an agent, see [Writing a Course by Hand](../buildcourse/byhand.md).
 
 ---
 
-## 1. Create a Repository for Your Course
+## 1. Set Up (Once)
 
-Your course content lives in its own repository, separate from the `llmgrader`
-code.  Create an empty repository on GitHub -- for example `robotics-soln` -- and
-clone it:
+These few commands are the only ones you type yourself. If you did the
+[Quickstart](./quickstart.md), you already have the first two.
 
-```bash
-git clone https://github.com/<your-github-user>/robotics-soln.git
-cd robotics-soln
-```
+1. **Install LLM Grader** in a virtual environment. Clone it beside where your
+   course will live:
 
-A separate repo keeps your course material yours: you can make it private, share
-it with a TA, and pull `llmgrader` updates without touching your content.
+   ```bash
+   git clone https://github.com/<your-github-user>/llmgrader.git
+   cd llmgrader
+   python -m venv .venv
+   source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
+   pip install -e .
+   cd ..
+   ```
 
-> Keep the virtual environment you made in the Quickstart active.  The commands
-> below come from the `llmgrader` package, but they run against *this* directory.
+2. **Make the course folder** next to it, as its own git repository, and set
+   it up for the agent:
 
-## 2. Create a Unit Folder
+   ```bash
+   mkdir robotics && cd robotics
+   git init
+   llmgrader_agent_setup --init
+   ```
 
-Each unit gets a folder.  The layout is up to you -- the config file records where
-things are -- but one folder per unit is the convention:
+   `--init` installs the skills into `.claude/skills/`, adds the build output
+   to `.gitignore`, and lets the agent run the free checking commands without
+   asking you each time (`.claude/settings.json`). Commit all three with the
+   course.
 
-```bash
-mkdir unit1
-```
-
-### How the Two Repositories Sit Together
-
-Your course repo is a **sibling** of the `llmgrader` repo, not inside it.  By the
-end of this page you will have:
+3. **Open the course folder in VS Code, with `llmgrader` beside it**: open
+   `robotics`, then **File → Add Folder to Workspace...** and add `llmgrader`.
+   The agent then reads the schemas and working examples there. Make sure
+   VS Code's terminal uses the environment from step 1. Then open Claude Code.
 
 ```
 repos/
-├── llmgrader/                  ← the application (cloned in the Quickstart)
-│   ├── run.py
-│   ├── example_repo/
-│   └── ...
-│
-└── robotics-soln/              ← your course content (this page)
-    ├── llmgrader_config.xml    ← lists the units in the course      (step 5)
-    ├── unit1/
-    │   ├── statics.xml         ← the questions you write            (step 3)
-    │   └── statics.html        ← generated preview                  (step 4)
-    ├── soln_package/           ← generated: what you run locally    (step 6)
-    └── soln_package.zip        ← generated: what you upload later   (step 6)
+├── llmgrader/      ← the application: you pull updates into it, never edit it
+└── robotics/       ← your course: everything below happens here
 ```
 
-Two things worth noting:
+## 2. Create the Skeleton
 
-- **Keep them separate.** The `llmgrader` repo is code you pull updates into; the
-  course repo is content you own.  Mixing them makes updating painful.
-- **The generated items are disposable.** `soln_package/` and `soln_package.zip`
-  are rebuilt every time you run the packaging command, so there is no need to
-  commit them.  A `.gitignore` with these two lines keeps the repo clean:
+> Create a skeleton LLM Grader course for my undergraduate robotics course,
+> Spring 2027. I'll fill in the units one at a time.
 
+The agent proposes before it writes anything:
+
+- the course **name** students see and the **semester**;
+- the **course id**: a short, lowercase name such as `robotics`;
+- a **list of units**. If you named only a subject, it suggests one, so check
+  it against your syllabus;
+- the folder layout.
+
+**What you decide: the course id.** It's the one permanent choice. It ties the
+course to every submission and to every student's saved work, and it can't
+be renamed later. Keep the term out of it, so a corrected package you upload
+mid-semester lands on the same course
+([The Course Id](../buildcourse/pkgconfig.md#the-course-id)). Names and the unit
+list can change any time.
+
+An exchange looks like this:
+
+> **Agent:** Here's what I'd create. Name: *Introduction to Robotics*;
+> semester: *Spring 2027*; course id: `robotics` (permanent: it can't be
+> renamed later). Units: 1 Rigid-Body Motion, 2 Forward Kinematics, 3 Inverse
+> Kinematics, 4 Jacobians, 5 Dynamics, 6 Control, 7 Motion Planning. One
+> folder per unit under `units/`. Shall I go ahead?
+>
+> **You:** Call it *ME 4510: Robotics*, and merge 5 and 6 into one unit,
+> "Dynamics and Control". Otherwise go ahead.
+
+It then writes `llmgrader_config.xml` and one empty unit file per unit, and
+checks the course with `llmgrader_validate`. Each empty unit is reported as
+"no questions yet". That's expected: a unit appears on the portal once it has
+a question, so you can fill them in any order through the semester.
+
+## 3. Fill a Unit from Your Homework
+
+Put the homework and its solutions anywhere in the course folder, such as
+`homework/hw1.pdf` and `homework/hw1_soln.pdf`. PDF, LaTeX, Markdown or Word
+all work. Then:
+
+> Write unit 1 from homework/hw1.pdf and homework/hw1_soln.pdf.
+
+The agent reads them and proposes the whole unit before writing any XML: one
+row per problem, with what it asks, its parts and points, **partial credit or
+pass/fail**, and the grading-model tier.
+
+> **Agent:**
+>
+> | Problem | Asks | Parts, points | Credit | Tier |
+> | --- | --- | --- | --- | --- |
+> | 1 | Rotation matrices: write R(θ), compose two | (a) 4, (b) 6 | partial | simple |
+> | 2 | Homogeneous transform of a point | (a) 8, (b) 7 | partial | simple |
+>
+> In 2(b) your solution says to carry forward an error from (a); I'll put
+> that in the grading notes. Go ahead?
+>
+> **You:** Yes. In 1(b), they must actually multiply the matrices: quoting the
+> angle-addition formula isn't enough.
+
+**What you decide:** the points, partial credit or pass/fail, and anything
+the solution doesn't say about how to grade. A problem whose answer is a
+drawing or a file gets flagged, and you choose how students submit it.
+
+Then it drafts the questions, solutions and rubrics, validates them and shows
+you the result. **Read the rubric.** It's the one part only you can judge.
+The grading model leans on each rubric item's short label (`display_text`).
+So a label like "Correct rotation matrix" can be awarded to an answer that
+merely contains a matrix. A good label names the evidence, such as "Sine
+signs in the right places". See [Rubrics](../buildcourse/rubrics.md). Ask for
+changes the way you'd ask a TA:
+
+> In problem 2, split the translation item: 2 points for the column, 1 for
+> the bottom row.
+
+## 4. Preview and Grade It Yourself
+
+> Build the package so I can preview it.
+
+The agent runs `create_soln_pkg` and gives you two ways to look:
+
+- **HTML** of the unit, with solutions, to open in a browser. Check the math
+  and the figures, which the agent can't see.
+- **The portal on your laptop.** From the `llmgrader` folder, run this
+  yourself: the agent doesn't start servers.
+
+  ```bash
+  python run.py --soln_pkg ../robotics/soln_package
   ```
-  soln_package/
-  soln_package.zip
-  ```
 
-  The rendered `.html` previews are regenerable too, but do not blanket-ignore
-  `*.html`: if you later write [HTML notes](../buildcourse/htmlnotes.md) as course
-  content, those are real source files you want to keep.
+  Open <http://127.0.0.1:5000/>, add your OpenAI key under
+  **File → Preferences**, and answer your own questions.
 
-The sibling layout is why step 7 can refer to your package as
-`../robotics-soln/soln_package`.  If you put the two repos somewhere else, adjust
-that path accordingly.
+Answer **badly on purpose**. That tells you more about a rubric than reading
+it does:
 
-> **In VS Code, open both folders at once.**  Open your course folder, then use
-> **File → Add Folder to Workspace...** to add `llmgrader`.  Two separate repos,
-> one window.  This is worth doing even though you will only edit the course
-> folder: it lets an AI agent read the working examples in `example_repo/` and the
-> schemas in `llmgrader/schemas/` while it drafts your XML, which makes its output
-> markedly better.  See [Selecting an IDE](../setup/editor.md).
+- a right answer with one step missing: does the right item fail?
+- a right answer by a different valid method: does it still get full marks?
+- the classic wrong answer: does it lose the points you expect?
 
-## 3. Write the Unit XML
+When something scores wrong, tell the agent what you answered and what you
+expected. It changes the rubric and shows you the diff.
 
-Create `unit1/statics.xml`.  This is a complete, working example -- paste it in,
-then change the subject matter to your own later:
+## 5. Keep Going
 
-```xml
-<unit id="statics" title="Unit 1: Statics" version="1.0">
+Each unit after that is the step 3 prompt again. Other things you can ask:
 
-    <question qtag="Beam reaction" preferred_model="simple">
-        <question_text><![CDATA[
-        <p>A uniform beam of length \(L\) and weight \(W\) rests on two supports,
-        one at each end. A point load \(P\) is placed a distance \(a\) from the
-        left support. Find the vertical reaction at the left support.</p>
-        ]]></question_text>
+| You want | Ask, for example | It stops |
+| --- | --- | --- |
+| Another unit | "Write unit 4 from hw4.pdf and its solutions." | with a proposal, then with the draft |
+| One new question | "Add a 10-point partial-credit question on Jacobian singularities to unit 4, parts (a) and (b)." | with a proposal |
+| A fix | "In unit 2, the rubric for 3(b) gives credit for the wrong sign. Fix it." | with the diff |
+| A figure | "Add figs/arm.png to the solution of unit 3, question 1." | with the diff |
+| A check of everything | "Check the whole course and build the package." | with the package path |
+| Rubric tests | "Write grading tests for unit 1: a right answer, a typical mistake and an incomplete one." | before any paid run ([Testing Your Grading](../buildcourse/gradetests.md)) |
+| A commit | "Commit the unit 1 work." | the agent commits only when asked |
 
-        <solution><![CDATA[
-        <p>Take moments about the right support. With \(R_L\) the left reaction:</p>
-        <p class="math">
-        \[
-            R_L L - W\frac{L}{2} - P(L-a) = 0
-            \implies R_L = \frac{W}{2} + P\frac{L-a}{L}
-        \]
-        </p>
-        ]]></solution>
+The agent stops by itself **before anything that costs money** (grading
+calls, which it estimates first with a free dry run) and **before anything
+that reaches students** (you upload the package). See
+[Authoring with an Agent](../buildcourse/agent.md#where-it-stops-for-you).
 
-        <partial_credit>true</partial_credit>
-        <required>false</required>
-
-        <parts>
-            <part>
-                <part_label>all</part_label>
-                <points>10</points>
-            </part>
-        </parts>
-
-        <rubrics>
-            <item id="moment_balance" condition_type="positive" point_adjustment="5">
-                <display_text>Sets up a moment balance</display_text>
-                <condition>Student writes a moment equilibrium equation about one of the supports (or an equivalent force-and-moment system).</condition>
-            </item>
-            <item id="beam_weight" condition_type="positive" point_adjustment="2">
-                <display_text>Includes the beam weight at midspan</display_text>
-                <condition>Student accounts for the distributed beam weight W acting at the midpoint of the beam.</condition>
-            </item>
-            <item id="correct_result" condition_type="positive" point_adjustment="3">
-                <display_text>Correct final expression</display_text>
-                <condition>Student arrives at R_L = W/2 + P(L-a)/L, or an algebraically equivalent form.</condition>
-            </item>
-            <item id="ignores_weight" condition_type="negative" point_adjustment="-2">
-                <display_text>Ignores the beam weight</display_text>
-                <condition>Student treats the beam as massless when the problem states it has weight W.</condition>
-            </item>
-        </rubrics>
-    </question>
-
-</unit>
-```
-
-The parts worth understanding before you edit it:
-
-| Element | What it does |
-|---|---|
-| `question_text` | What the student sees.  HTML inside `CDATA`; LaTeX in `\( \)` or `\[ \]` |
-| `solution` | Your reference solution.  The model sees this, the student does not |
-| `partial_credit` | `true` scores by rubric points; `false` is pass/fail |
-| `parts` | How many points the question is worth |
-| `rubrics` | The checklist the model scores against.  `point_adjustment` adds or subtracts |
-
-Notice that the positive rubric items sum to the 10 points declared in `parts`,
-and the negative item is a penalty for one specific mistake.  That relationship is
-the heart of rubric design -- see
-[Rubrics and Grading Notes](../buildcourse/rubrics.md) when you start writing your
-own.
-
-## 4. Render the Unit to HTML
-
-Before wiring anything up, check that your XML renders the way you expect:
-
-```bash
-create_qfile --input unit1/statics.xml --output unit1/statics.html
-```
-
-Open `unit1/statics.html` in a browser.  You should see your question with the
-math typeset.  This is the fastest way to catch a malformed CDATA block or broken
-LaTeX, and it costs nothing -- no API calls are involved.
-
-To render with the reference solution included, which is useful for a handout or
-your own review:
-
-```bash
-create_qfile --input unit1/statics.xml --output unit1/statics_soln.html --soln
-```
-
-If the XML is invalid, this step fails and reports the problem.
-
-## 5. Create the Config File
-
-The config file lists the units in the course.  Create `llmgrader_config.xml` at
-the repo root:
-
-```xml
-<llmgrader>
-  <course>
-    <name>My Course</name>
-    <semester>Fall 2026</semester>
-  </course>
-
-  <units>
-    <unit>
-      <name>Unit 1: Statics</name>
-      <source>unit1/statics.xml</source>
-      <destination>unit1_statics.xml</destination>
-    </unit>
-  </units>
-</llmgrader>
-```
-
-`source` is where the file lives in your repo; `destination` is what it is called
-inside the built package.  Add one `<unit>` block per unit as the course grows.
-
-If your questions reference images, you add an `<assets>` section here as well --
-see [Course Package Configuration](../buildcourse/pkgconfig.md).  The example
-above has no images, so it needs none.
-
-## 6. Build the Package
-
-```bash
-create_soln_pkg --config llmgrader_config.xml
-```
-
-This produces a `soln_package/` directory and a `soln_package.zip`.  The ZIP is
-what you would upload to a deployed portal later; the directory is what you run
-against locally.
-
-## 7. Run It Locally
-
-From the `llmgrader` repo, point the app at the package you just built:
-
-```bash
-cd ../llmgrader
-python run.py --soln_pkg ../robotics-soln/soln_package
-```
-
-Open <http://127.0.0.1:5000/> and you should see **Unit 1: Statics** with your
-question in it.
-
-## 8. Grade It
-
-Add your OpenAI key under **File → Preferences** if you have not already, then
-answer your own question and click **Grade**.
-
-The most informative thing you can do here is answer it *badly on purpose*.  Try:
-
-- a correct answer that ignores the beam weight -- does `ignores_weight` fire?
-- a correct setup with an algebra slip -- do you get the setup points but not the
-  result point?
-- a correct answer by a different valid method -- does it still score full marks?
-
-That third case is the one worth dwelling on.  Rubrics that describe *evidence of
-reasoning* tolerate alternative solution paths; rubrics that describe *one
-specific sequence of steps* do not.  Watching the model score an unexpected but
-valid answer tells you more about your rubric than any amount of reading about
-rubrics.
-
----
-
-## Where to Go Next
-
-You now have the whole loop.  From here:
-
-- **Add more questions and units** -- repeat steps 3 and 5.  The full XML format
-  is documented in [Creating a Unit](../buildcourse/unitxml.md).
-- **Let an agent do the tedious part.**  [Set up an agent](../agent/setup.md)
-  and install LLM Grader's skills in your course repository.  The agent can read
-  the homework and solutions you already have and draft the unit XML for you,
-  which is far faster than writing rubrics by hand.  This is the intended
-  authoring workflow -- see [Authoring with an Agent](../buildcourse/agent.md).
-- **Pin down your rubrics** with [grading tests](../buildcourse/gradetests.md):
-  write trial answers, declare the score each one should get, and re-run the suite
-  from the command line whenever you edit a rubric or switch models.
-- **Put it in front of students** -- [Deploying the App](../deploy/).
-- **Compare against the example course.**  `example_repo/` in the `llmgrader` repo
-  has richer questions than the minimal one above, including multi-part problems,
-  images, and binary pass/fail grading.
+When the course is ready for students, go to [Deploying the App](../deploy/)
+and [Uploading the Package](../buildcourse/upload.md).
