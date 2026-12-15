@@ -41,11 +41,15 @@ again, as many times as they need.
 
 ### Let students study with their own AI
 
+<img src="./images/home/mcp_chat.png" alt="A student asks Claude about the crossbar timing problem in Unit 9 and gives their attempt. Claude reads the course, says A and B are right, and points out that C's master is still busy at cycle 100, asking a question instead of giving the answer" width="560" style="border: 1px solid #d0d7de; border-radius: 8px;">
+
 Students connect the assistant they already use, such as Claude, ChatGPT or
 GitHub Copilot, to the course. Their assistant can then open your problems, read
 the rubric they are graded against, check a worked solution, and find where a
-topic is taught, down to the slide. There is no tutor to build and no model to
-pay for: the reasoning runs on the student's own assistant.
+topic is taught, down to the slide. Above, a student's assistant reads the
+problem, finds the step that went wrong, and asks a question rather than giving
+the answer, because the course asks it to. There is no tutor to build and no
+model to pay for: the reasoning runs on the student's own assistant.
 [The course MCP](./overview/mcp.md)
 
 ### Grade handwritten exams
