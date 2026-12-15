@@ -144,8 +144,10 @@ where `<asset-destination-path>` is the path created in the solution package by 
 `unit1_assets/func.png`, it is served at `/pkg_assets/unit1_assets/func.png`.
 
 For backward compatibility, `create_soln_pkg` still recognizes an `images/` directory
-next to a unit XML file and copies it to `<destination-stem>_images/`. New course
-packages should prefer explicit `<assets>` mappings.
+next to a unit XML file and copies it to `<destination-stem>_images/`, unless an
+`<assets>` entry already ships that folder and the unit does not link to the
+`<destination-stem>_images/` name. New course packages should prefer explicit
+`<assets>` mappings.
 
 > **Note:** The `/pkg_assets/` path is served by the LLM Grader web application.
 > When generating standalone HTML or PDF with `create_qfile`, pass the related

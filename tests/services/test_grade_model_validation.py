@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import course_path
+from course_urls import course_path
 
 from llmgrader.app import create_app
 from llmgrader.services.models import DEFAULT_MODEL_SIMPLE

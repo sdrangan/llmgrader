@@ -185,8 +185,7 @@ def test_a_blank_answer_page_is_blank_not_missing(tmp_path) -> None:
     the page to count as not blank. An unwritten one is matched to its
     template but never shown to the router, so it must still count as found:
     the answer is blank, not missing a page."""
-    from conftest import PAGES, draw_template
-    from conftest import UNIT
+    from exam_pages import PAGES, UNIT, draw_template
     from llmgrader.exams.overrides import BLANK
     from llmgrader.exams.pagemap import page_map_for_unit
     from llmgrader.exams.synthetic import SyntheticStudent, build_export
