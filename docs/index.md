@@ -31,7 +31,7 @@ There is no tutor chat built into the portal, and nothing for the course to pay 
 
 Students write a paper exam by hand, with derivations, sketches and arrows across the page. You scan it into Gradescope as usual. LLM Grader removes the cover pages, finds each problem's pages, grades every answer against your rubric, and returns each student a card with their score and feedback on every rubric item, through a Gradescope assignment. You review every grade first, and tune the rubric on a few exams before grading the class. Grading costs about 2 cents per exam and problem.
 
-See [a worked example](./overview/paperexams.md): a double integral whose sketch is graded from the drawing, and the card the student receives.
+See [a worked example](./overview/paperexams.md): a double integral whose sketch is graded from the drawing, and the card the student receives. [Gradescope integration](./overview/gsexams.md) shows how the scans and the feedback move between the two systems.
 
 ---
 

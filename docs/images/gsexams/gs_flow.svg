@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1090 490" width="1090" height="490"
+     font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+     role="img" aria-labelledby="t d">
+  <title id="t">Grading a paper exam through Gradescope with LLM Grader</title>
+  <desc id="d">Students write a paper exam, which is scanned into a Gradescope exam assignment.
+    The submissions are exported to LLM Grader on the instructor's computer, which removes the
+    cover pages, splits each exam by question, grades each answer with AI against the rubric, and
+    writes signed feedback files. The instructor checks the split and reviews the grades. The files
+    are uploaded to a Gradescope feedback assignment, where students see their scores and cards.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#000" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .title { font-size: 15px; font-weight: 650; }
+      .sub   { font-size: 12px; }
+      .lane  { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; }
+      .edge  { font-size: 12px; fill: #374151; font-style: italic; }
+      .gs    .box { fill: #dcf3d6; stroke: #3c9a46; }
+      .gs    text { fill: #1d5626; }
+      .llm   .box { fill: #dfe3fc; stroke: #4f5bd5; }
+      .llm   text { fill: #252e7a; }
+      .paper .box { fill: #f3f4f6; stroke: #9ca3af; }
+      .paper text { fill: #374151; }
+      .you   rect { fill: #fff3d1; stroke: #d39200; }
+      .you   text { fill: #6b4600; font-size: 12px; font-weight: 600; }
+      .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .tie   { stroke: #d39200; stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
+    </style>
+  </defs>
+
+  <!-- Lanes -->
+  <rect x="190" y="16" width="890" height="146" rx="16" fill="#f1faee" stroke="#b5dfae"/>
+  <text class="lane" x="208" y="42" fill="#3c9a46">GRADESCOPE</text>
+  <rect x="190" y="256" width="890" height="176" rx="16" fill="#f2f3fd" stroke="#c5caf2"/>
+  <text class="lane" x="1062" y="418" text-anchor="end" fill="#4f5bd5">LLM GRADER · ON YOUR COMPUTER</text>
+
+  <!-- Paper exam, outside both systems -->
+  <g class="paper" filter="url(#shadow)">
+    <rect class="box" x="16" y="70" width="150" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="91" y="98" text-anchor="middle">Paper exam</text>
+    <text class="sub" x="91" y="118" text-anchor="middle">written by hand</text>
+  </g>
+
+  <!-- Gradescope boxes -->
+  <g class="gs" filter="url(#shadow)">
+    <rect class="box" x="214" y="70" width="160" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="294" y="98" text-anchor="middle">Exam assignment</text>
+    <text class="sub" x="294" y="118" text-anchor="middle">scanned as usual</text>
+
+    <rect class="box" x="758" y="70" width="176" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="846" y="98" text-anchor="middle">Feedback assignment</text>
+    <text class="sub" x="846" y="118" text-anchor="middle">programming type</text>
+
+    <rect class="box" x="962" y="70" width="106" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="1015" y="98" text-anchor="middle">Students</text>
+    <text class="sub" x="1015" y="118" text-anchor="middle">see their cards</text>
+  </g>
+
+  <!-- Why two assignments -->
+  <g font-size="12.5" fill="#3f6b45" font-style="italic" text-anchor="middle">
+    <text x="566" y="96">Gradescope cannot import grades into an exam assignment,</text>
+    <text x="566" y="114">so the feedback returns through a second one.</text>
+  </g>
+
+  <!-- LLM Grader boxes -->
+  <g class="llm" filter="url(#shadow)">
+    <rect class="box" x="214" y="304" width="160" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="294" y="332" text-anchor="middle">Remove covers</text>
+    <text class="sub" x="294" y="352" text-anchor="middle">anonymous from here</text>
+
+    <rect class="box" x="398" y="304" width="160" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="478" y="332" text-anchor="middle">Split by question</text>
+    <text class="sub" x="478" y="352" text-anchor="middle">match pages · AI routing</text>
+
+    <rect class="box" x="582" y="304" width="160" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="662" y="332" text-anchor="middle">AI grading</text>
+    <text class="sub" x="662" y="352" text-anchor="middle">your rubric, per problem</text>
+
+    <rect class="box" x="766" y="304" width="160" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="846" y="332" text-anchor="middle">Feedback files</text>
+    <text class="sub" x="846" y="352" text-anchor="middle">signed, one per student</text>
+  </g>
+
+  <!-- Your checkpoints -->
+  <path class="tie" d="M478,370 V392"/>
+  <path class="tie" d="M662,370 V392"/>
+  <g class="you">
+    <rect x="408" y="392" width="140" height="26" rx="13"/>
+    <text x="478" y="410" text-anchor="middle">you check the split</text>
+    <rect x="574" y="392" width="176" height="26" rx="13"/>
+    <text x="662" y="410" text-anchor="middle">you review, tune the rubric</text>
+  </g>
+
+  <!-- Flow -->
+  <path class="flow" d="M166,103 H210"/>
+  <text class="edge" x="188" y="94" text-anchor="middle">scan</text>
+
+  <path class="flow" d="M294,136 V300"/>
+  <text class="edge" x="306" y="214">export</text>
+  <text class="edge" x="306" y="230">(download)</text>
+
+  <path class="flow" d="M374,337 H394"/>
+  <path class="flow" d="M558,337 H578"/>
+  <path class="flow" d="M742,337 H762"/>
+
+  <path class="flow" d="M846,304 V140"/>
+  <text class="edge" x="858" y="214">upload,</text>
+  <text class="edge" x="858" y="230">one per student</text>
+
+  <path class="flow" d="M934,103 H958"/>
+
+  <!-- Legend -->
+  <g font-size="12" fill="#374151">
+    <rect x="214" y="456" width="16" height="16" rx="4" fill="#dcf3d6" stroke="#3c9a46"/>
+    <text x="238" y="469">In Gradescope</text>
+    <rect x="356" y="456" width="16" height="16" rx="4" fill="#dfe3fc" stroke="#4f5bd5"/>
+    <text x="380" y="469">LLM Grader, on your computer</text>
+    <rect x="584" y="456" width="16" height="16" rx="4" fill="#fff3d1" stroke="#d39200"/>
+    <text x="608" y="469">Your judgment</text>
+  </g>
+</svg>

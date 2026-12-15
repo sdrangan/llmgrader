@@ -5,16 +5,17 @@ nav_order: 5
 has_children: false
 ---
 
-# Grading Handwritten Paper Exams with Gradescope
+# Grading Handwritten Paper Exams
 
 Students sit an ordinary paper exam and write their answers by hand: derivations,
-sketches, side notes, arrows from one part of the page to another. You scan the
-papers into Gradescope as you do today. LLM Grader then grades every answer
-against your rubric, problem by problem, and returns to each student a score with
-feedback on every rubric item, through Gradescope.
+sketches, side notes, arrows from one part of the page to another. LLM Grader
+grades every scanned answer against your rubric, problem by problem, and gives
+each student a score with feedback on every rubric item.
 
-This page shows what that looks like on one problem, what it asks of you, and what
-it costs. The step-by-step instructions are in the administrator guide,
+This page shows what that looks like on one problem, how you tune the grading,
+and what it costs. The scans come from Gradescope and the feedback goes back
+through it; [Gradescope Integration](./gsexams.md) shows that flow. The
+step-by-step instructions are in the administrator guide,
 [Grading Scanned Exams](../admin/gsexams/).
 
 {: .warning }
@@ -92,41 +93,67 @@ to them, every rubric item with its evidence, and their own scanned pages below.
 
 ---
 
-## How it fits with Gradescope
+## How the pages get here and back
 
-Nothing changes in the exam room or at the scanner. You scan into a Gradescope
-exam assignment as usual and export the submissions. Gradescope cannot import
-grades or comments into an exam assignment, so the feedback goes back through a
-second, *programming* assignment, whose autograder displays the cards. Each
-feedback file is signed, and the autograder checks that it belongs to the
-student it is uploaded for.
+Nothing changes in the exam room or at the scanner: you scan into Gradescope as
+usual, export the scans, and upload the feedback to a second Gradescope
+assignment. [Gradescope Integration](./gsexams.md) has the whole flow as a
+diagram, with who does each step.
 
-## What you do, and what is automated
-
-| You | LLM Grader |
-| --- | --- |
-| Write the exam as a unit file: questions, solutions, rubrics. A coding agent can draft it with you. | Prints it with a cover page and answer pages, and a template that records which page is which. |
-| Give the exam and scan it into Gradescope. | |
-| Export the submissions. | Removes the cover pages, so nothing past this point carries a name. Matches every scanned page to the page it was printed from, even when students add paper or pages are scanned out of order. |
-| Check the split on a review page. | |
-| Grade one problem on a few exams and read the cards. Adjust the rubric if a grade looks wrong. | Grades with the same code and rubric format as the portal's homework, and regrades only what a rubric change affects. |
-| Approve, then grade everyone. | Writes one signed feedback file per student. |
-| Upload the files to the feedback assignment and publish. | |
+## Doing it with an agent
 
 Every step can be run by a coding agent on your computer, such as Claude Code,
-using the `llmgrader-scanned-exams` skill. You ask for an outcome ("parse the
-exams in this export", "grade problem 2 on three exams") and it runs the
-commands. It stops before anything costs money, before anything reaches
-students, and at every judgment call. It never opens a student's pages; you do.
+using the `llmgrader-scanned-exams` skill. You ask for an outcome in plain words
+and it runs the commands. It stops before anything costs money, before anything
+reaches students, and at every judgment call. It never opens a student's pages;
+it gives you the file to open, and you do.
 
-## Tuning before you release
+## Tuning the rubric, one conversation
 
-Grading one problem on a handful of exams first is the point of the workflow,
-not an extra. The cards show where a rubric item is ambiguous: an item that
-awards credit for a wrong answer, or a partial-credit rule the grader cannot
-apply. You change the rubric, regrade those few, and only then grade the class.
-A tally lists, for each rubric item, which exams lost it, so a pattern across
-the class shows up without reading every card.
+The rubric you wrote before the exam has not met real answers yet. So you grade
+one problem on a few exams first, read the cards, and fix the rubric before
+grading the class. With an agent, that is a conversation. A typical one, on
+problem 2 of an exam:
+
+1. **You:** "Parse the exams in this export."
+   *It removes the covers and splits every exam by question, after telling you
+   the cost (under a cent an exam) and waiting for your go-ahead. It gives you
+   the review page, where you check that each problem's pages are right.*
+
+2. **You:** "Grade problem 2 on three random exams and show me the cards."
+   *It quotes the cost, a few cents, and waits. Then it grades, reports the
+   scores and which rubric items cost points, and gives you the card file.*
+
+3. You read the cards. One student lost all of part (b) for a derivative with
+   one term missing.
+   **You:** "The grader gave no partial credit on (b) for a derivative missing
+   one term. Give 2 of the 4 points for that, and regrade."
+   *It shows the rubric change as a diff of your exam file and waits for your
+   OK. Then it regrades only the grades that change affects, and gives you the
+   new cards.*
+
+4. **You:** "It charged the same mistake twice: the wrong derivative in (b) also
+   cost the final answer in (c). A final answer that follows correctly from an
+   earlier error should get full credit."
+   *It adds a carry-forward rule to the rubric item for (c), shows you the diff,
+   and regrades.*
+
+5. **You:** "Grow the sample to ten exams."
+   *It grades seven more and summarizes across all ten: "4 of 10 lost (c)
+   boundary term, 1 of 10 lost (a) setup", with the anonymous ids for each, so
+   a pattern shows up without reading every card. You open the cards for the
+   ones that look surprising.*
+
+6. **You:** "That looks right. Grade problem 2 on everyone."
+   *It quotes the cost for the rest of the class and waits.*
+
+7. Problem by problem, the same loop. Then:
+   **You:** "The grades are final. Release the feedback."
+   *It checks that every problem of every exam is graded, tells you who will be
+   released, and writes the signed feedback files for you to upload.*
+
+The rubric changes are edits to your exam file, so they stay in your course
+repository, with their history, for the next time you give the exam.
 
 ## Privacy
 
@@ -156,15 +183,13 @@ trial runs while you tune the rubrics.
 - Python, with LLM Grader installed with its exam extras: `pip install -e ".[exams]"`.
 - An OpenAI API key.
 - A Gradescope course where you can create an exam assignment and a programming
-  assignment.
+  assignment ([why both](./gsexams.md)).
 - The exam written as a unit file. If your exams are in LaTeX or Word, an agent
   can help convert one; the question text is what gets printed, so write it here
   first.
 
 ## Limits
 
-- **Uploading is per student.** Gradescope has no bulk upload of submissions on
-  students' behalf, so each feedback file is uploaded from Manage Submissions.
 - **The question is fixed once printed.** The rubric and solution can change
   until you release; the printed question and its pages cannot.
 - **A name written on an inner page is not removed.** Only the cover is.
