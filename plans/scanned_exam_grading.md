@@ -187,6 +187,12 @@ through unchanged, which is all the mock needs.
     pages, Final F2026's `results.json` is 340 KB, and handwriting at a
     readable resolution will be several times that. Measure it in Stage 4,
     and if there is a limit, crop to the writing or drop the resolution.
+    **Measured 2026-12-15 on the real Final F2026 scans:** grayscale PNG
+    pages made `results.json` 1.2-2.4 MB, and Gradescope showed broken
+    images. Pages re-encoded as 1-bit black and white (at most about 260 KB)
+    display and read well. That is now the default (`release --pages
+    bilevel`); `gray4` and `png` remain as options. The limit looks like the
+    total size, so splitting a page into several images would not help.
 
   Each version puts the page reference in the card title ("Problem 3. Max
   pooling (pages 8-9)"), sets `visibility: "after_published"`, and includes
