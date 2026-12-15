@@ -58,7 +58,7 @@ llmgrader_answer example_repo/unit1/calculus.xml --out ai_answers.xml
 
 ## Architecture
 
-LLM Grader is a Flask web application that grades engineering submissions using LLMs (OpenAI). It also ships an MCP server for course-authoring assistance.
+LLM Grader is a Flask web application that grades engineering submissions using LLMs (OpenAI). It also serves a course MCP to students, and ships agent skills for instructors.
 
 ### Grading flow
 
@@ -326,9 +326,10 @@ skill links to the page's manual section rather than copying flags.
 `validate_course_package_config`, and adds the cross-file checks a loose unit
 cannot make: `<img>` paths resolve (`/pkg_assets/` through the config's
 `<assets>`, or the legacy `images/` folder), and the unit is listed in the
-config. The curated question examples live in that skill's `examples/`, and
-the authoring MCP's `example_tools` reads them from there until the MCP is
-retired.
+config. The curated question examples live in that skill's `examples/`.
+There is no authoring MCP: it was retired for this skill
+(`plans/agent_guides.md`, Decision 2). The only MCP is the students'
+course MCP under `llmgrader/coursemcp/`.
 
 ### Package versions and MCP usage
 
@@ -467,10 +468,6 @@ Courses are defined as **XML files** validated against `llmgrader/schemas/unit.x
 Solution figures are sent to the grading model as data URIs, and a model rejects the whole request over one image it cannot read. So `UnitParser._extract_solution_images` sends only `MODEL_IMAGE_TYPES` (PNG, JPEG, GIF, WebP): an SVG still shows on the page but is left out of grading with a logged warning, and `create_soln_pkg` names each one at build time. Student images need no check; the browser re-encodes them as JPEG.
 
 `PromptBuilder` selects from several prompt templates depending on grading mode: `partial_multi_all`, `partial_multi_single`, `partial_single`, and binary-credit equivalents.
-
-### MCP server
-
-`llmgrader/mcp/server.py` is a FastMCP server (`llmgrader_mcp_server` entry point, stdio transport) that exposes tools for authoring course XML: skeleton generation, validation, repo scanning, question examples, and rubric guidance. It is separate from the Flask app and has its own test suite under `tests/mcp/`.
 
 ### Authentication
 

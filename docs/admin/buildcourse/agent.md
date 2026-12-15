@@ -101,11 +101,3 @@ checks that:
 It calls no model and writes nothing, so it's free to run after every edit.
 The exit code is 0 when there are no errors, and 1 otherwise. With
 `--strict`, warnings count as errors too.
-
-### The authoring MCP server
-
-Before the skill, agent help with authoring came from an MCP server
-(`llmgrader_mcp_server`), set up for GitHub Copilot with
-[`llmgrader_mcp_setup`](../setup/mcp_setup.md). Its examples and rubric
-guidance now ship in the skill. With an agent that can run commands, you
-don't need it, and it will be retired.

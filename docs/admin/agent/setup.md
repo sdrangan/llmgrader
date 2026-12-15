@@ -127,9 +127,3 @@ independent check.
   committed in the course repository and are fine for editing course
   content. **Never use them for scanned exams**, because student work must
   stay on your machine.
-
-## The authoring MCP server
-
-[MCP authoring](../setup/mcp_setup.md) gives Copilot Chat tools for drafting
-and validating unit XML. It predates the skills. With a local agent that can
-run the validators itself, you don't need it.

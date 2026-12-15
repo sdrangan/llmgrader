@@ -1,5 +1,6 @@
 """The student-facing course MCP server, served by the portal at ``/mcp``.
 
-Not to be confused with ``llmgrader.mcp``, the instructor-facing authoring
-server that runs over stdio.  See ``plans/course_mcp.md``.
+See ``plans/course_mcp.md``.  (The instructor-facing authoring MCP that once
+sat beside it was retired for the course-authoring skill;
+``plans/agent_guides.md``, Decision 2.)
 """

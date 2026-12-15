@@ -266,11 +266,11 @@ You now have the whole loop.  From here:
 
 - **Add more questions and units** -- repeat steps 3 and 5.  The full XML format
   is documented in [Creating a Unit](../buildcourse/unitxml.md).
-- **Let an agent do the tedious part.**  If you use VS Code with an AI agent, set
-  up the [MCP server](../setup/mcp_setup.md).  It can read the homework and
-  solutions you already have and draft the unit XML for you, which is far faster
-  than writing rubrics by hand.  This is the intended authoring workflow -- see
-  [Using the LLM Course Builder Agent](../buildcourse/agent.md).
+- **Let an agent do the tedious part.**  [Set up an agent](../agent/setup.md)
+  and install LLM Grader's skills in your course repository.  The agent can read
+  the homework and solutions you already have and draft the unit XML for you,
+  which is far faster than writing rubrics by hand.  This is the intended
+  authoring workflow -- see [Authoring with an Agent](../buildcourse/agent.md).
 - **Pin down your rubrics** with [grading tests](../buildcourse/gradetests.md):
   write trial answers, declare the score each one should get, and re-run the suite
   from the command line whenever you edit a rubric or switch models.
