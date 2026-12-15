@@ -11,6 +11,9 @@ exclude:
   # Site-specific exclusions
   - plans
   - tests/fixtures
+  # Markdown that is not documentation: the agent skills and the mock-scan notes
+  - llmgrader
+  - example_repo
   - CLAUDE.md
   # Jekyll's defaults, restored -- setting `exclude` replaces them
   - .sass-cache/
