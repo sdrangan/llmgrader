@@ -1,6 +1,6 @@
 ---
 name: llmgrader-scanned-exams
-description: Grade a scanned paper exam with LLM Grader's llmgrader_exam pipeline. Use when the instructor asks to parse, split or anonymize a Gradescope exam export, check a split, grade a scanned exam or one problem of it, tune or regrade after a rubric change, show grade cards, or release exam feedback to students.
+description: Grade a scanned paper exam with LLM Grader's llmgrader_exam pipeline. Use when the instructor asks to parse, split or anonymize a Gradescope exam export, check a split, grade a scanned exam or one problem of it, tune or regrade after a rubric change, show grade cards, release exam feedback to students, or build the autograder of the exam feedback assignment.
 ---
 
 # Grading a scanned paper exam
