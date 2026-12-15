@@ -39,6 +39,35 @@ the rubric item.</p>
 
 CHECK, CROSS, NOTE = "&#10003;", "&#10007;", "&#8226;"
 
+#: How the pages are encoded in the card.  Gradescope shows a data-URI image
+#: when results.json is small (340 KB with blank pages, Stage 1) and a broken
+#: image when it is not (1.2-2.4 MB with the Final F2026 scans as grayscale
+#: PNG).  1-bit black and white brought that exam's largest to 262 KB; the
+#: full-quality pages stay in pages/q<n>.pdf under Code.
+PAGE_MODES = ("bilevel", "gray4", "png")
+DEFAULT_PAGE_MODE = "bilevel"
+BILEVEL_THRESHOLD = 170
+
+
+def page_for_card(png: bytes, mode: str = DEFAULT_PAGE_MODE) -> bytes:
+    """A page re-encoded as a small PNG: *bilevel* is 1-bit black and white,
+    *gray4* four gray levels, *png* the page as split wrote it."""
+    if mode == "png":
+        return png
+    if mode not in PAGE_MODES:
+        raise ValueError(f"page mode {mode!r}: expected one of {', '.join(PAGE_MODES)}")
+    import io
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(png)).convert("L")
+    if mode == "bilevel":
+        out_img = img.point(lambda v: 255 if v > BILEVEL_THRESHOLD else 0).convert("1")
+    else:
+        out_img = img.quantize(colors=4, method=Image.Quantize.MEDIANCUT)
+    out = io.BytesIO()
+    out_img.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
 
 def wrapped(text: str, indent: str = "") -> str:
     """Escape *text* and hard-wrap it at WRAP characters, joined with <br>."""

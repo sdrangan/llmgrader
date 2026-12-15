@@ -447,3 +447,24 @@ def test_release_output_names_no_student(split, template, page_map, unit, tmp_pa
     for name, anon_id in by_name.items():
         assert f"NOT RELEASED {anon_id}:" in out
         assert not any(part in out for part in name.split()), name
+
+
+def test_pages_are_embedded_small_by_default() -> None:
+    import io
+    from PIL import Image
+    from llmgrader.exams import feedback
+
+    # A scanned page: off-white paper with noise, and a line of dark ink.
+    img = Image.blend(Image.new("L", (400, 500), 235), Image.effect_noise((400, 500), 40), 0.15)
+    for x in range(50, 350):
+        img.putpixel((x, 250), 30)
+    buf = io.BytesIO(); img.save(buf, "PNG"); png = buf.getvalue()
+
+    small = feedback.page_for_card(png)
+    out = Image.open(io.BytesIO(small))
+    assert out.mode == "1" and out.size == (400, 500)
+    assert len(small) < len(png) / 3
+    assert feedback.page_for_card(png, "png") == png
+    assert Image.open(io.BytesIO(feedback.page_for_card(png, "gray4"))).mode == "P"
+    with pytest.raises(ValueError):
+        feedback.page_for_card(png, "jpeg")
