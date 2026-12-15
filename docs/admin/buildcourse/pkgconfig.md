@@ -116,8 +116,9 @@ authors choose the public asset paths directly instead of relying on a sibling `
 directory convention.
 
 For backward compatibility, if a unit source directory contains an `images/` subdirectory
-and no equivalent explicit asset mapping is provided, the packaging tool still copies it to
-`<destination-stem>_images/` as before.
+and no explicit asset mapping ships that folder, the packaging tool still copies it to
+`<destination-stem>_images/` as before. It also does so when an asset mapping ships it but
+the unit still links to the `<destination-stem>_images/` name.
 
 When zipped, the archive preserves this directory structure:
 

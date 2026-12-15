@@ -161,6 +161,17 @@ def main():
     print(f"Packaging {len(unit_list)} unit(s):")
     print()
 
+    # Folders an <assets> entry already ships.  A unit's images/ folder among
+    # them is not also copied under the legacy <dest_stem>_images/ name, unless
+    # the unit still refers to that name.
+    asset_sources = set()
+    assets_elem = root.find('assets')
+    if assets_elem is not None:
+        for asset in assets_elem.findall('asset'):
+            source_path = asset.findtext('source')
+            if source_path:
+                asset_sources.add((config_dir / source_path).resolve())
+
     copied_files = []
     for unit in unit_list:
         unit_name = unit.findtext('name', 'unknown')
@@ -189,7 +200,11 @@ def main():
         # In unit XML, reference images as /pkg_assets/<dest_stem>_images/<file>.
         dest_stem = Path(dest_filename).stem
         images_source = source_full.parent / "images"
-        if images_source.is_dir():
+        legacy_ref = f"/pkg_assets/{dest_stem}_images/"
+        if (images_source.is_dir() and images_source.resolve() in asset_sources
+                and legacy_ref not in source_full.read_text(encoding="utf-8", errors="replace")):
+            print(f"    Images: {images_source} is packaged by <assets>")
+        elif images_source.is_dir():
             images_dest = output_dir / f"{dest_stem}_images"
             shutil.copytree(images_source, images_dest, dirs_exist_ok=True)
             inputs.append(images_source)
@@ -205,7 +220,6 @@ def main():
     for line in unreadable_solution_images(output_dir, [dest for _, _, dest in copied_files]):
         print(line)
 
-    assets_elem = root.find('assets')
     if assets_elem is not None:
         asset_list = assets_elem.findall('asset')
         if asset_list:

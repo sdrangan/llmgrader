@@ -213,6 +213,50 @@ def test_package_with_explicit_asset_directory_copies_to_destination(
         assert (pkg_dir / "unit1_assets" / "diagram.jpg").exists()
 
 
+_UNIT1_IMAGES_ASSET = """\
+<assets>
+    <asset>
+        <source>unit1/images</source>
+        <destination>unit1_assets</destination>
+    </asset>
+</assets>
+"""
+
+
+def test_images_folder_shipped_by_an_asset_is_not_copied_twice(
+        tmp_path: Path, monkeypatch) -> None:
+    """When <assets> already ships a unit's images/ folder, the legacy
+    <dest_stem>_images/ copy is left out: the zip carries each image once."""
+    source = _build_source_repo(tmp_path, with_images=True, assets_xml=_UNIT1_IMAGES_ASSET)
+
+    assert _run_main(monkeypatch, source / "llmgrader_config.xml") == 0
+
+    assert not (source / "soln_package" / "unit1_good_images").exists()
+    with zipfile.ZipFile(source / "soln_package.zip") as z:
+        names = set(z.namelist())
+    assert "unit1_assets/circuit.png" in names
+    assert not any(n.startswith("unit1_good_images/") for n in names)
+
+
+def test_legacy_images_copy_kept_while_the_unit_still_uses_it(
+        tmp_path: Path, monkeypatch) -> None:
+    """An asset covering the folder does not drop the legacy copy a unit
+    still links to: that would break its figure on the portal."""
+    source = _build_source_repo(tmp_path, with_images=True, assets_xml=_UNIT1_IMAGES_ASSET)
+    unit_xml = source / "unit1" / "unit_good.xml"
+    unit_xml.write_text(
+        unit_xml.read_text(encoding="utf-8").replace(
+            "<solution><![CDATA[",
+            '<solution><![CDATA[<img src="/pkg_assets/unit1_good_images/circuit.png"/>', 1),
+        encoding="utf-8")
+
+    assert _run_main(monkeypatch, source / "llmgrader_config.xml") == 0
+
+    pkg_dir = source / "soln_package"
+    assert (pkg_dir / "unit1_good_images" / "circuit.png").exists()
+    assert (pkg_dir / "unit1_assets" / "circuit.png").exists()
+
+
 def test_package_with_explicit_asset_file_copies_to_exact_destination(
         tmp_path: Path, monkeypatch
 ) -> None:

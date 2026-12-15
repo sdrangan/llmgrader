@@ -7,7 +7,7 @@ only accessible to admins via the dedicated solution endpoint.
 import pytest
 from pathlib import Path
 
-from conftest import course_path
+from course_urls import course_path
 
 from llmgrader.app import create_app
 from llmgrader.services.grader import Grader
