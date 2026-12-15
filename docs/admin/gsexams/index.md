@@ -13,6 +13,10 @@ against the unit's own rubric, the same way the portal grades a typed
 answer. The grades and feedback go back to students through a second
 Gradescope assignment.
 
+To see the result before reading the steps, the overview has
+[a worked example](../../overview/paperexams.md): one problem, a scanned
+handwritten answer, and the cards it produced.
+
 {: .warning }
 This is new. Parsing and grading have been run on one real class's final
 (Fall 2026); release has been tested only with a stand-in grader. Check each

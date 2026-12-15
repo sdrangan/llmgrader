@@ -1,0 +1,109 @@
+<unit id="dblint_exam" title="Example Exam: Double Integrals" version="1.0"
+      unit_type="midterm" semester="Spring 2026">
+
+    <!-- A one-problem paper exam whose answer needs a sketch: the worked
+         example in docs/overview/paperexams.md.  Its filled-in copy is
+         generated (mock/), never a student's.  Not listed in
+         llmgrader_config.xml: it is printed, not served.
+
+         Print it with create_qfile, as an exam with a duplex template;
+         the command is in docs/admin/buildcourse/print.md.  The solution
+         figure is images/dblint_region.tex (TikZ), exported to PNG because
+         a grading model cannot read a PDF or SVG figure. -->
+
+    <question qtag="A double integral" preferred_model="standard">
+        <question_text><![CDATA[
+        <p>Consider
+        \[
+            I = \int_{0}^{1} \int_{y}^{1} e^{x^2} \, dx \, dy.
+        \]
+        </p>
+        <ol type="a">
+            <li>Sketch the region of integration in the \((x, y)\) plane.  Label its boundary curves and corners.</li>
+            <li>Evaluate \(I\).</li>
+        </ol>
+        ]]></question_text>
+
+        <solution><![CDATA[
+        <ol type="a">
+            <li>The region is \(0 \le y \le 1\), \(y \le x \le 1\): the triangle with corners
+                \((0,0)\), \((1,0)\) and \((1,1)\), bounded by \(y = 0\), \(x = 1\) and the line
+                \(y = x\).  It lies <em>below</em> the line \(y = x\).  The red strip is the
+                original order (\(x\) from \(y\) to \(1\)); the green strip is the reversed one
+                (\(y\) from \(0\) to \(x\)).
+                <p><img src="images/dblint_region.png" alt="The region: the triangle below y = x" width="320"></p></li>
+            <li>\(e^{x^2}\) has no elementary antiderivative in \(x\), so reverse the order.
+                For each \(x\) in \([0, 1]\), \(y\) runs from \(0\) up to the line \(y = x\):
+                \[ I = \int_{0}^{1} \int_{0}^{x} e^{x^2} \, dy \, dx = \int_{0}^{1} x e^{x^2} \, dx. \]
+                With \(u = x^2\), \(du = 2x\,dx\):
+                \[ I = \frac{1}{2}\int_{0}^{1} e^{u} \, du = \frac{e - 1}{2}. \]</li>
+        </ol>
+        ]]></solution>
+        <grading_notes><![CDATA[
+        The sketch is graded from the drawing itself: the shaded or marked region, the
+        boundary lines and the labels.  A region drawn on the wrong side of \(y = x\)
+        loses the region item even if the limits in (b) happen to be right.
+        Part (b) does not require reversing the order: any correct method earns full
+        credit.  Reversing is the expected route, and its limits are graded under b_setup.
+        ]]></grading_notes>
+        <partial_credit>true</partial_credit>
+        <required>true</required>
+        <parts>
+            <part>
+                <part_label>a</part_label>
+                <points>3</points>
+            </part>
+            <part>
+                <part_label>b</part_label>
+                <points>7</points>
+            </part>
+        </parts>
+        <rubrics>
+            <item id="a_region" part="a" point_adjustment="+2">
+                <display_text>Region is the triangle below y = x</display_text>
+                <condition>The sketch shows the triangle with corners \((0,0)\), \((1,0)\), \((1,1)\): the region between \(y = 0\) and the line \(y = x\), for \(0 \le x \le 1\).  The region must be on the correct side of \(y = x\).</condition>
+            </item>
+            <item id="a_labels" part="a" point_adjustment="+1">
+                <display_text>Boundaries or corners labeled</display_text>
+                <condition>The sketch labels the line \(y = x\) and at least one of \(x = 1\) or the corners.</condition>
+            </item>
+            <item id="b_setup" part="b" point_adjustment="+3">
+                <display_text>A workable setup with correct limits</display_text>
+                <condition>The student sets up \(I\) in a form that can be evaluated, with limits that describe the region: typically the reversed order \(\int_0^1 \int_0^x e^{x^2}\,dy\,dx\).  Any other correct method also earns these points.</condition>
+            </item>
+            <item id="b_inner" part="b" point_adjustment="+1">
+                <display_text>Reduces to the integral of x e^{x^2}</display_text>
+                <condition>The student reduces \(I\) to \(\int_0^1 x e^{x^2}\,dx\), or reaches an equivalent single integral.</condition>
+            </item>
+            <item id="b_sub" part="b" point_adjustment="+2">
+                <display_text>Substitution with the factor 1/2</display_text>
+                <condition>The student substitutes \(u = x^2\) with \(du = 2x\,dx\), keeping the factor \(1/2\) (or an equivalent antiderivative \(\tfrac12 e^{x^2}\)).</condition>
+            </item>
+            <item id="b_final" part="b" point_adjustment="+1">
+                <display_text>Final answer (e - 1)/2</display_text>
+                <condition>The student gives \(I = (e - 1)/2\) or an equivalent value.</condition>
+            </item>
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+    </question>
+
+    <print id="exam" extra_pages="1">
+        <title_page>
+            <course>Demo Class</course>
+            <instructors>Prof. Sundeep Rangan</instructors>
+            <date>Spring 2026</date>
+            <duration>20 minutes</duration>
+            <fields>
+                <field>Name</field>
+                <field>NetID</field>
+            </fields>
+            <instructions>
+                <item>Closed book; no calculators.</item>
+                <item>Write your answers on the pages provided.</item>
+                <item><strong>Do not write any solutions on this cover page.</strong>  For privacy, it will be removed prior to grading.</item>
+            </instructions>
+        </title_page>
+        <question qtag="A double integral"/>
+    </print>
+</unit>
+
