@@ -1,7 +1,7 @@
 ---
 title: The Course MCP
 parent: Overview
-nav_order: 4
+nav_order: 5
 has_children: false
 ---
 
@@ -20,6 +20,18 @@ This page explains that choice. For setting it up, see the
 [developer guide](../developer/mcp.md).
 
 ---
+
+## What it looks like
+
+A student checks their reasoning on a homework problem with Claude, in
+claude.ai. Claude looks the problem up through the course connector ("Used
+Hardware design class"), confirms the part that is right, and points at the
+step that is wrong without giving the answer away.
+
+<img src="../images/overview/mcp_chat_full.png" alt="A claude.ai chat: a student describes their reasoning on the Crossbar request timing problem from Unit 9 of a hardware design class; Claude, after using the course connector, says the first step is right, points to the condition the student missed, and suggests a table to track the timing, without giving the answer" width="640">
+
+Nothing in that chat is a custom LLM Grader window: it is the student's own
+assistant, with one connector added.
 
 ## Two ways to bring AI into a course
 
