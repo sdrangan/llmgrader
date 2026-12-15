@@ -150,7 +150,14 @@ problem 2 of an exam:
 7. Problem by problem, the same loop. Then:
    **You:** "The grades are final. Release the feedback."
    *It checks that every problem of every exam is graded, tells you who will be
-   released, and writes the signed feedback files for you to upload.*
+   released, and writes the signed feedback files.*
+
+8. **You:** "Upload the feedback to Gradescope."
+   *A browser window opens and you log in to Gradescope. It matches every
+   student to Gradescope's list without uploading anything, reports any it
+   could not match, and waits. It uploads one student for you to check in
+   Gradescope, then the rest on your go-ahead, and afterwards checks every
+   student's score against its own. Publishing the grades is yours.*
 
 The rubric changes are edits to your exam file, so they stay in your course
 repository, with their history, for the next time you give the exam.

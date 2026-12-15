@@ -6,84 +6,134 @@ has_children: true
 
 # LLM Grader
 
-LLM Grader is an open‑source, AI‑native autograding engine designed for modern engineering education. It brings together structured problem definitions, model‑driven reasoning, and optional tool‑augmented evaluation (including Python execution and web‑search‑assisted verification) to create a grading workflow that is fast, transparent, and deeply extensible.
+**Write a problem once. Students practice it with instant feedback, study it with
+their own AI, and sit a handwritten exam graded by the same rubric, with every
+grade in Gradescope.**
 
-<img src="./images/homepage.jpg" alt="Homepage screenshot" width="600">
+<img src="./images/home/term_flow.svg" alt="A term with LLM Grader: build the course with an agent, homework on the portal with instant feedback, students study with their own AI, a handwritten exam graded against the same rubric, and every grade in Gradescope; analytics loop back to the next term's rubrics" width="100%">
 
----
-
-### What LLM Grader Aims to Solve
-Traditional autograders work beautifully for programming assignments but struggle with engineering reasoning: multi‑step derivations, design tradeoffs, approximations, and open‑ended justification. LLM Grader is built for exactly these cases. It treats grading as a *dialogue with the student’s reasoning*, not just a comparison against a reference output.
-
-The system is intentionally lightweight — a small core that instructors can understand, modify, and extend — but powerful enough to support real courses today.
-
----
-
-### Study With Your Own AI: the Course MCP
-
-LLM Grader also publishes each course as an **MCP server** that students connect to **the AI assistant they already use** — Claude, ChatGPT, GitHub Copilot. Their assistant can then list the course's problems, open one with its figures, read the rubric it is graded against, check the worked solution, and find where a topic is taught in the lecture slides, showing the student the slide itself.
-
-There is no tutor chat built into the portal, and nothing for the course to pay for: the reasoning runs on the student's own assistant, and the course provides what no AI vendor can — *this* course's material. Read [why the course MCP takes this approach](./overview/mcp.md), how students [connect their assistant](./student/mcp.md), and how instructors [publish a course](./admin/mcp/overview.md).
+LLM Grader is for courses where the work matters more than the final number:
+derivations, sketches, designs, proofs. It grades against a rubric you write and
+can read, explains every point it takes off, and costs a few cents an answer on
+your own API key. It is open source.
 
 ---
 
-### Grading Handwritten Paper Exams Through Gradescope
+## What you can do with it
 
-Students write a paper exam by hand, with derivations, sketches and arrows across the page. You scan it into Gradescope as usual. LLM Grader removes the cover pages, finds each problem's pages, grades every answer against your rubric, and returns each student a card with their score and feedback on every rubric item, through a Gradescope assignment. You review every grade first, and tune the rubric on a few exams before grading the class. Grading costs about 2 cents per exam and problem.
+### Build your course with AI
 
-See [a worked example](./overview/paperexams.md): a double integral whose sketch is graded from the drawing, and the card the student receives. [Gradescope integration](./overview/gsexams.md) shows how the scans and the feedback move between the two systems.
+Describe the problem you want. An agent such as Claude Code drafts the question,
+the worked solution, the figures and the rubric in LLM Grader's course format,
+checks them, and builds the course. It can even have an AI take your exam blind
+before your students do, to find the questions that read ambiguously and the
+rubric items that grade the wrong way.
+[Agent skills for instructors](./admin/agent/)
+
+### Give homework with instant feedback
+
+<img src="./images/homepage.jpg" alt="The LLM Grader portal" width="560">
+
+Students answer on the portal, typing their work or attaching a photo of it, and
+get feedback on every rubric item in seconds. Then they fix their work and try
+again, as many times as they need.
+[How students use the portal](./student/grade.md)
+
+### Let students study with their own AI
+
+<img src="./images/home/mcp_chat.png" alt="A student asks Claude about the crossbar timing problem in Unit 9 and gives their attempt. Claude reads the course, says A and B are right, and points out that C's master is still busy at cycle 100, asking a question instead of giving the answer" width="560">
+
+Students connect the assistant they already use, such as Claude, ChatGPT or
+GitHub Copilot, to the course. Their assistant can then open your problems, read
+the rubric they are graded against, check a worked solution, and find where a
+topic is taught, down to the slide. Above, a student's assistant reads the
+problem, finds the step that went wrong, and asks a question rather than giving
+the answer, because the course asks it to. There is no tutor to build and no
+model to pay for: the reasoning runs on the student's own assistant.
+[The course MCP](./overview/mcp.md)
+
+### Grade handwritten exams
+
+<img src="./images/gsexams/mock_scan_page.png" alt="A scanned handwritten exam page: a sketched region and the integral worked out" width="280">
+<img src="./images/gsexams/review_card.png" alt="The grade card for that page: 7 of 10, with the evidence for each rubric item" width="280">
+
+Scan the papers into Gradescope as usual. LLM Grader grades every answer,
+sketches included, against your rubric, and you review every grade before
+students see it.
+[A worked example](./overview/paperexams.md)
+
+### Keep Gradescope as your gradebook
+
+<img src="./images/gsexams/gs_flow.svg" alt="The flow of a paper exam between Gradescope and LLM Grader" width="560">
+
+Homework scores and exam feedback both reach Gradescope as signed submissions,
+checked by an autograder that calls no model. Grades stay where your course
+already keeps them, and with signing on, a student cannot upload a score of
+their own making.
+[Exams](./overview/gsexams.md) ·
+[homework](./admin/gradescope/)
+
+### Learn from every attempt
+
+Every homework attempt is kept in a database, without names: the answer, the
+feedback, each rubric item's result, and the version of the rubric that graded
+it. Ready-made queries show which problems take the most tries and which rubric
+items students miss most; the course MCP's log shows which problems and slides
+students' assistants open. Each term's rubrics come out sharper than they went in.
+[Analytics](./analytics/)
 
 ---
 
-### Core Capabilities
+## Why it's different
 
-- **A course MCP for students' own AI assistants**: problems, rubrics, worked solutions and lecture slides, published for the assistant the student already uses rather than through a built-in tutor.  
-- **Structured problem definitions** that capture instructor intent, reference solutions, rubrics, and grading notes across engineering domains.  
-- **Grading of handwritten paper exams** scanned into Gradescope, with the feedback returned through Gradescope.  
-- **Agent-assisted course building** through agent skills that run in a coding agent such as Claude Code: drafting questions and rubrics, validating them, and running the exam grading steps, stopping for the instructor before anything costs money or reaches students.  
-- **LLM‑based evaluation** of student reasoning using OpenAI models, with optional tool‑assisted checks (Python execution, numeric verification, and web‑search‑augmented fact checking).  
-- **Flexible scoring logic** that instructors can customize, inspect, and iterate on.  
-- **Testable grading**, using a software unit‑testing methodology: instructors author trial solutions alongside their questions, declare the outcome each one should receive, and re‑run the whole suite from the command line to confirm that a rubric edit — or a new model — still grades the course the way they intended.  
-- **Seamless export to Gradescope**, including a standalone autograder that requires no LLM calls during grading.  
-- **Transparent, inspectable grading traces** so instructors can see *why* the model awarded points.
-- **Tool‑augmented evaluation**, including web‑search‑based retrieval of external artifacts (e.g., student GitHub repos, hosted figures, or reference materials) and, in the near future, optional Python execution for numeric checks.
-- **Privacy-by-design architecture** that ensures grading records are never linked to student identities. User interactions are pseudonymized via ephemeral session IDs, and high-stakes grade records remain exclusively within your university-approved LMS.
+- **The rubric is yours, and it shows.** Every grade is a list of your rubric
+  items, each with the evidence for it. There is no opaque score.
+- **Rubrics are testable.** As with unit tests for code, you record answers with
+  the grades they should get, and rerun them after every rubric edit or model
+  change.
+- **No platform to buy.** It is open source, grading runs on your own API key,
+  and students' study help runs on their own AI.
 
----
+## In use
 
-### Documentation Sections
+LLM Grader is piloted in
+[**Introduction to Hardware Design**](https://sdrangan.github.io/hwdesign/docs/),
+an MS course at NYU for students with no prior hardware background: homework on
+the portal all term, the course MCP for study, and a handwritten final of 26
+exams graded and reviewed this way (Fall 2026). It is also part of the course's
+[AI-driven project workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html).
 
-The documentation is organized into four main sections:
+## Start here
 
-- [**Overview**](./overview/) for describing the architecture or how LLM grader works and key features
-- [**Student Guide**](./student/) for answering questions and using the portal
-- [**Administrator Guide**](./admin/) for instructors for course setup, deployment, authoring, and operations
-- [**Analytics**](./analytics/) for grading and system visibility
-- [**Developer Guide**](./developer/) for contributors working on the `llmgrader` codebase and tooling
+- **See it work:** [a handwritten exam, graded](./overview/paperexams.md).
+- **Understand it:** the [Overview](./overview/): how it works, privacy,
+  academic integrity.
+- **Let your agent set it up.** Give a coding agent such as Claude Code this:
 
-
----
-
-### Research‑Driven and Open Source
-LLM Grader is early‑stage, evolving quickly, and intentionally open. It is designed for instructors, researchers, and developers who want to explore:
-
-- How LLMs reason about engineering problems  
-- How tool‑augmented models change grading reliability  
-- How to build reproducible, AI‑native assessment pipelines  
-- How to integrate LLM feedback into student learning loops  
-
-Contributions, critiques, and experiments are all welcome.
+  > Read https://sdrangan.github.io/llmgrader/docs/ and the administrator guide
+  > it links to. Install LLM Grader, install its agent skills in my course
+  > repository, and help me write one problem from my course as a unit file,
+  > with a worked solution and a rubric. Stop before anything that costs money
+  > and tell me the estimate.
 
 ---
 
-### People
-LLM Grader is developed by [Sundeep Rangan](https://wireless.engineering.nyu.edu/sundeep-rangan/), Professor of Electrical and Computer Engineering at NYU and Director of NYU Wireless.
+## The documentation
 
----
+- [**Overview**](./overview/): how LLM Grader works, privacy and academic integrity
+- [**Student Guide**](./student/): answering questions, the course MCP and Gradescope
+- [**Administrator Guide**](./admin/): building, deploying and running a course
+- [**Analytics**](./analytics/): the grading and MCP usage databases
+- [**Developer Guide**](./developer/): working on the `llmgrader` code
 
-### Try It in a Real Course
+## Open source and research
 
-The tool is currently being piloted in [**Introduction to Hardware Design**](https://sdrangan.github.io/hwdesign/docs/), an entry‑level MS course at NYU for students with no prior hardware background. Students use the grader to iterate on their solutions in a *try → grade → improve* loop, receiving immediate, model‑driven feedback.  It is also being used
-as a part of new [AI-driven project workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html).
+LLM Grader is early-stage, evolving quickly, and intentionally open. It is meant
+for instructors, researchers and developers who want to explore how LLMs reason
+about engineering problems, how to build reproducible AI-native assessment, and
+how AI feedback fits into students' learning. Contributions, critiques and
+experiments are all welcome.
 
-You’re invited to explore the grader, test the examples, and share your thoughts — especially what feels promising and what still needs work.
+LLM Grader is developed by
+[Sundeep Rangan](https://wireless.engineering.nyu.edu/sundeep-rangan/), Professor
+of Electrical and Computer Engineering at NYU and Director of NYU Wireless.

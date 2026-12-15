@@ -37,8 +37,9 @@ The exam travels in a U:
    each answer against your rubric. You check the split and review the grades
    along the way.
 4. **Back up to Gradescope.** LLM Grader writes one signed feedback file per
-   student. You upload each to a second Gradescope assignment, the **feedback
-   assignment**, and publish. Students see one card per problem.
+   student and uploads each to its student in a second Gradescope assignment,
+   the **feedback assignment**, through Gradescope's own page in a browser
+   window you log in to. You publish, and students see one card per problem.
 
 ## Why two Gradescope assignments
 
@@ -66,7 +67,8 @@ shows a student anything, it checks three things:
 | Grade one problem on a few exams and read the cards. Adjust the rubric if a grade looks wrong. | Grades with the same code and rubric format as the portal's homework, and regrades only what a rubric change affects. |
 | Approve, then grade everyone. | Writes one signed feedback file per student, named for the student. |
 | Set up the feedback assignment once per exam. | Builds its autograder. |
-| Upload each student's file and publish grades. | |
+| Log in to Gradescope in the upload window, and check the first student's upload. | Uploads every student's file to that student, then reads back each score and lists any that differs. |
+| Publish grades. | |
 
 ## After release
 
@@ -79,9 +81,12 @@ shows a student anything, it checks three things:
 
 ## Limits
 
-- **Uploading is per student.** Gradescope has no bulk upload of submissions on
-  students' behalf, so each feedback file is uploaded from **Manage
-  Submissions**, to its student. The file name says whose it is.
+- **Uploading drives Gradescope's web page.** Gradescope has no other way to
+  upload on a student's behalf, so the upload command does what you would do on
+  **Manage Submissions**, one student after another, in a window you can watch.
+  If Gradescope changes that page, the command stops at the step that changed
+  until it is updated. Uploading by hand always works: each file is named for
+  its student.
 - **Two assignments for one exam.** The grade lives on the feedback assignment;
   the exam assignment holds only the scans.
 - **Setup is once per exam.** The feedback assignment and its autograder are
