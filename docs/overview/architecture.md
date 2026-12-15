@@ -1,76 +1,155 @@
 ---
-title: Architecture
+title: Under the Hood
 parent: Overview
-nav_order: 1
+nav_order: 6
 has_children: false
 ---
 
+# Under the Hood
 
-## LLM Grader Architecture
+You do not need this page to use LLM Grader: a coding agent with LLM Grader's
+skills does the file work for you (see
+[Build Your Course with AI](./buildwithai.md)). This page is for anyone who
+wants to know what the agent is editing, what runs where, and what is kept.
 
-![LLM Grader Architecture](llm-grader-architecture.svg)
+<img src="architecture.svg" alt="Architecture: on your computer, the course repository, a coding agent with LLM Grader's skills, grading tests and the exam pipeline; in the cloud, the LLM Grader portal with the course package, the web portal and AI grader, analytics and the course MCP; elsewhere, OpenAI, students in a browser, and students' own AI; Gradescope along the bottom receives signed homework and exam feedback" width="100%">
 
-The architecture for LLM grader is shown above and has the following core components.
+The short version: **your course is a folder of XML files in a git repository
+you own.** Everything else, the portal, the grader, the MCP, the exam pipeline
+and the Gradescope autograders, reads those files.
 
-### Course package
+---
 
-The starting point for each course is a **course package**, an instructor-authored source of truth that includes:
+## The course repository
 
-- questions
-- reference solutions
-- grading rubrics
-- grading notes
-- packaging metadata and assets
+Each course is a repository, usually private, with one XML file per **unit**.
+A unit holds its questions, and each question holds:
 
-The course package is divided into **units** and the questions, solutions, rubrics, and other data for each unit is stored in a specific XML format.  The structured XML format ensures the grading behavior is explicit, inspectable, and versionable. The XML is detailed enough to support both binary and partial-credit grading, multipart questions, instructor notes, and packaged images or other assets.
+- the question text, with figures;
+- a reference solution, which students can see after they try;
+- **grading notes** for the grading model, such as "any valid method gets full
+  setup credit";
+- a **rubric**: items with points, each one a thing the grader marks as met or
+  not, with evidence.
 
-The benefit of this structure is that instructors are not handing grading over to an opaque prompt. They are defining the question and grading intent in a format that can be validated, reused, and improved over time.
+The files are checked against an XML schema, so a typo is an error with a line
+number, not a silent change in grading. Because they are plain text in git,
+every rubric change is a diff you can review, and each grade records which
+version of the rubric made it.
 
+A config file, `llmgrader_config.xml`, names the course and lists its units.
+The format is documented in the administrator guide:
+[Unit XML](../admin/buildcourse/unitxml.md),
+[Rubrics](../admin/buildcourse/rubrics.md) and
+[Package configuration](../admin/buildcourse/pkgconfig.md).
 
-### AI course builder
+## The coding agent and its skills
 
-To assist instructors in writing the XML files for the course package, LLM Grader is currently developing an MCP-based authoring assistant called **Course Builder** for instructors working in Visual Studio Code. This agent can help with:
+LLM Grader ships **agent skills**: instructions a coding agent such as Claude
+Code follows for each job. One command copies them into your course repository,
+so every TA and every machine that clones it gets them too.
 
-- scanning the workspace for likely course-authoring inputs
-- drafting configuration and drafting unit XML questions
-- suggesting an authoring plan before drafting more complex questions
-- retrieving example questions from a RAG
-- validating the resulting XML before it is packaged
+- **Course authoring**: draft and revise questions, solutions and rubrics, check
+  them, and build the package.
+- **Scanned exams**: run the exam pipeline below, stopping for you at every
+  judgment.
 
-In this manner, instructors do not need to learn the LLM grader's specific XML format.  The MCP workflow is designed to accelerate the first draft while still keeping the instructor in control.
+The skills stop before anything that costs money, before anything that reaches
+students, and wherever the decision is the instructor's. See
+[Agent skills](../admin/agent/skills.md).
 
-### Web portal
+## Testing grading before students see it
 
-Students interact with LLM grader via a lightweight Flask-based portal where students can:
+Two tools run on your computer, with your OpenAI key:
 
-- view assigned questions
-- submit responses
-- receive grading feedback
-- iterate on their work in a try, grade, and improve loop
+- **Grading tests** are known answers with the score each should get, like unit
+  tests for a rubric. Rerun them after any rubric change. See
+  [Grading tests](../admin/buildcourse/gradetests.md).
+- **Blind AI answers** have a model answer a unit from the question text alone,
+  never seeing the solution or rubric, and then grade those answers. A model
+  that misreads a question usually means students will too. See
+  [Testing with AI answers](../admin/buildcourse/aitest.md).
 
-Instructors have administrative access to the portal and can use it to load and update the course package that students interact with.  For instructors, the portal creates a usable front end without requiring a large learning platform integration up front. It is intentionally lightweight so departments or individual faculty can pilot the system without a heavy deployment burden.
+## The portal
 
-### Back-end AI grader service
+The course repository is built into a **course package**, a zip, which you
+upload on the portal's admin page. The portal is a small Python web app. One
+copy can serve several courses, each under its own address. You can run it on
+a cloud host such as Render, or on your own machine
+([Deploying](../admin/deploy/index.md)).
 
-On the portal users will select a unit and question, and then be able to enter solutions.  Solutions can be typed directly into a prompt box.  Students may also attach images.  The solutions are routed to a back-end grading service that uses LLM-based evaluation to compare student work against the instructor's solution, grading notes, and rubric definitions. This is where LLM Grader differs most from conventional autograders.
+It has four parts.
 
-It is intended for problems where the work matters, not just the final answer. Depending on the question design, the grader can evaluate:
+**Web portal and AI grader.** Students sign in with Google, pick a question,
+and type an answer or attach a photo. The grader sends the grading model the
+question, your solution, grading notes and rubric along with the answer, and
+gets back a score for each rubric item with the evidence for it. Students see
+feedback in seconds and can try again as often as they like. Grading uses
+OpenAI models; each question can ask for a cheaper or stronger model.
 
-- whether the student used a valid method
-- whether intermediate reasoning is mathematically or technically sound
-- whether the final result is correct
-- whether partial credit should be awarded for substantial progress
+**Course MCP.** The same questions, rubrics and solutions, plus slides, PDFs,
+docs pages and code you choose to publish, served to students' own AI
+assistants through the Model Context Protocol. Each kind of material has a
+policy: open, tutor-only (the AI is told to coach rather than hand over the
+answer) or private. See [Study with Your Own AI](./mcp.md) and the
+[MCP setup guide](../admin/mcp/overview.md).
 
-The grading logic is guided by the structured authoring data, which makes the grading process more transparent and more controllable than a free-form prompt-only approach.
+**Analytics.** Two databases, both on the portal:
 
+- the **grading database** keeps every homework attempt: the answer, the
+  feedback, the score for each rubric item, the model, the cost in tokens and
+  the version of the rubric. Students appear only as a random browser id,
+  never by name or email;
+- the **MCP usage database** records which tools students' assistants called,
+  on which questions and materials, without the students' words.
 
-### Analytics and grading records
+Instructors query both in the browser, with ready-made queries (activity by
+day and unit, solution views against rubric views, searches that found
+nothing) or their own read-only SQL, and can export any result as CSV. See
+[Analytics](../analytics/index.md).
 
-LLM Grader is also designed to support **analytics** and operational visibility. Over time, this can help instructors understand:
+**Admin pages.** Upload a new package, manage courses and admins, and set
+defaults such as the grading model.
 
-- where students are struggling
-- which rubric items are frequently triggered
-- how grading patterns differ across questions or cohorts
-- where question wording or grading guidance may need improvement
+## The exam pipeline
 
-The analytics layer is still evolving, but it is part of the overall design goal: grading should not just assign a score, it should generate insight for course improvement.
+Paper exams are graded on **your computer**, not on the portal, because the
+scans carry student names. The pipeline takes a Gradescope export, removes the
+cover pages before anything else reads the scans, matches each scanned page to
+the page it was printed from, grades each question with the same grader the
+portal uses, and writes one signed feedback file per student. Names come back
+only at the end, from Gradescope's own roster file. See
+[Grading Handwritten Paper Exams](./paperexams.md).
+
+## Gradescope
+
+LLM Grader does not keep a gradebook. Scores reach Gradescope two ways:
+
+- **Homework.** A student downloads a signed submission file from the portal's
+  dashboard and uploads it to a Gradescope programming assignment. Its
+  autograder checks the signature, if the unit turns signing on, and posts the
+  score. No model runs in Gradescope.
+- **Exams.** The exam pipeline uploads each student's feedback file to a second
+  Gradescope assignment, whose autograder shows the feedback cards.
+
+Both autograders are built by LLM Grader from your unit files. See
+[Gradescope Integration](./gsexams.md).
+
+## What goes where
+
+| Data | Where it lives |
+| --- | --- |
+| Questions, solutions, rubrics | Your course repository; a built copy on the portal |
+| Homework answers and grades | The portal's grading database, without names |
+| Students' AI chats | With the student's own AI provider; the portal sees only which tools were called |
+| Exam scans and grades | Your computer |
+| Final scores | Gradescope |
+| Text sent for grading | OpenAI, through the API, on your key |
+
+More in [Data Privacy](./dataprivacy.md).
+
+## Open source
+
+LLM Grader is open source, on
+[GitHub](https://github.com/sdrangan/llmgrader). The
+[developer guide](../developer/index.md) covers the code.

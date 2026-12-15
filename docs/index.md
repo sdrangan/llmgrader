@@ -28,16 +28,17 @@ the worked solution, the figures and the rubric in LLM Grader's course format,
 checks them, and builds the course. It can even have an AI take your exam blind
 before your students do, to find the questions that read ambiguously and the
 rubric items that grade the wrong way.
-[Agent skills for instructors](./admin/agent/)
+[An example dialogue](./overview/buildwithai.md) ·
+[agent skills for instructors](./admin/agent/)
 
 ### Give homework with instant feedback
 
-<img src="./images/homepage.jpg" alt="The LLM Grader portal" width="560">
+<img src="./images/overview/hw_attempt1.png" alt="The LLM Grader portal grading a logistic regression answer: 6.5 of 10, with feedback on each rubric item" width="560">
 
 Students answer on the portal, typing their work or attaching a photo of it, and
 get feedback on every rubric item in seconds. Then they fix their work and try
 again, as many times as they need.
-[How students use the portal](./student/grade.md)
+[An example, two attempts](./overview/homework.md)
 
 ### Let students study with their own AI
 
@@ -64,23 +65,22 @@ students see it.
 
 ### Keep Gradescope as your gradebook
 
-<img src="./images/gsexams/gs_flow.svg" alt="The flow of a paper exam between Gradescope and LLM Grader" width="560">
+<img src="./images/overview/gs_homework_flow.svg" alt="Homework scores into Gradescope: the student answers on the portal, downloads a signed submission and uploads it to a Gradescope programming assignment" width="560">
 
 Homework scores and exam feedback both reach Gradescope as signed submissions,
 checked by an autograder that calls no model. Grades stay where your course
 already keeps them, and with signing on, a student cannot upload a score of
 their own making.
-[Exams](./overview/gsexams.md) ·
-[homework](./admin/gradescope/)
+[Homework and exams in Gradescope](./overview/gsexams.md)
 
 ### Learn from every attempt
 
 Every homework attempt is kept in a database, without names: the answer, the
 feedback, each rubric item's result, and the version of the rubric that graded
-it. Ready-made queries show which problems take the most tries and which rubric
-items students miss most; the course MCP's log shows which problems and slides
-students' assistants open. Each term's rubrics come out sharper than they went in.
-[Analytics](./analytics/)
+it. Queries in the browser show which problems take the most tries and which
+rubric items students miss most; the course MCP's log shows which problems and
+slides students' assistants open. Each term's rubrics come out sharper than they went in.
+[Analytics](./analytics/) · [under the hood](./overview/architecture.md)
 
 ---
 

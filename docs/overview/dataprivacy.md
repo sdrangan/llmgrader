@@ -1,7 +1,7 @@
 ---
 title: Data Privacy
 parent: Overview
-nav_order: 3
+nav_order: 8
 has_children: false
 ---
 

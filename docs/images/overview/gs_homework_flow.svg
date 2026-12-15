@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1090 430" width="1090" height="430"
+     font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+     role="img" aria-labelledby="t d">
+  <title id="t">Homework scores into Gradescope</title>
+  <desc id="d">A student answers on the LLM Grader portal and gets feedback in seconds, trying again as
+    often as needed. From the Dashboard they download a signed submission and upload it to a Gradescope
+    programming assignment. Its autograder checks the signature and the course, calls no model, and
+    records the score in the Gradescope gradebook. The instructor builds the autograder once per unit.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#000" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .title { font-size: 15px; font-weight: 650; }
+      .sub   { font-size: 12px; }
+      .lane  { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; }
+      .edge  { font-size: 12px; fill: #374151; font-style: italic; }
+      .gs    .box { fill: #dcf3d6; stroke: #3c9a46; }
+      .gs    text { fill: #1d5626; }
+      .llm   .box { fill: #dfe3fc; stroke: #4f5bd5; }
+      .llm   text { fill: #252e7a; }
+      .person .box { fill: #f3f4f6; stroke: #9ca3af; }
+      .person text { fill: #374151; }
+      .you   rect { fill: #fff3d1; stroke: #d39200; }
+      .you   text { fill: #6b4600; font-size: 12px; font-weight: 600; }
+      .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .tie   { stroke: #d39200; stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
+    </style>
+  </defs>
+
+  <!-- Lanes -->
+  <rect x="180" y="16" width="896" height="150" rx="16" fill="#f1faee" stroke="#b5dfae"/>
+  <text class="lane" x="198" y="42" fill="#3c9a46">GRADESCOPE</text>
+  <rect x="180" y="226" width="896" height="150" rx="16" fill="#f2f3fd" stroke="#c5caf2"/>
+  <text class="lane" x="1058" y="360" text-anchor="end" fill="#4f5bd5">LLM GRADER PORTAL</text>
+
+  <!-- Student -->
+  <g class="person" filter="url(#shadow)">
+    <rect class="box" x="16" y="270" width="134" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="83" y="298" text-anchor="middle">Student</text>
+    <text class="sub" x="83" y="318" text-anchor="middle">works the problem</text>
+  </g>
+
+  <!-- Portal -->
+  <g class="llm" filter="url(#shadow)">
+    <rect class="box" x="214" y="270" width="200" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="314" y="298" text-anchor="middle">Answer on the portal</text>
+    <text class="sub" x="314" y="318" text-anchor="middle">rubric feedback in seconds</text>
+
+    <rect class="box" x="560" y="270" width="200" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="660" y="298" text-anchor="middle">Dashboard</text>
+    <text class="sub" x="660" y="318" text-anchor="middle">download signed submission</text>
+  </g>
+
+  <!-- Gradescope -->
+  <g class="gs" filter="url(#shadow)">
+    <rect class="box" x="560" y="66" width="200" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="660" y="94" text-anchor="middle">Programming assignment</text>
+    <text class="sub" x="660" y="114" text-anchor="middle">autograder checks it, no model</text>
+
+    <rect class="box" x="840" y="66" width="200" height="66" rx="10" stroke-width="1.5"/>
+    <text class="title" x="940" y="94" text-anchor="middle">Gradebook</text>
+    <text class="sub" x="940" y="114" text-anchor="middle">score recorded</text>
+  </g>
+
+  <!-- Your part -->
+  <path class="tie" d="M470,99 H560"/>
+  <g class="you">
+    <rect x="236" y="86" width="234" height="26" rx="13"/>
+    <text x="353" y="104" text-anchor="middle">you build its autograder, once a unit</text>
+  </g>
+
+  <!-- Flow -->
+  <path class="flow" d="M150,303 H210"/>
+  <path class="flow" d="M414,303 H556"/>
+  <text class="edge" x="485" y="294" text-anchor="middle">done</text>
+
+  <!-- Try again loop over the portal box -->
+  <path class="flow" d="M380,270 C380,250 248,250 248,266"/>
+  <text class="edge" x="314" y="244" text-anchor="middle" dy="-2">try again, as often as needed</text>
+
+  <path class="flow" d="M660,270 V136"/>
+  <text class="edge" x="672" y="196">student</text>
+  <text class="edge" x="672" y="212">uploads it</text>
+
+  <path class="flow" d="M760,99 H836"/>
+
+  <!-- Legend -->
+  <g font-size="12" fill="#374151">
+    <rect x="214" y="398" width="16" height="16" rx="4" fill="#dcf3d6" stroke="#3c9a46"/>
+    <text x="238" y="411">In Gradescope</text>
+    <rect x="356" y="398" width="16" height="16" rx="4" fill="#dfe3fc" stroke="#4f5bd5"/>
+    <text x="380" y="411">LLM Grader portal</text>
+    <rect x="530" y="398" width="16" height="16" rx="4" fill="#fff3d1" stroke="#d39200"/>
+    <text x="554" y="411">You, the instructor</text>
+  </g>
+</svg>

@@ -1,7 +1,7 @@
 ---
 title: Academic Integrity
 parent: Overview
-nav_order: 2
+nav_order: 7
 has_children: true
 ---
 

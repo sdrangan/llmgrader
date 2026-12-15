@@ -1,7 +1,7 @@
 ---
 title: Grading Paper Exams
 parent: Overview
-nav_order: 5
+nav_order: 3
 has_children: false
 ---
 

@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 610" width="1100" height="610"
+     font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+     role="img" aria-labelledby="t d">
+  <title id="t">LLM Grader architecture</title>
+  <desc id="d">On your computer: the course repository of unit XML, a coding agent with LLM Grader's
+    skills that edits it and runs grading tests and the exam pipeline. The repository is built into a
+    course package and uploaded to the LLM Grader portal, which serves the web portal with its AI
+    grader, the course MCP, and analytics. Students use the portal for homework and connect their own
+    AI assistants to the course MCP. The portal, the grading tests and the exam pipeline call OpenAI
+    with your key. Homework submissions and exam feedback reach Gradescope.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#000" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .title { font-size: 15px; font-weight: 650; }
+      .sub   { font-size: 12px; }
+      .panel { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; fill: #4b5563; }
+      .edge  { font-size: 11.5px; fill: #374151; font-style: italic; }
+      .you   .box { fill: #fff3d1; stroke: #d39200; }   .you   text { fill: #6b4600; }
+      .llm   .box { fill: #dfe3fc; stroke: #4f5bd5; }   .llm   text { fill: #252e7a; }
+      .ai    .box { fill: #ede9fe; stroke: #8b5cf6; }   .ai    text { fill: #4c1d95; }
+      .gs    .box { fill: #dcf3d6; stroke: #3c9a46; }   .gs    text { fill: #1d5626; }
+      .other .box { fill: #f3f4f6; stroke: #9ca3af; }   .other text { fill: #374151; }
+      .flow  { stroke: #4b5563; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+      .soft  { stroke: #6b7280; stroke-width: 1.6; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <!-- Panels -->
+  <rect x="16" y="16" width="330" height="440" rx="16" fill="#fafafa" stroke="#d1d5db"/>
+  <text class="panel" x="34" y="42">ON YOUR COMPUTER</text>
+  <rect x="406" y="16" width="320" height="440" rx="16" fill="#f2f3fd" stroke="#c5caf2"/>
+  <text class="panel" x="424" y="42" fill="#4f5bd5">LLM GRADER PORTAL · CLOUD</text>
+  <rect x="786" y="16" width="300" height="440" rx="16" fill="#fafafa" stroke="#d1d5db"/>
+  <text class="panel" x="804" y="42">ELSEWHERE</text>
+
+  <g filter="url(#shadow)" stroke-width="1.5">
+    <!-- Your computer -->
+    <g class="you">
+      <rect class="box" x="36" y="70" width="290" height="70" rx="10"/>
+      <text class="title" x="181" y="99" text-anchor="middle">Course repository</text>
+      <text class="sub" x="181" y="120" text-anchor="middle">unit XML: questions, solutions, rubrics</text>
+      <rect class="box" x="36" y="170" width="290" height="70" rx="10"/>
+      <text class="title" x="181" y="199" text-anchor="middle">Coding agent + LLM Grader skills</text>
+      <text class="sub" x="181" y="220" text-anchor="middle">drafts, validates, tests, builds</text>
+    </g>
+    <g class="llm">
+      <rect class="box" x="36" y="270" width="290" height="70" rx="10"/>
+      <text class="title" x="181" y="299" text-anchor="middle">Grading tests</text>
+      <text class="sub" x="181" y="320" text-anchor="middle">known answers, blind AI answers</text>
+      <rect class="box" x="36" y="370" width="290" height="70" rx="10"/>
+      <text class="title" x="181" y="399" text-anchor="middle">Exam pipeline</text>
+      <text class="sub" x="181" y="420" text-anchor="middle">scans: strip, split, grade, release</text>
+    </g>
+
+    <!-- Portal -->
+    <g class="llm">
+      <rect class="box" x="426" y="70" width="280" height="70" rx="10"/>
+      <text class="title" x="566" y="99" text-anchor="middle">Course package</text>
+      <text class="sub" x="566" y="120" text-anchor="middle">built from the repository</text>
+      <rect class="box" x="426" y="170" width="280" height="70" rx="10"/>
+      <text class="title" x="566" y="199" text-anchor="middle">Web portal + AI grader</text>
+      <text class="sub" x="566" y="220" text-anchor="middle">homework, feedback in seconds</text>
+      <rect class="box" x="426" y="270" width="280" height="70" rx="10"/>
+      <text class="title" x="566" y="299" text-anchor="middle">Analytics</text>
+      <text class="sub" x="566" y="320" text-anchor="middle">every attempt and MCP call, no names</text>
+      <rect class="box" x="426" y="370" width="280" height="70" rx="10"/>
+      <text class="title" x="566" y="399" text-anchor="middle">Course MCP</text>
+      <text class="sub" x="566" y="420" text-anchor="middle">problems, rubrics, slides, code</text>
+    </g>
+
+    <!-- Elsewhere -->
+    <g class="other">
+      <rect class="box" x="806" y="70" width="260" height="70" rx="10"/>
+      <text class="title" x="936" y="99" text-anchor="middle">OpenAI</text>
+      <text class="sub" x="936" y="120" text-anchor="middle">the grading model, on your key</text>
+      <rect class="box" x="806" y="170" width="260" height="70" rx="10"/>
+      <text class="title" x="936" y="199" text-anchor="middle">Students</text>
+      <text class="sub" x="936" y="220" text-anchor="middle">in a browser</text>
+    </g>
+    <g class="ai">
+      <rect class="box" x="806" y="370" width="260" height="70" rx="10"/>
+      <text class="title" x="936" y="399" text-anchor="middle">Students' own AI</text>
+      <text class="sub" x="936" y="420" text-anchor="middle">Claude, ChatGPT, Copilot</text>
+    </g>
+
+    <!-- Gradescope, across the bottom -->
+    <g class="gs">
+      <rect class="box" x="16" y="490" width="1070" height="62" rx="12"/>
+      <text class="title" x="551" y="516" text-anchor="middle">Gradescope</text>
+      <text class="sub" x="551" y="537" text-anchor="middle">homework autograders · exam feedback assignments · your gradebook</text>
+    </g>
+  </g>
+
+  <!-- Your computer -->
+  <path class="flow" d="M181,170 V144"/>
+  <text class="edge" x="190" y="160">edits</text>
+  <path class="flow" d="M181,240 V266"/>
+  <text class="edge" x="190" y="258">runs</text>
+  <path class="flow" d="M36,205 H26 V405 H32"/>
+
+  <!-- Repository to package -->
+  <path class="flow" d="M326,105 H422"/>
+  <text class="edge" x="376" y="96" text-anchor="middle">build,</text>
+  <text class="edge" x="376" y="124" text-anchor="middle">upload</text>
+
+  <!-- Inside the portal -->
+  <path class="flow" d="M566,140 V166"/>
+  <path class="soft" d="M426,120 H416 V405 H422"/>
+  <path class="soft" d="M566,240 V266"/>
+  <path class="soft" d="M566,370 V344"/>
+
+  <!-- Elsewhere -->
+  <path class="flow" d="M806,215 H710"/>
+  <text class="edge" x="760" y="232" text-anchor="middle">homework</text>
+  <path class="flow" d="M706,185 H746 V105 H802"/>
+  <text class="edge" x="752" y="96" text-anchor="middle">grading</text>
+  <path class="flow" d="M806,405 H720"/>
+  <text class="edge" x="762" y="396" text-anchor="middle">MCP</text>
+  <path class="soft" d="M936,240 V366"/>
+  <text class="edge" x="944" y="308">ask</text>
+
+  <!-- Into Gradescope -->
+  <path class="flow" d="M1066,215 H1076 V486"/>
+  <text class="edge" x="1070" y="470" text-anchor="end">signed homework</text>
+  <path class="flow" d="M181,440 V486"/>
+  <text class="edge" x="190" y="470">exam feedback</text>
+
+  <!-- Legend -->
+  <g font-size="12" fill="#374151">
+    <rect x="36" y="572" width="16" height="16" rx="4" fill="#fff3d1" stroke="#d39200"/>
+    <text x="60" y="585">Yours</text>
+    <rect x="130" y="572" width="16" height="16" rx="4" fill="#dfe3fc" stroke="#4f5bd5"/>
+    <text x="154" y="585">LLM Grader</text>
+    <rect x="262" y="572" width="16" height="16" rx="4" fill="#ede9fe" stroke="#8b5cf6"/>
+    <text x="286" y="585">Students' own AI</text>
+    <rect x="420" y="572" width="16" height="16" rx="4" fill="#dcf3d6" stroke="#3c9a46"/>
+    <text x="444" y="585">Gradescope</text>
+    <text x="1066" y="585" text-anchor="end" fill="#6b7280">The grading tests and the exam pipeline also call OpenAI, on your key.</text>
+  </g>
+</svg>
