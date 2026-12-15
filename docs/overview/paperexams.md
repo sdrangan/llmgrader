@@ -5,16 +5,17 @@ nav_order: 5
 has_children: false
 ---
 
-# Grading Handwritten Paper Exams with Gradescope
+# Grading Handwritten Paper Exams
 
 Students sit an ordinary paper exam and write their answers by hand: derivations,
-sketches, side notes, arrows from one part of the page to another. You scan the
-papers into Gradescope as you do today. LLM Grader then grades every answer
-against your rubric, problem by problem, and returns to each student a score with
-feedback on every rubric item, through Gradescope.
+sketches, side notes, arrows from one part of the page to another. LLM Grader
+grades every scanned answer against your rubric, problem by problem, and gives
+each student a score with feedback on every rubric item.
 
-This page shows what that looks like on one problem, what it asks of you, and what
-it costs. The step-by-step instructions are in the administrator guide,
+This page shows what that looks like on one problem, how you tune the grading,
+and what it costs. The scans come from Gradescope and the feedback goes back
+through it; [Gradescope Integration](./gsexams.md) shows that flow. The
+step-by-step instructions are in the administrator guide,
 [Grading Scanned Exams](../admin/gsexams/).
 
 {: .warning }
@@ -92,26 +93,14 @@ to them, every rubric item with its evidence, and their own scanned pages below.
 
 ---
 
-## How it fits with Gradescope
+## How the pages get here and back
 
-Nothing changes in the exam room or at the scanner. You scan into a Gradescope
-exam assignment as usual and export the submissions. Gradescope cannot import
-grades or comments into an exam assignment, so the feedback goes back through a
-second, *programming* assignment, whose autograder displays the cards. Each
-feedback file is signed, and the autograder checks that it belongs to the
-student it is uploaded for.
+Nothing changes in the exam room or at the scanner: you scan into Gradescope as
+usual, export the scans, and upload the feedback to a second Gradescope
+assignment. [Gradescope Integration](./gsexams.md) has the whole flow as a
+diagram, with who does each step.
 
-## What you do, and what is automated
-
-| You | LLM Grader |
-| --- | --- |
-| Write the exam as a unit file: questions, solutions, rubrics. A coding agent can draft it with you. | Prints it with a cover page and answer pages, and a template that records which page is which. |
-| Give the exam and scan it into Gradescope. | |
-| Export the submissions. | Removes the cover pages, so nothing past this point carries a name. Matches every scanned page to the page it was printed from, even when students add paper or pages are scanned out of order. |
-| Check the split on a review page. | |
-| Grade one problem on a few exams and read the cards. Adjust the rubric if a grade looks wrong. | Grades with the same code and rubric format as the portal's homework, and regrades only what a rubric change affects. |
-| Approve, then grade everyone. | Writes one signed feedback file per student. |
-| Upload the files to the feedback assignment and publish. | |
+## Doing it with an agent
 
 Every step can be run by a coding agent on your computer, such as Claude Code,
 using the `llmgrader-scanned-exams` skill. You ask for an outcome ("parse the
@@ -156,15 +145,13 @@ trial runs while you tune the rubrics.
 - Python, with LLM Grader installed with its exam extras: `pip install -e ".[exams]"`.
 - An OpenAI API key.
 - A Gradescope course where you can create an exam assignment and a programming
-  assignment.
+  assignment ([why both](./gsexams.md)).
 - The exam written as a unit file. If your exams are in LaTeX or Word, an agent
   can help convert one; the question text is what gets printed, so write it here
   first.
 
 ## Limits
 
-- **Uploading is per student.** Gradescope has no bulk upload of submissions on
-  students' behalf, so each feedback file is uploaded from Manage Submissions.
 - **The question is fixed once printed.** The rubric and solution can change
   until you release; the printed question and its pages cannot.
 - **A name written on an inner page is not removed.** Only the cover is.

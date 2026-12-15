@@ -15,7 +15,8 @@ Gradescope assignment.
 
 To see the result before reading the steps, the overview has
 [a worked example](../../overview/paperexams.md): one problem, a scanned
-handwritten answer, and the cards it produced.
+handwritten answer, and the cards it produced. The flow between Gradescope and
+LLM Grader is drawn in [Gradescope Integration](../../overview/gsexams.md).
 
 {: .warning }
 This is new. Parsing and grading have been run on one real class's final
