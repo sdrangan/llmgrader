@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 312" width="1100" height="312"
+     font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+     role="img" aria-labelledby="t d">
+  <title id="t">A term with LLM Grader</title>
+  <desc id="d">Five stages. Build: you and an agent write questions, solutions and rubrics, and an AI
+    tests them. Practice: homework on the portal with instant feedback and unlimited tries. Study:
+    students' own AI reads your problems, rubrics and slides. Exam: handwritten on paper, graded
+    against the same rubric. Gradescope: homework scores and exam feedback land in your gradebook.
+    One rubric, written once, is used in the first four. Analytics loop back from the end to Build:
+    every homework attempt is kept anonymously, to find confusing problems and sharpen the rubrics.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#000" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      .box   { fill: #ffffff; stroke-width: 1.5; }
+      .name  { font-size: 16px; font-weight: 700; letter-spacing: 0.06em; }
+      .num   { font-size: 12px; font-weight: 700; }
+      .line  { font-size: 13.5px; fill: #374151; }
+      .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .loop  { stroke: #6b7280; stroke-width: 2; fill: none; stroke-dasharray: 6 4; marker-end: url(#arrow); }
+      .note  { font-size: 13.5px; fill: #374151; }
+      .rubric { font-size: 14px; font-weight: 600; fill: #374151; font-style: italic; }
+    </style>
+  </defs>
+
+  <!-- One rubric, across the first four stages -->
+  <path d="M30,54 V44 H850 V54" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  <rect x="300" y="30" width="290" height="26" fill="#ffffff"/>
+  <text class="rubric" x="445" y="49" text-anchor="middle">one rubric, written once, used everywhere</text>
+
+  <!-- Stage template: box, tinted header, number, name, three lines -->
+  <g filter="url(#shadow)">
+    <!-- 1 Build: you (amber) -->
+    <rect class="box" x="20" y="68" width="190" height="116" rx="12" stroke="#d39200"/>
+    <path d="M20,80 a12,12 0 0 1 12,-12 h166 a12,12 0 0 1 12,12 v24 h-190 z" fill="#fff3d1"/>
+    <!-- 2 Practice: LLM Grader (blue) -->
+    <rect class="box" x="240" y="68" width="190" height="116" rx="12" stroke="#4f5bd5"/>
+    <path d="M240,80 a12,12 0 0 1 12,-12 h166 a12,12 0 0 1 12,12 v24 h-190 z" fill="#dfe3fc"/>
+    <!-- 3 Study: students' own AI (violet) -->
+    <rect class="box" x="460" y="68" width="190" height="116" rx="12" stroke="#8b5cf6"/>
+    <path d="M460,80 a12,12 0 0 1 12,-12 h166 a12,12 0 0 1 12,12 v24 h-190 z" fill="#ede9fe"/>
+    <!-- 4 Exam: LLM Grader (blue) -->
+    <rect class="box" x="680" y="68" width="190" height="116" rx="12" stroke="#4f5bd5"/>
+    <path d="M680,80 a12,12 0 0 1 12,-12 h166 a12,12 0 0 1 12,12 v24 h-190 z" fill="#dfe3fc"/>
+    <!-- 5 Gradescope (green) -->
+    <rect class="box" x="900" y="68" width="180" height="116" rx="12" stroke="#3c9a46"/>
+    <path d="M900,80 a12,12 0 0 1 12,-12 h156 a12,12 0 0 1 12,12 v24 h-180 z" fill="#dcf3d6"/>
+  </g>
+
+  <g>
+    <text class="num" x="34" y="92" fill="#a06c00">1</text>
+    <text class="name" x="115" y="92" text-anchor="middle" fill="#7a5200">BUILD</text>
+    <text class="line" x="115" y="128" text-anchor="middle">You and an agent write</text>
+    <text class="line" x="115" y="148" text-anchor="middle">questions, solutions and</text>
+    <text class="line" x="115" y="168" text-anchor="middle">rubrics; an AI tests them</text>
+
+    <text class="num" x="254" y="92" fill="#4f5bd5">2</text>
+    <text class="name" x="335" y="92" text-anchor="middle" fill="#252e7a">PRACTICE</text>
+    <text class="line" x="335" y="128" text-anchor="middle">Homework on the portal,</text>
+    <text class="line" x="335" y="148" text-anchor="middle">instant feedback,</text>
+    <text class="line" x="335" y="168" text-anchor="middle">unlimited tries</text>
+
+    <text class="num" x="474" y="92" fill="#7c3aed">3</text>
+    <text class="name" x="555" y="92" text-anchor="middle" fill="#4c1d95">STUDY</text>
+    <text class="line" x="555" y="128" text-anchor="middle">Students' own AI reads</text>
+    <text class="line" x="555" y="148" text-anchor="middle">your problems, rubrics</text>
+    <text class="line" x="555" y="168" text-anchor="middle">and slides</text>
+
+    <text class="num" x="694" y="92" fill="#4f5bd5">4</text>
+    <text class="name" x="775" y="92" text-anchor="middle" fill="#252e7a">EXAM</text>
+    <text class="line" x="775" y="128" text-anchor="middle">Handwritten on paper,</text>
+    <text class="line" x="775" y="148" text-anchor="middle">graded against</text>
+    <text class="line" x="775" y="168" text-anchor="middle">the same rubric</text>
+
+    <text class="num" x="914" y="92" fill="#3c9a46">5</text>
+    <text class="name" x="990" y="92" text-anchor="middle" fill="#1d5626">GRADESCOPE</text>
+    <text class="line" x="990" y="128" text-anchor="middle">Homework scores and</text>
+    <text class="line" x="990" y="148" text-anchor="middle">exam feedback land</text>
+    <text class="line" x="990" y="168" text-anchor="middle">in your gradebook</text>
+  </g>
+
+  <!-- Flow -->
+  <path class="flow" d="M210,132 H236"/>
+  <path class="flow" d="M430,132 H456"/>
+  <path class="flow" d="M650,132 H676"/>
+  <path class="flow" d="M870,132 H896"/>
+
+  <!-- Analytics loop, back to Build -->
+  <path class="loop" d="M990,184 V238 Q990,250 978,250 H127 Q115,250 115,238 V188"/>
+  <text class="note" x="552" y="276" text-anchor="middle">
+    <tspan font-weight="700">Analytics, during the term and beyond:</tspan>
+    every homework attempt is kept, without names,</text>
+  <text class="note" x="552" y="296" text-anchor="middle">to find the problems students struggle with and sharpen next term's rubrics</text>
+</svg>
