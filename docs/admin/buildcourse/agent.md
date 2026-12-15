@@ -1,200 +1,111 @@
 ---
-title:  Using the LLM Course Builder Agent
+title:  Authoring with an Agent
 parent: Building a Course Package
-nav_order: 7
+nav_order: 0.5
 has_children: false
 ---
 
+# Authoring with an Agent
 
-# Using an Agent for Course Authoring
+An agent with LLM Grader's course-authoring skill can write and revise
+questions, solutions, rubrics and grading notes, keep the course config in
+step, check everything after each edit, and build the package. You decide
+what each question asks and what earns credit. The rest of this section
+describes the format and the commands, and that's also what the agent
+follows.
 
-## LLM Grader's MCP Server
+Set up the agent and install the skills first: see
+[Working with an Agent](../agent/index.md).
 
-LLM grader is being designed with agentic assistance to help instructors build course content. The goal is not to replace hand authoring, but to make it faster to create a correct first draft and then validate it before packaging. Over time, this workflow should help with tasks such as:
+## Ask the agent
 
-- creating course package configuration files
-- drafting unit XML files
-- sketching solutions and grading rubrics
-- checking authoring mistakes before packaging
+Write what you want the way you'd describe it to a TA. For example:
 
-The current agent functionality is exposed through a **Model Context Protocol** (MCP) server. An MCP server is a small tool server that an LLM client, such as GitHub Copilot in Visual Studio Code, can call while answering your prompt. In practice, that means the model can do more than generate text: it can inspect your workspace, create a starter XML file, and run validation tools before replying.
+> Add a partial-credit question to unit 2 on the setup time of a two-stage
+> pipeline: 10 points, parts (a) and (b).
 
-This is useful for course authoring because the model does not need to guess the format from your prompt alone. It can use the same helper functions and validation logic that the repository uses during development.
+> In fsm.xml, the rubric for 3(b) gives credit for a single-cycle answer.
+> Fix it.
 
-## Initial Functionality
+> Add the figure in units/unit04/figs/timing.png to question 2's solution.
 
-The current MCP prototype can help with both course configuration files and unit XML authoring inside Visual Studio Code.
+> Check the whole course and build the package.
 
-For `llmgrader_config.xml`, it can:
+The agent starts by checking the course as it stands (`llmgrader_validate`
+and `git status`). It models a new question on a similar one in your course
+and validates after every edit. It doesn't commit or push unless you ask.
 
-- scan your workspace for likely unit XML files and asset folders
-- generate a starter `llmgrader_config.xml`
-- validate the config before packaging
+## Where it stops for you
 
-For unit XML authoring, it can:
+1. **Before writing a new question.** It proposes what the question asks,
+   the parts and points, binary or partial credit, the model tier, and
+   which existing question it's modeling it on. You correct it before any
+   XML is written.
+2. **After drafting or editing.** It shows the question, the solution and
+   the rubric (in full, or as a diff), confirms they validate, and points
+   out what it wasn't sure of. You read the rubric.
+3. **Before changing a question students may have answered.** That means
+   renaming a question, changing its points or parts, or changing what earns
+   credit in a unit that's already uploaded. It says what changes for
+   students who already submitted.
+4. **Before anything that costs money.** Testing a rubric against answers
+   means real grading calls. It stops, gives you the dry-run count and cost,
+   and points you to [Testing Your Grading](./gradetests.md) and
+   [Testing with AI Answers](./aitest.md).
+5. **When the package is built.** It gives you the path of
+   `soln_package.zip`, lists the units that changed, and gives you a way to
+   preview them. You upload it.
 
-- suggest a structured drafting workflow before it generates XML
-- list curated example questions and retrieve a full example question XML snippet
-- explain the expected unit XML structure
-- explain rubric conventions for binary and partial-credit questions
-- generate a starter unit XML file
-- validate a unit XML draft for common schema and rubric mistakes
-- scan the workspace for nearby examples and likely assets
+## What to check yourself
 
-The current tools are:
+- **The rubric awards the evidence you mean.** The grader anchors on each
+  item's short label (`display_text`). A label that describes something the
+  right answer happens to have also gets awarded to wrong answers that have
+  it. Read the labels as a grader would.
+- **The question can be answered from its text alone**, and the solution
+  shows every step the rubric checks.
+- **The preview looks right:** math, figures, part labels. The agent can't
+  see a rendered page.
+- **Nothing else rides along in the package.** `create_soln_pkg` packages
+  every unit as it is on disk, so half-finished work in another unit ships
+  too. The agent checks `git status` and asks, but it's your call.
 
-- `llmgrader_get_llmgrader_config_structure`
-- `llmgrader_create_config_skeleton`
-- `llmgrader_validate_config_xml`
-- `llmgrader_scan_repo_for_config_inputs`
-- `llmgrader_list_question_examples`
-- `llmgrader_get_question_example`
-- `llmgrader_get_unit_xml_structure`
-- `llmgrader_plan_question_draft`
-- `llmgrader_explain_rubric_rules`
-- `llmgrader_create_unit_xml_skeleton`
-- `llmgrader_validate_unit_xml`
-- `llmgrader_scan_repo_for_unit_inputs`
-- `llmgrader_get_unit_test_structure`
-- `llmgrader_validate_unit_test_xml`
+## Doing it by hand
 
-The last two cover [grading tests](./gradetests.md).  `llmgrader_validate_unit_test_xml`
-takes an optional path to the unit under test; supply it, because the schema
-alone cannot tell whether a case uses the assertion elements its question's
-grading mode allows.
+The commands the agent runs are all available to you:
 
-## How to Use the Agent
+| Task | Command | Page |
+| --- | --- | --- |
+| Check a unit, or the whole course | `llmgrader_validate [unit.xml]` | below |
+| Preview a unit as HTML | `create_qfile --input unit.xml --soln` | [Creating HTML Files](./htmlnotes.md) |
+| Check grading tests against their unit | `llmgrader_test check tests/*.xml` | [Testing Your Grading](./gradetests.md) |
+| Build the package | `create_soln_pkg --config llmgrader_config.xml` | [Uploading the Package](./upload.md) |
 
-The easiest way to use the agent today is through GitHub Copilot Chat in Visual Studio Code.
+### Checking with `llmgrader_validate`
 
-### 1. Install the project in a Python environment
-
-From the repository root, install the package into the Python environment that VS Code should use for the MCP server:
-
-```powershell
-pip install -e .
+```
+llmgrader_validate units/unit02_fsm/prob/fsm.xml   # one unit
+llmgrader_validate                                  # ./llmgrader_config.xml and every unit it lists
 ```
 
-If you prefer a repo-local environment, create one first:
+It runs the same schema and rubric checks the portal and `create_soln_pkg`
+run, and reports each problem with its file and line. On top of those it
+checks that:
 
-```powershell
-python -m venv .venv
-.venv\Scripts\pip install -e .
-```
+- every `<img>` resolves to a file. A `/pkg_assets/...` path resolves
+  through the config's `<assets>`;
+- no image carries a `/c/<course>/` prefix, which the portal adds itself;
+- the unit is listed in the config. A unit that isn't is left out of the
+  package, which gets a warning.
 
-### 2. Make sure VS Code can find the Python interpreter
+It calls no model and writes nothing, so it's free to run after every edit.
+The exit code is 0 when there are no errors, and 1 otherwise. With
+`--strict`, warnings count as errors too.
 
-After activating the environment where `llmgrader` is installed, run:
+### The authoring MCP server
 
-```powershell
-llmgrader_mcp_setup --workspace .
-```
-
-This writes `.vscode/mcp.json` with the full path to the interpreter that ran the setup command. If `.vscode/mcp.json` already exists, rerun the command with `--force` to replace it.
-
-### 3. Open the repository in VS Code and use Copilot Chat
-
-Once the workspace is open, start Copilot Chat with MCP enabled and ask for one of the tasks below. The agent can inspect the current workspace and call the `llmgrader_*` tools as needed.
-
-## Starting Prompt Examples
-
-These prompts are intended as starting points. In practice, the best workflow is often:
-
-1. ask the agent to scan the workspace
-2. ask it to plan the draft and inspect a close example
-3. ask it to draft a file
-4. ask it to validate the result
-5. revise the XML manually if needed
-
-### Example: start a course config
-
-```text
-Scan this workspace for likely unit XML files and asset folders, then create a starter llmgrader_config.xml for a probability course for Fall 2026.
-```
-
-### Example: validate a config draft
-
-```text
-Validate this llmgrader_config.xml and tell me what I still need to fix before packaging.
-```
-
-### Example: draft a binary-graded probability question
-
-```text
-Create a starter unit XML for a probability unit with one binary-graded question.
-The question should ask students to list the sample space for two fair coin tosses.
-Include a simple binary rubric and validate the XML before presenting it.
-```
-
-### Example: draft a partial-credit probability question
-
-```text
-Create a starter unit XML for a probability unit with one partial-credit question about computing P(A union B) from P(A), P(B), and P(A intersection B).
-Break the question into parts, include a partial-credit rubric, and validate the XML before presenting it.
-```
-
-### Example: ask for a planning pass before drafting
-
-```text
-Before drafting a new unit XML question, plan the authoring workflow, inspect a close curated example, and then draft and validate the XML.
-```
-
-### Example: ask for a close example first
-
-```text
-List curated question examples with partial credit and multiple parts, then retrieve the closest one before drafting a new probability question.
-```
-
-### Example: ask only for rubric help
-
-```text
-Explain the rubric rules for a partial-credit probability question and show a minimal rubric example for a problem about expected value.
-```
-
-### Example: improve an existing unit XML file
-
-```text
-Scan this workspace for unit authoring inputs, then review my current unit XML draft and point out missing question_text, solution, parts, or rubric issues.
-```
-
-## What to Expect from the Agent
-
-The current MCP tools are best viewed as authoring helpers, not a one-shot course builder. They are good at:
-
-- planning a sensible authoring sequence for nontrivial questions
-- surfacing a close working example before drafting
-- producing a valid initial XML skeleton
-- reflecting the structure already documented in this repository
-- catching missing required fields and common rubric mistakes
-
-They are not yet a substitute for instructor review. You should still check that:
-
-- the mathematics or course content is correct
-- the rubric matches the learning objective
-- the solution is complete enough for grading
-- asset paths and packaging destinations are what you intended
-
-## Recommended Workflow
-
-For new content, a practical workflow is:
-
-1. Create or collect your source materials in the workspace.
-2. Ask the agent to scan the repo for likely config or unit inputs.
-3. For nontrivial unit questions, ask it to plan the draft and inspect a close curated example.
-4. Ask it to create a starter XML file.
-5. Edit the draft manually to reflect your exact wording and scoring policy.
-6. Ask the agent to validate the revised XML.
-7. Package and upload only after the XML passes validation and you have reviewed the result.
-
-For complex partial-credit or multipart questions, a successful tool sequence often looks like this:
-
-1. `llmgrader_scan_repo_for_unit_inputs`
-2. `llmgrader_plan_question_draft`
-3. `llmgrader_get_unit_xml_structure`
-4. `llmgrader_list_question_examples`
-5. `llmgrader_get_question_example`
-6. `llmgrader_create_unit_xml_skeleton`
-7. `llmgrader_validate_unit_xml`
-
-This sequence is more expensive in token usage than going straight to draft generation, but it is often more reliable because the model sees a valid example and the supported XML constraints before it writes the first draft.
-
+Before the skill, agent help with authoring came from an MCP server
+(`llmgrader_mcp_server`), set up for GitHub Copilot with
+[`llmgrader_mcp_setup`](../setup/mcp_setup.md). Its examples and rubric
+guidance now ship in the skill. With an agent that can run commands, you
+don't need it, and it will be retired.

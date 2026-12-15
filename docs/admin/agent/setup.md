@@ -87,6 +87,8 @@ skills, it applies to anyone working on the course:
       "Bash(llmgrader_exam split * --dry-run)",
       "Bash(llmgrader_exam grade * --dry-run)",
       "Bash(llmgrader_test check *)",
+      "Bash(llmgrader_validate *)",
+      "Bash(llmgrader_validate)",
       "Bash(llmgrader_agent_setup --list)",
       "PowerShell(llmgrader_exam status *)",
       "PowerShell(llmgrader_exam review *)",
@@ -95,6 +97,8 @@ skills, it applies to anyone working on the course:
       "PowerShell(llmgrader_exam split * --dry-run)",
       "PowerShell(llmgrader_exam grade * --dry-run)",
       "PowerShell(llmgrader_test check *)",
+      "PowerShell(llmgrader_validate *)",
+      "PowerShell(llmgrader_validate)",
       "PowerShell(llmgrader_agent_setup --list)"
     ]
   }

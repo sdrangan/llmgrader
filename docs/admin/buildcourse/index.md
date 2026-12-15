@@ -12,6 +12,11 @@ Each course in the LLM grader is represented by a **course package** (sometimes 
 a configuration file and a set of unit files describing the questions and solutions in each
 unit.  
 
+Most of this work is done through an agent: start with
+[Authoring with an Agent](agent.md). The pages after it describe the format
+and the commands, which the agent follows and you can run yourself.
+
+- [Authoring with an agent](agent.md)
 - [Package configuration](pkgconfig.md)
 - [Unit XML](unitxml.md)
 - [Rubrics and grading notes](./rubrics.md)

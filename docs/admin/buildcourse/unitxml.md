@@ -18,6 +18,9 @@ llmgrader/example_repo/unit1/unit1_python.xml
 ```
 
 This document explains the structure and meaning of each element in the unit XML schema.
+To have an agent write or revise questions, see
+[Authoring with an Agent](./agent.md). Either way, check a unit after each
+edit with `llmgrader_validate <unit file>`.
 
 ---
 
@@ -27,16 +30,16 @@ A unit XML file has the following high‑level structure:
 
 ```xml
 <unit id="...">
-    <question ...>
-        <text>...</text>
+    <question qtag="..." preferred_model="simple">
+        <question_text>...</question_text>
         <solution>...</solution>
-
-        <parts>...</parts>
+        <partial_credit>...</partial_credit>
         <required>...</required>
+        <parts>...</parts>
         <tool>...</tool>
-        <preferred_model>...</preferred_model>
         <rubrics>...</rubrics>
-        <grading_notes>...<grading_notes>
+        <rubric_total>...</rubric_total>
+        <grading_notes>...</grading_notes>
     </question>
 
     <!-- Additional <question> elements -->
@@ -74,14 +77,15 @@ Each question is defined by a `<question>` block.
 
 | Attribute | Required | Description |
 |----------|----------|-------------|
-| `qtag` | Yes | A short identifier for the question (e.g., `q1`, `q2a`) |
-| `points` | Yes | Total points assigned to the question |
+| `qtag` | Yes | A short identifier for the question (e.g., `q1`, `Integration by parts`) |
+| `preferred_model` | No | The difficulty tier that picks the grading model; see the `preferred_model` section below |
 
-A question typically contains:
+A question's points are set by its `<parts>`. A question typically contains:
 
 - `<question_text>` — the question prompt (HTML allowed)
 - `<solution>` — the reference solution (HTML allowed)
-- `<parts>` — optional breakdown of points
+- `<partial_credit>` — `true` for points per rubric item, `false` for pass/fail grading
+- `<parts>` — required: the parts and their points
 - `<required>` — optional flag controlling whether the question is required in normal grading/export flows
 - `<tool>` — optional built-in tool request for the grader
 - `<preferred_model>` — optional model hint for the grader
@@ -170,25 +174,42 @@ This is what the grader uses to evaluate student responses.
 
 ---
 
-## 🧩 `<parts>` Element (Optional)
+## 🧩 `<parts>` Element
 
-Breaks the question into sub‑components for partial credit.
-
-Structure:
+Sets the question's points, and optionally breaks it into parts. Every
+question has one. A question graded as a whole has a single part labelled
+`all`:
 
 ```xml
 <parts>
-    <part id="a" points="5">Correct formula</part>
-    <part id="b" points="5">Correct numeric evaluation</part>
+    <part>
+        <part_label>all</part_label>
+        <points>10</points>
+    </part>
 </parts>
 ```
 
-| Attribute | Required | Description |
-|----------|----------|-------------|
-| `id` | Yes | Identifier for the part |
-| `points` | Yes | Points assigned to this part |
+A question in parts lists each one:
 
-If omitted, the grader treats the question as a single block worth the full `points`.
+```xml
+<parts>
+    <part>
+        <part_label>a</part_label>
+        <points>5</points>
+    </part>
+    <part>
+        <part_label>b</part_label>
+        <points>5</points>
+    </part>
+</parts>
+```
+
+| Child | Description |
+|----------|-------------|
+| `<part_label>` | The part's label, as students see it and as rubric items name it in their `part` attribute |
+| `<points>` | Points for this part |
+
+The question's total is the sum of its parts' points.
 
 ---
 

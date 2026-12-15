@@ -11,6 +11,22 @@ If the service is running on Render or on your local machine,
 we next show how to create a solution package ZIP file and upload it to the LLM grader’s admin interface.
 The upload process installs the course configuration and all unit XML files into the grader’s persistent storage.
 
+## Ask the agent
+
+> Check the course and build the package.
+
+The agent validates every unit, checks for uncommitted changes in units you
+weren't working on, builds `soln_package.zip`, and rebuilds the Gradescope
+autograder of any unit it edited.
+
+## Where it stops for you
+
+1. **Before building, if other units have uncommitted changes.** The build
+   packages every unit as it is on disk, so it names those files and asks.
+2. **When the package is built.** It gives you the zip's path, lists which
+   units changed, and gives you a way to preview them. Uploading is yours:
+   the steps are below.
+
 ---
 
 ## Create the Solution Package

@@ -1,0 +1,106 @@
+---
+name: llmgrader-course-authoring
+description: Write and revise LLM Grader course content -- unit XML questions, solutions, rubrics and grading notes, and llmgrader_config.xml -- then validate, build the solution package and preview it. Use when the instructor asks to write, draft, add, fix or revise a question, part, rubric item or grading note; to add a unit or image to the course; to check or validate unit XML; or to build, rebuild or preview the course package.
+---
+
+# Authoring LLM Grader course content
+
+A course is a repository holding `llmgrader_config.xml` and the unit XML
+files it lists. Each unit holds questions, and each question holds its text,
+a reference solution, optional parts, a rubric and grading notes. The portal
+grades a student's answer against the solution and rubric with a model.
+`create_soln_pkg` builds the package, and the instructor uploads it.
+
+You draft, edit, validate and build. The instructor decides what a question
+asks, what earns credit, and when content goes to students.
+
+The phase files cite the manual by its path in the LLM Grader repository,
+such as `docs/admin/buildcourse/rubrics.md#avoiding-double-counting`. The same
+page is published as
+`https://sdrangan.github.io/llmgrader/docs/admin/buildcourse/rubrics.html#avoiding-double-counting`.
+The schema is `llmgrader/schemas/unit.xsd` in the LLM Grader package. Every
+command has `--help`.
+
+## Where things are
+
+Find them; don't assume a layout.
+
+- **The course root** is the directory holding `llmgrader_config.xml`. Run
+  commands from it.
+- **Units** are the files under `<units>` in the config. Read the config to
+  find a unit by name rather than searching the tree, since a unit not listed
+  there is not in the course.
+- **Grading tests** are `<unit_test>` files, usually in a `tests/` folder
+  beside the unit.
+- **Images** are served from `/pkg_assets/...`, which the config's `<assets>`
+  maps to files in the repository.
+- **If the course has its own `CLAUDE.md`**, it describes the course's
+  conventions. Follow it where it is more specific than this skill.
+
+## Start from the state
+
+Before any change, run, from the course root:
+
+```
+llmgrader_validate --quiet
+git status --short
+```
+
+The first checks the config and every unit it lists, which takes a few
+seconds. The second shows what is already being edited. Report an error
+that's already there before changing anything, so the instructor knows it
+wasn't yours. Don't fix an unrelated error without asking.
+
+Then go to the phase:
+
+| The instructor wants | Phase |
+| --- | --- |
+| A new question, or a change to a question, solution, rubric or grading notes | [question.md](question.md) |
+| A new unit, an image, a config change, a package build, a local preview | [package.md](package.md) |
+| To know how the rubric grades real answers (paid grading calls) | Stop 4 |
+
+## Rules
+
+- **Edit only the course repository.** LLM Grader's own code, schemas and
+  docs are read-only here, even when they are open in the same workspace.
+- **Never use student work.** Don't copy a student's answer, submission or
+  feedback into a question, a grading note, a test case or this
+  conversation. Write test answers and examples yourself.
+- **Validate after every edit:** `llmgrader_validate <unit file>`. It is
+  free, and it catches schema errors, rubric mistakes and broken image paths
+  with line numbers. Don't call an edit done while it reports an error.
+- **Never change `<course_id>`.** It ties the course to its submissions, its
+  storage and every student's saved work. Renaming a course is not
+  supported, and a package with a different id is refused on upload.
+- **Leave `git commit` and `git push` to the instructor** unless they ask
+  for them. Show what changed with `git diff`.
+
+## Stops
+
+A stop is a point where you report and wait for the instructor's explicit
+go-ahead. A go-ahead covers what it was given for, and nothing larger.
+
+1. **Before drafting a new question or rewriting one.** Say what it will
+   ask, its parts and points, binary or partial credit, the model tier, and
+   which existing question you're modeling it on. The instructor owns the
+   content, so get it right before writing XML.
+2. **After drafting or editing a question.** Show the question text, the
+   solution and the rubric as a diff or in full, say that it validates, and
+   point out anything you weren't sure of. The instructor reads the rubric:
+   whether an item awards the right evidence is their judgment.
+3. **Before changing a question students may already have answered.**
+   Renaming a `qtag`, changing points or parts, or changing what earns
+   credit in a unit that is already in the uploaded package. Say what
+   changes for students who already submitted.
+4. **Before anything that costs money.** Paid grading (`llmgrader_test
+   run`, `llmgrader_answer`) is how a rubric is tested against answers. Say
+   so, point to `docs/admin/buildcourse/gradetests.md`, and wait. Run only
+   its `--dry-run` form unless told otherwise, and put `--dry-run` last.
+5. **Before anything that reaches students.** Building the package is
+   free and local. Uploading it to the portal, or uploading an autograder
+   to Gradescope, is the instructor's, in a browser. Stop with the built
+   file's path.
+
+Every stop is one of three kinds: before money is spent, before students
+see something, or at a judgment that's the instructor's. If you reach such a
+point and it isn't listed, stop there too.

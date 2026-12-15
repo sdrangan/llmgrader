@@ -65,7 +65,10 @@ def get_question_example(example_id: str) -> dict:
 
 
 def _resolve_examples_dir() -> Path:
-    return Path(__file__).resolve().parent / "examples"
+    # The curated examples ship with the course-authoring skill, which is where
+    # they are packaged and installed; this tool reads the same files.
+    return (Path(__file__).resolve().parent.parent
+            / "agent" / "skills" / "llmgrader-course-authoring" / "examples")
 
 
 def _read_xml_text(xml_path: Path) -> str:
