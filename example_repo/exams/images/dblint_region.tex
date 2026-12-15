@@ -1,0 +1,32 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usetikzlibrary{patterns,arrows.meta}
+\begin{document}
+\begin{tikzpicture}[scale=3.2, >=Stealth, font=\small]
+  % Region: 0 <= y <= x <= 1, the triangle below y = x.
+  \fill[blue!15] (0,0) -- (1,0) -- (1,1) -- cycle;
+  \draw[thick, blue!70!black] (0,0) -- (1,0) -- (1,1) -- cycle;
+
+  % Axes.
+  \draw[->] (-0.08,0) -- (1.3,0) node[right] {$x$};
+  \draw[->] (0,-0.08) -- (0,1.25) node[above] {$y$};
+
+  % The line y = x, continued past the region (dashed), and x = 1.
+  \draw[dashed, gray] (1,1) -- (1.15,1.15);
+  \node[above left, blue!70!black] at (0.55,0.55) {$y = x$};
+  \node[right, blue!70!black] at (1,0.45) {$x = 1$};
+
+  % Original order: a horizontal strip, x from y to 1.
+  \draw[red!70!black, very thick, |-|] (0.3,0.3) -- (1,0.3);
+  \node[red!70!black, above, font=\scriptsize] at (0.5,0.3) {$x: y \to 1$};
+
+  % Reversed order: a vertical strip, y from 0 to x.
+  \draw[green!45!black, very thick, |-|] (0.82,0) -- (0.82,0.82);
+  \node[green!45!black, left, font=\scriptsize] at (0.82,0.14) {$y: 0 \to x$};
+
+  % Corners.
+  \foreach \p/\l/\a in {(0,0)/{(0,0)}/below left, (1,0)/{(1,0)}/below, (1,1)/{(1,1)}/left}
+    \fill \p circle (0.02) node[\a] {$\l$};
+\end{tikzpicture}
+\end{document}
+
+

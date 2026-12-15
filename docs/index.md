@@ -27,11 +27,20 @@ There is no tutor chat built into the portal, and nothing for the course to pay 
 
 ---
 
+### Grading Handwritten Paper Exams Through Gradescope
+
+Students write a paper exam by hand, with derivations, sketches and arrows across the page. You scan it into Gradescope as usual. LLM Grader removes the cover pages, finds each problem's pages, grades every answer against your rubric, and returns each student a card with their score and feedback on every rubric item, through a Gradescope assignment. You review every grade first, and tune the rubric on a few exams before grading the class. Grading costs about 2 cents per exam and problem.
+
+See [a worked example](./overview/paperexams.md): a double integral whose sketch is graded from the drawing, and the card the student receives.
+
+---
+
 ### Core Capabilities
 
 - **A course MCP for students' own AI assistants**: problems, rubrics, worked solutions and lecture slides, published for the assistant the student already uses rather than through a built-in tutor.  
 - **Structured problem definitions** that capture instructor intent, reference solutions, rubrics, and grading notes across engineering domains.  
-- **Agent-assisted course building** through an MCP-based authoring workflow that can scan course materials, inspect example questions, draft XML, and validate the result before packaging.  
+- **Grading of handwritten paper exams** scanned into Gradescope, with the feedback returned through Gradescope.  
+- **Agent-assisted course building** through agent skills that run in a coding agent such as Claude Code: drafting questions and rubrics, validating them, and running the exam grading steps, stopping for the instructor before anything costs money or reaches students.  
 - **LLM‑based evaluation** of student reasoning using OpenAI models, with optional tool‑assisted checks (Python execution, numeric verification, and web‑search‑augmented fact checking).  
 - **Flexible scoring logic** that instructors can customize, inspect, and iterate on.  
 - **Testable grading**, using a software unit‑testing methodology: instructors author trial solutions alongside their questions, declare the outcome each one should receive, and re‑run the whole suite from the command line to confirm that a rubric edit — or a new model — still grades the course the way they intended.  
