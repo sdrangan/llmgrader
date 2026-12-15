@@ -101,7 +101,7 @@ only for scanning.
 | Scanning into the Gradescope exam assignment | Unchanged from a normal paper exam. |
 | Exporting the submissions from Gradescope | One click, from the exam assignment's **Review Grades** page. |
 | Reading the review page | You decide which grades to check, and regrade or adjust them. |
-| Uploading each student's zip to the GS exam feedback assignment | Gradescope has no bulk upload of submissions on a student's behalf. You upload each zip to its student, one at a time, from **Manage Submissions**. |
+| Logging in to Gradescope for the upload | `llmgrader_exam upload` uploads each zip to its student through Gradescope's **Manage Submissions** page, in a browser window, since Gradescope has no other way to upload on a student's behalf. You log in in that window and check the first student's upload. Uploading by hand also works. |
 | Correcting a wrong grade | A point adjustment on the feedback assignment's manual **Adjustment** question. Regrade requests land there too. |
 | Publishing grades | As for any Gradescope assignment. |
 
