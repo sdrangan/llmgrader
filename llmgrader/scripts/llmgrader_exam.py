@@ -356,7 +356,8 @@ def cmd_release(args) -> int:
         return 1
     with _Unit(exam.unit) as unit:
         released = release_all(exam.work, unit, exam.page_map, private_key=key,
-                               only=_select(exam.work, args.exam, exam.work.split_ids()))
+                               only=_select(exam.work, args.exam, exam.work.split_ids()),
+                               page_mode=args.pages)
     ok = [r for r in released if r.zip_path]
     _say(f"Wrote {len(ok)} feedback submissions to {exam.work.feedback}"
          + (" (UNSIGNED)" if not key else ""))
@@ -495,6 +496,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--exam", nargs="+", default=None, metavar="ID",
                    help="only exams whose file name (submission id) or anonymous id contains one of "
                         "these, e.g. --exam 124 568; default: all")
+    p.add_argument("--pages", choices=("bilevel", "gray4", "png"), default="bilevel",
+                   help="how the pages are embedded in the cards: 1-bit black and white (default, "
+                        "smallest), four gray levels, or the split's grayscale PNG. Gradescope shows "
+                        "a broken image when results.json is large; the PDFs under Code stay full quality")
     p.set_defaults(fn=cmd_release)
 
     p = sub.add_parser("status", help="how far the exam has got")

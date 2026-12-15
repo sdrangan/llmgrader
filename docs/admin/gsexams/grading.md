@@ -199,6 +199,15 @@ problem not graded is refused, and listed by anonymous id: releasing part of
 an exam would show a total that is not theirs. The names are only in the
 files, so the command's output can be read by an agent.
 
+The pages in each card are 1-bit black and white. Gradescope shows a broken
+image when `results.json` is large: grayscale scans of a 16-page exam came to
+1.2-2.4 MB and did not display, and black and white brings them to about
+260 KB. The full-quality pages are still in the zip, as `pages/q<n>.pdf`
+under **Code**. `--pages gray4` embeds four gray levels instead (about three
+times larger, not yet tried in Gradescope), and `--pages png` the pages as
+split wrote them. Re-running `release` rewrites the zips from the saved
+grades and calls no model, so changing this costs nothing.
+
 ### 4. Upload to the GS exam feedback assignment
 
 **Set it up once per exam:**

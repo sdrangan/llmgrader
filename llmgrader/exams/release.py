@@ -74,14 +74,14 @@ def zip_name(name: str, sid: str, email: str = "") -> str:
 
 
 def build_results(split: SplitResult, split_dir: Path, grades: dict, unit, page_map: PageMap, *,
-                  student: dict) -> tuple[str, float, float]:
+                  student: dict, page_mode: str = feedback.DEFAULT_PAGE_MODE) -> tuple[str, float, float]:
     tests = []
     for q in split.questions:
         entry = grades[str(q.number)]
         g = entry["grade"]
         question_dict = unit.question(q.qtag)
         rows = feedback.rubric_rows(question_dict, g)
-        images = [(split_dir / name).read_bytes() for name in q.images]
+        images = [feedback.page_for_card((split_dir / name).read_bytes(), page_mode) for name in q.images]
         body = feedback.card_html(feedback.summary_text(g.get("feedback")), rows, images,
                                   pdf_name=f"pages/q{q.number}.pdf" if q.pdf else "")
         label = page_map.printed_label(q.number)
@@ -95,7 +95,8 @@ def build_results(split: SplitResult, split_dir: Path, grades: dict, unit, page_
 
 
 def release_all(work: WorkDir, unit, page_map: PageMap, *, private_key: str | None,
-                only: list[str] | None = None) -> list[Released]:
+                only: list[str] | None = None,
+                page_mode: str = feedback.DEFAULT_PAGE_MODE) -> list[Released]:
     """Write every student's feedback submission.  *private_key* None writes
     them unsigned, which only an autograder without a key accepts."""
     from llmgrader.services.signing import sign_data
@@ -124,7 +125,7 @@ def release_all(work: WorkDir, unit, page_map: PageMap, *, private_key: str | No
 
         student = {"sid": entry.sid, "email": entry.email}
         text, r.total, r.max_total = build_results(split, split_path.parent, grades, unit, page_map,
-                                                   student=student)
+                                                   student=student, page_mode=page_mode)
         data = text.encode("utf-8")
         r.zip_path = work.feedback / zip_name(entry.name, entry.sid, entry.email)
         with zipfile.ZipFile(r.zip_path, "w", zipfile.ZIP_DEFLATED) as z:
