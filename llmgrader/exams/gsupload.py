@@ -280,7 +280,7 @@ def _wait_for(page, url: str, selector: str, wait_s: int) -> None:
                 return
             on_login = page.query_selector("input[type=password]") is not None
         except Exception:  # navigating
-            time.sleep(1)
+            page.wait_for_timeout(1000)
             continue
         if on_login:
             if not told:
@@ -289,8 +289,56 @@ def _wait_for(page, url: str, selector: str, wait_s: int) -> None:
         elif not page.url.startswith(url) and time.time() - last_goto > 5:
             page.goto(url)
             last_goto = time.time()
-        time.sleep(2)
+        page.wait_for_timeout(2000)
     raise TimeoutError(f"{selector} did not appear at {url}")
+
+
+_STATE_JS = r"""
+([form, picker]) => {
+  const f = document.querySelector(form);
+  const owner = f ? f.querySelector('[name="submission[owner_id]"]') : null;
+  const errs = [...document.querySelectorAll(
+      '.dz-error-message, .form--error, .alert, [role=alert], .flash, .errorMessage, .js-errorMessage, .tiiAlert')]
+    .filter(e => e.offsetWidth || e.offsetHeight).map(e => e.innerText.trim()).filter(Boolean);
+  return {owner: owner ? owner.value : null,
+          files: f ? f.querySelectorAll("[aria-label='Remove file']").length : 0,
+          dialog_open: !!(f && (f.offsetWidth || f.offsetHeight)),
+          errors: errs.slice(0, 5)};
+}
+"""
+
+
+def _safe_for(text: str, t: "Target") -> str:
+    """*text* as is if it holds no part of the student's name or email, else scrambled."""
+    parts = [w.lower() for w in re.findall(r"[A-Za-z]{2,}", t.name)] + [t.email.lower()]
+    low = (text or "").lower()
+    if "@" in low or any(p and p in low for p in parts):
+        return scramble(text)
+    return text
+
+
+def _pick_student(page, t: "Target") -> None:
+    """Choose the student the way the instructor does -- click the box, type
+    the name, click the entry -- so the dialog's own handlers run.  The entry
+    is the one whose selectize value matched, so a shared name cannot pick
+    the wrong student."""
+    box = page.locator(f"{FORM} .selectize-input").first
+    box.click()
+    typed = page.locator(f"{FORM} .selectize-input input[type=text]").first
+    typed.fill("")
+    typed.type(t.name, delay=20)
+    entry = page.locator(f".selectize-dropdown-content [data-value='{t.option}']").first
+    try:
+        entry.wait_for(state="visible", timeout=10_000)
+    except Exception:
+        # The name as Gradescope spells it may differ: fall back to the email.
+        typed.fill("")
+        typed.type(t.email or "", delay=20)
+        entry.wait_for(state="visible", timeout=10_000)
+    entry.click()
+    got = page.evaluate("(sel) => String(document.querySelector(sel).selectize.getValue())", PICKER)
+    if got != t.option:
+        raise RuntimeError("the student could not be selected")
 
 
 def _upload_one(page, url: str, t: Target, timeout_s: int) -> None:
@@ -301,17 +349,39 @@ def _upload_one(page, url: str, t: Target, timeout_s: int) -> None:
         page.click(DROPZONE)
     chooser.value.set_files(str(t.zip_path))
     page.wait_for_selector(f"{FORM} [aria-label='Remove file']", state="visible", timeout=20_000)
-    got = page.evaluate(_SET_JS, [PICKER, t.option])
-    if got != t.option:
-        raise RuntimeError("the student could not be selected")
+    _pick_student(page, t)
+    state = page.evaluate(_STATE_JS, [FORM, PICKER])
+    if state["owner"] != t.option or not state["files"]:
+        raise RuntimeError(f"form not ready: student set={state['owner'] == t.option}, files={state['files']}")
+    responses: list[str] = []
+
+    def _on_response(r):
+        if r.request.method == "POST":
+            responses.append(f"POST {re.sub(r'[0-9]+', '9', r.url.split('?')[0])} -> {r.status}")
+    page.on("response", _on_response)
     before = page.url
-    page.click(SUBMIT)
-    deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        if page.url != before and re.search(r"/submissions/\d+", page.url):
+    page.locator(f"dialog[open] {SUBMIT}, {FORM} {SUBMIT}").first.click()
+    try:
+        # wait_for_url, not a sleep loop: in Playwright's sync API page.url
+        # only updates during a Playwright call, so a loop of time.sleep
+        # never sees the page move.
+        try:
+            page.wait_for_url(lambda u: u != before and re.search(r"/submissions/[0-9]+", u) is not None,
+                              timeout=timeout_s * 1000)
             return
-        time.sleep(1)
-    raise TimeoutError("the page did not move to the new submission")
+        except Exception:
+            pass
+        try:
+            state = page.evaluate(_STATE_JS, [FORM, PICKER])
+        except Exception:
+            state = {}
+        errors = [_safe_for(e, t)[:120] for e in state.get("errors", [])]
+        raise TimeoutError(
+            "the page did not move to the new submission; "
+            f"url={re.sub(r'[0-9]+', '9', page.url)}; posts={responses or 'none'}; "
+            f"dialog_open={state.get('dialog_open')}; files={state.get('files')}; errors={errors or 'none'}")
+    finally:
+        page.remove_listener("response", _on_response)
 
 
 def submitted_scores(page, url: str) -> dict[str, str]:
@@ -363,7 +433,7 @@ def upload_all(work, assignment_url: str, *, only: list[str] | None = None, dry_
                         report["uploaded"].append(t.anon_id)
                         print(f"  [{k}/{len(ready)}] {t.anon_id} uploaded", flush=True)
                     except Exception as exc:  # noqa: BLE001 -- reported, the rest go on
-                        msg = str(exc).splitlines()[0][:160]
+                        msg = str(exc).splitlines()[0][:600]
                         report["failed"][t.anon_id] = msg
                         print(f"  [{k}/{len(ready)}] {t.anon_id} FAILED: {msg}", flush=True)
         if not dry_run:
