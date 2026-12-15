@@ -154,7 +154,7 @@ def test_release_writes_one_signed_submission_per_student(released, keys) -> Non
     work, out = released
     assert all(r.zip_path and not r.problems for r in out)
     ada = next(r for r in out if r.name == "Ada Example")
-    assert ada.zip_path.name == zip_name("Ada Example", "N10000001") == "Example_Ada_N10000001.zip"
+    assert ada.zip_path.name == zip_name("Ada Example", "N10000001", "ada@example.edu") == "ada_example_ada_submission.zip"
     with zipfile.ZipFile(ada.zip_path) as z:
         names = set(z.namelist())
         data = z.read("results.json")
@@ -169,6 +169,13 @@ def test_release_writes_one_signed_submission_per_student(released, keys) -> Non
     assert payload["score"] == 16.0
     assert payload["tests"][0]["output"].count("<img") == 2
     assert (work.feedback / "scores.csv").read_text(encoding="utf-8").count("\n") == 5
+
+
+def test_zip_name_is_first_last_netid() -> None:
+    assert zip_name("Jane Doe", "N123", "jd1234@nyu.edu") == "jane_doe_jd1234_submission.zip"
+    assert zip_name("Mary-Ann O'Neil", "N123", "MO99@NYU.EDU") == "mary_ann_o_neil_mo99_submission.zip"
+    # No email: the SID stands in for the netid.
+    assert zip_name("Jane Doe", "N123") == "jane_doe_n123_submission.zip"
 
 
 def test_a_student_with_an_ungraded_question_is_not_released(released, unit_questions, page_map, tmp_path) -> None:

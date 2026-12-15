@@ -2,8 +2,9 @@
 
 The only step after the cover stripper that reads a name, and it calls no
 model.  For each row of ``private/roster_map.csv`` it writes
-``feedback/<last>_<first>_<sid>.zip`` -- the name is only there so the
-instructor uploads it to the right student -- holding:
+``feedback/<first>_<last>_<netid>_submission.zip`` -- the name is only there
+so the instructor uploads it to the right student; the netid is the email's
+local part, or the SID when there is no email -- holding:
 
 - ``results.json``: Gradescope's format, one card per question
   (``feedback``), plus a ``student`` block (SID and email) and an ``exam``
@@ -49,6 +50,7 @@ class Released:
     anon_id: str
     name: str
     sid: str
+    netid: str = ""
     zip_path: Path | None = None
     total: float = 0.0
     max_total: float = 0.0
@@ -59,10 +61,16 @@ def _safe(text: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_") or "student"
 
 
-def zip_name(name: str, sid: str) -> str:
-    parts = name.split()
-    ordered = [parts[-1], *parts[:-1]] if parts else []
-    return f"{_safe('_'.join(ordered))}_{_safe(sid)}.zip"
+def netid(email: str, sid: str) -> str:
+    """The student's login: the local part of the email, else the SID."""
+    local = email.strip().split("@", 1)[0]
+    return local or sid
+
+
+def zip_name(name: str, sid: str, email: str = "") -> str:
+    """``jane_doe_jd1234_submission.zip``: the name in the order the roster
+    gives it, lower case, then the netid."""
+    return f"{_safe(name).lower()}_{_safe(netid(email, sid)).lower()}_submission.zip"
 
 
 def build_results(split: SplitResult, split_dir: Path, grades: dict, unit, page_map: PageMap, *,
@@ -101,7 +109,7 @@ def release_all(work: WorkDir, unit, page_map: PageMap, *, private_key: str | No
     for entry in roster:
         if only and entry.anon_id not in only and entry.sid not in only:
             continue
-        r = Released(entry.anon_id, entry.name, entry.sid)
+        r = Released(entry.anon_id, entry.name, entry.sid, netid(entry.email, entry.sid))
         released.append(r)
         split_path = work.split / entry.anon_id / "split.json"
         if not split_path.exists():
@@ -118,7 +126,7 @@ def release_all(work: WorkDir, unit, page_map: PageMap, *, private_key: str | No
         text, r.total, r.max_total = build_results(split, split_path.parent, grades, unit, page_map,
                                                    student=student)
         data = text.encode("utf-8")
-        r.zip_path = work.feedback / zip_name(entry.name, entry.sid)
+        r.zip_path = work.feedback / zip_name(entry.name, entry.sid, entry.email)
         with zipfile.ZipFile(r.zip_path, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("results.json", data)
             if private_key:
@@ -129,9 +137,9 @@ def release_all(work: WorkDir, unit, page_map: PageMap, *, private_key: str | No
 
     with (work.feedback / "scores.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(["name", "sid", "total", "max", "zip", "problems"])
+        writer.writerow(["name", "sid", "netid", "total", "max", "zip", "problems"])
         for r in released:
-            writer.writerow([r.name, r.sid, f"{r.total:g}" if r.zip_path else "",
+            writer.writerow([r.name, r.sid, r.netid, f"{r.total:g}" if r.zip_path else "",
                              f"{r.max_total:g}" if r.zip_path else "",
                              r.zip_path.name if r.zip_path else "", "; ".join(r.problems)])
     return released

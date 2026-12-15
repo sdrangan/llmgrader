@@ -184,7 +184,7 @@ generate_signing_keys                     # once; keep LLMGRADER_PRIVATE_KEY sec
 llmgrader_exam release --work <work>
 ```
 
-This writes `<work>/feedback/<Last>_<First>_<SID>.zip` for each student,
+This writes `<work>/feedback/<first>_<last>_<netid>_submission.zip` for each student,
 and `<work>/feedback/scores.csv` with every total. A student with any
 problem not graded is refused, and listed by anonymous id: releasing part of
 an exam would show a total that is not theirs. The names are only in the

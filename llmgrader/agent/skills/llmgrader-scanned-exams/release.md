@@ -12,7 +12,7 @@ Start only when the instructor says the grades are final ([grade.md](grade.md)).
 
 ## Names stay out of the conversation
 
-`release` writes `W/feedback/<Last>_<First>_<SID>.zip` and
+`release` writes `W/feedback/<first>_<last>_<netid>_submission.zip` and
 `W/feedback/scores.csv`. Both carry names. Never list, open or search
 `W/feedback/`. Speak of students only by anonymous id. If the instructor asks
 which zip belongs to an id, tell them that the file names and `scores.csv`
