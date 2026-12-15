@@ -103,19 +103,57 @@ diagram, with who does each step.
 ## Doing it with an agent
 
 Every step can be run by a coding agent on your computer, such as Claude Code,
-using the `llmgrader-scanned-exams` skill. You ask for an outcome ("parse the
-exams in this export", "grade problem 2 on three exams") and it runs the
-commands. It stops before anything costs money, before anything reaches
-students, and at every judgment call. It never opens a student's pages; you do.
+using the `llmgrader-scanned-exams` skill. You ask for an outcome in plain words
+and it runs the commands. It stops before anything costs money, before anything
+reaches students, and at every judgment call. It never opens a student's pages;
+it gives you the file to open, and you do.
 
-## Tuning before you release
+## Tuning the rubric, one conversation
 
-Grading one problem on a handful of exams first is the point of the workflow,
-not an extra. The cards show where a rubric item is ambiguous: an item that
-awards credit for a wrong answer, or a partial-credit rule the grader cannot
-apply. You change the rubric, regrade those few, and only then grade the class.
-A tally lists, for each rubric item, which exams lost it, so a pattern across
-the class shows up without reading every card.
+The rubric you wrote before the exam has not met real answers yet. So you grade
+one problem on a few exams first, read the cards, and fix the rubric before
+grading the class. With an agent, that is a conversation. A typical one, on
+problem 2 of an exam:
+
+1. **You:** "Parse the exams in this export."
+   *It removes the covers and splits every exam by question, after telling you
+   the cost (under a cent an exam) and waiting for your go-ahead. It gives you
+   the review page, where you check that each problem's pages are right.*
+
+2. **You:** "Grade problem 2 on three random exams and show me the cards."
+   *It quotes the cost, a few cents, and waits. Then it grades, reports the
+   scores and which rubric items cost points, and gives you the card file.*
+
+3. You read the cards. One student lost all of part (b) for a derivative with
+   one term missing.
+   **You:** "The grader gave no partial credit on (b) for a derivative missing
+   one term. Give 2 of the 4 points for that, and regrade."
+   *It shows the rubric change as a diff of your exam file and waits for your
+   OK. Then it regrades only the grades that change affects, and gives you the
+   new cards.*
+
+4. **You:** "It charged the same mistake twice: the wrong derivative in (b) also
+   cost the final answer in (c). A final answer that follows correctly from an
+   earlier error should get full credit."
+   *It adds a carry-forward rule to the rubric item for (c), shows you the diff,
+   and regrades.*
+
+5. **You:** "Grow the sample to ten exams."
+   *It grades seven more and summarizes across all ten: "4 of 10 lost (c)
+   boundary term, 1 of 10 lost (a) setup", with the anonymous ids for each, so
+   a pattern shows up without reading every card. You open the cards for the
+   ones that look surprising.*
+
+6. **You:** "That looks right. Grade problem 2 on everyone."
+   *It quotes the cost for the rest of the class and waits.*
+
+7. Problem by problem, the same loop. Then:
+   **You:** "The grades are final. Release the feedback."
+   *It checks that every problem of every exam is graded, tells you who will be
+   released, and writes the signed feedback files for you to upload.*
+
+The rubric changes are edits to your exam file, so they stay in your course
+repository, with their history, for the next time you give the exam.
 
 ## Privacy
 
