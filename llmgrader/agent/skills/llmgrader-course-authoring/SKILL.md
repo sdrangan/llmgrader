@@ -1,6 +1,6 @@
 ---
 name: llmgrader-course-authoring
-description: Write and revise LLM Grader course content -- unit XML questions, solutions, rubrics and grading notes, and llmgrader_config.xml -- then validate, build the solution package and preview it. Use when the instructor asks to write, draft, add, fix or revise a question, part, rubric item or grading note; to add a unit or image to the course; to check or validate unit XML; or to build, rebuild or preview the course package.
+description: Start an LLM Grader course and write its content -- the course skeleton and llmgrader_config.xml, unit XML questions, solutions, rubrics and grading notes -- then validate, build the solution package and preview it. Use when the instructor asks to create, start or set up a new LLM Grader course or a skeleton of one; to write a unit from their homework and solutions; to write, draft, add, fix or revise a question, part, rubric item or grading note; to add a unit or image to the course; to check or validate unit XML; or to build, rebuild or preview the course package.
 ---
 
 # Authoring LLM Grader course content
@@ -39,7 +39,10 @@ Find them; don't assume a layout.
 
 ## Start from the state
 
-Before any change, run, from the course root:
+**No `llmgrader_config.xml` yet** (here or in a folder above) means a new
+course. Go to [course.md](course.md).
+
+Otherwise, before any change, run, from the course root:
 
 ```
 llmgrader_validate --quiet
@@ -55,6 +58,8 @@ Then go to the phase:
 
 | The instructor wants | Phase |
 | --- | --- |
+| A new course, or a skeleton of one | [course.md](course.md) |
+| A unit written from their homework and solutions | [question.md](question.md#filling-a-unit-from-existing-material) |
 | A new question, or a change to a question, solution, rubric or grading notes | [question.md](question.md) |
 | A new unit, an image, a config change, a package build, a local preview | [package.md](package.md) |
 | To know how the rubric grades real answers (paid grading calls) | Stop 4 |
@@ -80,6 +85,9 @@ Then go to the phase:
 A stop is a point where you report and wait for the instructor's explicit
 go-ahead. A go-ahead covers what it was given for, and nothing larger.
 
+0. **Before creating a course.** Say its name, semester, `<course_id>` and
+   units. The course id is permanent, so the instructor confirms it
+   ([course.md](course.md)).
 1. **Before drafting a new question or rewriting one.** Say what it will
    ask, its parts and points, binary or partial credit, the model tier, and
    which existing question you're modeling it on. The instructor owns the

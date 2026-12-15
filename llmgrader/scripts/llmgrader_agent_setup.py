@@ -3,6 +3,7 @@
 
     cd <course repo>
     llmgrader_agent_setup                 # into ./.claude/skills; commit it with the course
+    llmgrader_agent_setup --init          # the same, plus .gitignore and agent permissions
     llmgrader_agent_setup --list          # what ships, and what is installed
     llmgrader_agent_setup --target DIR    # another skills directory
 
@@ -16,6 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from llmgrader.agent.init_course import InitError, check_init, init_course
 from llmgrader.agent.install import (
     CURRENT,
     RefusedError,
@@ -53,6 +55,13 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help=argparse.SUPPRESS,  # tests and development only
+    )
+    parser.add_argument(
+        "--init",
+        action="store_true",
+        help="Also set up the course repository in the current directory: add the build "
+             "output to .gitignore and let the agent run the free commands without asking "
+             "(.claude/settings.json). Safe to re-run; existing files are merged into.",
     )
     parser.add_argument("--list", action="store_true", help="Show what would change; write nothing.")
     parser.add_argument(
@@ -97,13 +106,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.list:
         return 1 if plan.refused else 0
 
+    course_root = Path.cwd().resolve()
     try:
+        if args.init:
+            check_init(course_root)   # before the skills, so a refusal changes nothing
         apply_plan(plan, force=args.force)
-    except RefusedError as exc:
+    except (RefusedError, InitError) as exc:
         print(exc, file=sys.stderr)
         return 1
 
     changed = sum(1 for s in plan.states if s.status != CURRENT)
+    if args.init:
+        result = init_course(course_root)
+        for rel, status in result.files.items():
+            print(f"  {rel:32s} {status}")
+        changed += sum(1 for status in result.files.values() if status != "unchanged")
     print(
         f"Done: {changed} changed. Claude Code picks the skills up in open sessions; "
         "if one doesn't appear, run /reload-skills."

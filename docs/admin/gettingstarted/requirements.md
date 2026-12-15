@@ -29,18 +29,20 @@ how little you actually need -- and, just as important, what you do *not* need.
   subscription is a different thing and does not give you API access.  Costs are
   small -- on the order of a few tenths of a cent per graded question.
 
+- **An AI coding agent.**  The guide assumes one: you describe the course and
+  the agent writes it.  We recommend Claude Code, which needs a paid Claude
+  plan.  LLM Grader ships [skills](../agent/skills.md) for it that turn the
+  homework and solutions you already have into questions and rubrics, validate
+  them and build the package, and stop for your review at each step that
+  matters.  See [Setting Up an Agent](../agent/setup.md).  Without an agent,
+  you write the XML yourself: see
+  [Writing a Course by Hand](../buildcourse/byhand.md).
+
 ## Strongly Recommended
 
-- **[VS Code](https://code.visualstudio.com/).**  Course content is written as
-  XML, and you will spend most of your time editing structured text.  Any editor
-  will work, but the documentation and workflows here assume VS Code.  See
-  [Selecting an IDE](../setup/editor.md).
-- **An AI coding agent inside VS Code.**  We recommend Claude Code: LLM Grader
-  ships [skills](../agent/skills.md) for it that draft question and rubric XML
-  from the course materials you already have, validate it, and build the
-  package, stopping for your review at each step that matters.  This is by far
-  the fastest way to turn homework you already have into a course package.  See
-  [Setting Up an Agent](../agent/setup.md).
+- **[VS Code](https://code.visualstudio.com/).**  The agent runs in it, and you
+  will review what it writes there.  Any editor works, but the documentation
+  assumes VS Code.  See [Selecting an IDE](../setup/editor.md).
 
 ## When You Are Ready to Deploy
 
@@ -76,5 +78,5 @@ None of these are needed while you are authoring and testing on your own machine
 
 ## Next Step
 
-Once you have the items in the first two sections, continue to
-[Setting Up LLM Grader](../setup/).
+Once you have the items in the first two sections, try the
+[Quickstart](./quickstart.md), then [Start Your Course](./buildcourse.md).

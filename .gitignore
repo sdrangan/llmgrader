@@ -184,6 +184,8 @@ local_test/
 !docs/**/*.json
 !example_repo/**/*.xml
 !example_repo/**/*.json
+!evaluation/**/*.xml
+!evaluation/**/*.json
 !soln_repos/*.xml
 
 # ...with these exceptions, which are generated rather than authored. They

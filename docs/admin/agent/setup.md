@@ -22,20 +22,24 @@ Then:
    pip install -e ".[exams]"
    ```
 
-2. **Install the skills into your course repository.** In that environment,
-   run this in the course folder and commit the result:
+2. **Set up your course repository.** In that environment, run this in the
+   course folder, which can be new and empty, and commit the result:
 
    ```
-   llmgrader_agent_setup
+   llmgrader_agent_setup --init
    ```
 
-   See [LLM Grader Skills](./skills.md).
+   It installs the skills ([LLM Grader Skills](./skills.md)), adds the
+   build output to `.gitignore`, and sets the permissions below. It's safe
+   to run again, and it merges into files you already have.
 
 3. **Open your course repository with LLM Grader beside it** (next section).
 
-4. **Ask for a task.** For example: "Build the solution package and tell me
-   what fails to validate." Each task page in this guide starts with a
-   prompt like that.
+4. **Ask for a task.** For example: "Create a skeleton LLM Grader course for
+   my robotics class," or "Build the solution package and tell me what fails
+   to validate." Each task page in this guide starts with a prompt like that,
+   and [Start Your Course](../gettingstarted/buildcourse.md) walks through the
+   first ones.
 
 ## Open the course and LLM Grader together
 
@@ -70,36 +74,39 @@ gives the same pairing.
 
 ## Permissions: fewer prompts for the free commands
 
-The agent asks before running a command it hasn't been allowed to run. You
-can pre-allow the commands that are free and only read or report, so that
-you're only asked about the ones that cost money or change something. Add
-this to the course repository's `.claude/settings.json`. Committed beside the
-skills, it applies to anyone working on the course:
+The agent asks before running a command it hasn't been allowed to run.
+`llmgrader_agent_setup --init` pre-allows the commands that are free and
+only read, report or write previews, so you're only asked about the ones
+that cost money or change something. It adds these rules to the course
+repository's `.claude/settings.json` and keeps any you already have there.
+Committed beside the skills, they apply to anyone working on the course:
 
 ```json
 {
   "permissions": {
     "allow": [
+      "Bash(llmgrader_validate *)",
+      "Bash(llmgrader_validate)",
+      "Bash(llmgrader_test check *)",
+      "Bash(llmgrader_agent_setup --list)",
+      "Bash(create_qfile *)",
       "Bash(llmgrader_exam status *)",
       "Bash(llmgrader_exam review *)",
       "Bash(llmgrader_exam card *)",
       "Bash(llmgrader_exam tally *)",
       "Bash(llmgrader_exam split * --dry-run)",
       "Bash(llmgrader_exam grade * --dry-run)",
-      "Bash(llmgrader_test check *)",
-      "Bash(llmgrader_validate *)",
-      "Bash(llmgrader_validate)",
-      "Bash(llmgrader_agent_setup --list)",
+      "PowerShell(llmgrader_validate *)",
+      "PowerShell(llmgrader_validate)",
+      "PowerShell(llmgrader_test check *)",
+      "PowerShell(llmgrader_agent_setup --list)",
+      "PowerShell(create_qfile *)",
       "PowerShell(llmgrader_exam status *)",
       "PowerShell(llmgrader_exam review *)",
       "PowerShell(llmgrader_exam card *)",
       "PowerShell(llmgrader_exam tally *)",
       "PowerShell(llmgrader_exam split * --dry-run)",
-      "PowerShell(llmgrader_exam grade * --dry-run)",
-      "PowerShell(llmgrader_test check *)",
-      "PowerShell(llmgrader_validate *)",
-      "PowerShell(llmgrader_validate)",
-      "PowerShell(llmgrader_agent_setup --list)"
+      "PowerShell(llmgrader_exam grade * --dry-run)"
     ]
   }
 }
@@ -110,10 +117,11 @@ rule for one does not cover the other, hence both. A `--dry-run` rule
 matches only when `--dry-run` is the last thing on the line, and the skills
 write it there.
 
-Leave the commands that cost money (`grade` and `split` without
-`--dry-run`, `llmgrader_test run`, `llmgrader_answer`) off this list. The
-skills stop before them anyway, but the permission prompt is a second,
-independent check.
+The commands that cost money (`grade` and `split` without `--dry-run`,
+`llmgrader_test run`, `llmgrader_answer`) are deliberately left off, and so
+is `create_soln_pkg`, which replaces the built package. Keep them off if you
+edit the list. The skills stop before them anyway, but the permission
+prompt is a second, independent check.
 
 ## Other agents
 

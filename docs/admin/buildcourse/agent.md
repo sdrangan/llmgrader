@@ -21,6 +21,11 @@ Set up the agent and install the skills first: see
 
 Write what you want the way you'd describe it to a TA. For example:
 
+> Create a skeleton LLM Grader course for my robotics class, Spring 2027.
+> I'll fill the units in one at a time.
+
+> Write unit 3 from homework/hw3.pdf and homework/hw3_soln.pdf.
+
 > Add a partial-credit question to unit 2 on the setup time of a two-stage
 > pipeline: 10 points, parts (a) and (b).
 
@@ -32,12 +37,21 @@ Write what you want the way you'd describe it to a TA. For example:
 > Check the whole course and build the package.
 
 The agent starts by checking the course as it stands (`llmgrader_validate`
-and `git status`). It models a new question on a similar one in your course
-and validates after every edit. It doesn't commit or push unless you ask.
+and `git status`). In a folder with no course yet, it starts one instead. It
+models a new question on a similar one in your course and validates after
+every edit. It doesn't commit or push unless you ask.
+[Start Your Course](../gettingstarted/buildcourse.md) walks through the first
+prompts, with what the agent comes back with at each one.
 
 ## Where it stops for you
 
-1. **Before writing a new question.** It proposes what the question asks,
+0. **Before creating a course.** It proposes the course's name, semester,
+   course id and units, and writes nothing until you confirm. The course id
+   is permanent ([The Course Id](./pkgconfig.md#the-course-id)), so check
+   that one. The units start empty, and each one appears on the portal once
+   it has a question.
+1. **Before writing a new question.** For a whole unit from your homework,
+   it proposes every problem at once, in a table. It proposes what the question asks,
    the parts and points, binary or partial credit, the model tier, and
    which existing question it's modeling it on. You correct it before any
    XML is written.

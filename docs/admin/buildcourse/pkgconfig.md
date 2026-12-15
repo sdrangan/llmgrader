@@ -82,8 +82,9 @@ working examples in `example_repo/` and the schemas in `llmgrader/schemas/` whil
 drafting your XML.  See [Selecting an IDE](../setup/editor.md) for the details.
 
 If you are setting this up for the first time,
-[Build Your Own Course](../gettingstarted/buildcourse.md) walks through creating
-this structure step by step.
+[Start Your Course](../gettingstarted/buildcourse.md) has an agent create this
+structure for you, and [Writing a Course by Hand](./byhand.md) builds it step by
+step without one.
 
 
 
@@ -191,6 +192,13 @@ This shows the mapping clearly:
 
 Units are loaded and displayed **in the order they are listed here**, so the
 sequence of `<unit>` blocks is what students see in the unit dropdown.
+
+A unit file may have **no questions yet**, such as
+`<unit id="ik" title="Unit 3: Inverse Kinematics"></unit>`. That's how a course
+skeleton lists every planned unit on day one. It validates and builds, with a
+warning that says the unit is empty. The portal leaves it out of the dropdown
+until it has a question, so you can fill units in any order and upload as you
+go.
 
 Asset mappings may copy either a whole directory or a single file:
 

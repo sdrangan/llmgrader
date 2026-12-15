@@ -17,6 +17,7 @@ Most of this work is done through an agent: start with
 and the commands, which the agent follows and you can run yourself.
 
 - [Authoring with an agent](agent.md)
+- [Writing a course by hand](byhand.md)
 - [Package configuration](pkgconfig.md)
 - [Unit XML](unitxml.md)
 - [Rubrics and grading notes](./rubrics.md)

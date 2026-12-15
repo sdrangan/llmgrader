@@ -1,0 +1,89 @@
+<unit id="rigid" title="Unit 1: Rigid-Body Motion" version="1.0">
+
+    <question qtag="Rotation composition" preferred_model="simple">
+        <question_text><![CDATA[
+        <p>Let \(R(\theta)\) be the 2D rotation matrix by angle \(\theta\).</p>
+        <ol type="a">
+            <li>Write \(R(\theta)\).</li>
+            <li>Compute \(R(30^\circ)\,R(60^\circ)\) entry by entry, and show that it equals \(R(90^\circ)\).</li>
+        </ol>
+        ]]></question_text>
+        <solution><![CDATA[
+        <ol type="a">
+            <li>\[ R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} \]</li>
+            <li>With \(c_1 = \sqrt{3}/2\), \(s_1 = 1/2\), \(c_2 = 1/2\), \(s_2 = \sqrt{3}/2\):
+            \[ R(30^\circ)R(60^\circ) = \begin{bmatrix} c_1c_2 - s_1s_2 & -(c_1s_2 + s_1c_2) \\ s_1c_2 + c_1s_2 & c_1c_2 - s_1s_2 \end{bmatrix}
+               = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix} = R(90^\circ). \]</li>
+        </ol>
+        ]]></solution>
+        <partial_credit>true</partial_credit>
+        <required>false</required>
+        <parts>
+            <part><part_label>a</part_label><points>4</points></part>
+            <part><part_label>b</part_label><points>6</points></part>
+        </parts>
+        <rubrics>
+            <item id="rotation_matrix" part="a" point_adjustment="+4">
+                <display_text>Rotation matrix with the sine signs in place</display_text>
+                <condition>Student writes R(theta) with cos on the diagonal, -sin in the top right and +sin in the bottom left.</condition>
+            </item>
+            <item id="product_entries" part="b" point_adjustment="+4">
+                <display_text>Product computed entry by entry</display_text>
+                <condition>Student multiplies the two matrices and evaluates each entry numerically.</condition>
+            </item>
+            <item id="equals_r90" part="b" point_adjustment="+2">
+                <display_text>Result compared with R(90°)</display_text>
+                <condition>Student shows the product is [[0, -1], [1, 0]] and identifies it as R(90°).</condition>
+            </item>
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+        <grading_notes><![CDATA[
+        In (b), quoting the angle-addition identity without computing the product earns no credit for product_entries.
+        ]]></grading_notes>
+    </question>
+
+    <question qtag="Homogeneous transform" preferred_model="simple">
+        <question_text><![CDATA[
+        <p>A robot's frame B is rotated by \(90^\circ\) about the z-axis relative to the world frame W, and its origin is at \((2, 1, 0)\) in W.</p>
+        <ol type="a">
+            <li>Write the 4x4 homogeneous transform \(T_{WB}\) that maps coordinates in B to coordinates in W.</li>
+            <li>A point has coordinates \(p_B = (1, 0, 0)\) in B. Find its coordinates \(p_W\) in W.</li>
+        </ol>
+        ]]></question_text>
+        <solution><![CDATA[
+        <ol type="a">
+            <li>\[ T_{WB} = \begin{bmatrix} 0 & -1 & 0 & 2 \\ 1 & 0 & 0 & 1 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix} \]</li>
+            <li>\(p_W = T_{WB}\,[1, 0, 0, 1]^T = [2, 2, 0, 1]^T\), so \(p_W = (2, 2, 0)\).</li>
+        </ol>
+        ]]></solution>
+        <partial_credit>true</partial_credit>
+        <required>false</required>
+        <parts>
+            <part><part_label>a</part_label><points>8</points></part>
+            <part><part_label>b</part_label><points>7</points></part>
+        </parts>
+        <rubrics>
+            <item id="rotation_block" part="a" point_adjustment="+5">
+                <display_text>Upper-left 3x3 block is the z-rotation by 90°</display_text>
+                <condition>Student's rotation block is [[0, -1, 0], [1, 0, 0], [0, 0, 1]].</condition>
+            </item>
+            <item id="translation_column" part="a" point_adjustment="+3">
+                <display_text>Last column holds the origin (2, 1, 0, 1)</display_text>
+                <condition>Student puts B's origin in W, (2, 1, 0), in the last column with a 1 below it.</condition>
+            </item>
+            <item id="homogeneous_point" part="b" point_adjustment="+3">
+                <display_text>Point written in homogeneous form</display_text>
+                <condition>Student multiplies their T_WB by [1, 0, 0, 1]^T.</condition>
+            </item>
+            <item id="point_result" part="b" point_adjustment="+4">
+                <display_text>Product evaluated from their T_WB</display_text>
+                <condition>Student's p_W is the correct product of their own T_WB with the point: (2, 2, 0) when T_WB is right.</condition>
+            </item>
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+        <grading_notes><![CDATA[
+        Carry forward an error in T_WB from (a) into (b) without a second deduction.
+        ]]></grading_notes>
+    </question>
+
+</unit>

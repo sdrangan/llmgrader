@@ -215,6 +215,8 @@ def main():
         print(f"  [{unit_name}]")
         print(f"    Source: {source_path}")
         print(f"    Destination: {dest_filename}")
+        if not ET.parse(source_full).getroot().findall('question'):
+            print("    No questions yet: the portal will not show this unit until it has one.")
         print()
 
     for line in unreadable_solution_images(output_dir, [dest for _, _, dest in copied_files]):

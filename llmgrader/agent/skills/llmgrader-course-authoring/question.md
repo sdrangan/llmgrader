@@ -9,6 +9,22 @@ The manual is `docs/admin/buildcourse/unitxml.md` (elements) and
 `docs/admin/buildcourse/rubrics.md` (rubrics). The sections cited below are
 in those pages.
 
+## Filling a unit from existing material
+
+The usual request is a whole unit at once: "Write unit 3 from `hw3.pdf` and
+`hw3_soln.pdf`." Read the instructor's files first. Then make stop 1 a single
+proposal for the whole unit: a table with one row per question (what it asks,
+parts and points, binary or partial credit, tier). Don't send one proposal
+per question. Draft, validate, and show the whole unit at stop 2. Follow the
+source's numbering and point values unless the instructor says otherwise. A
+problem whose answer is a drawing, a code file or a physical build needs the
+instructor's choice: an image the student uploads, a text answer that
+describes it, or leaving the problem out. Flag it in the proposal; don't
+pick for them.
+
+Use only material the instructor gives you for this. Never take it from a
+student's submission.
+
 ## 1. Find a model to work from
 
 A question modeled on a working one comes out right far more often than one
@@ -49,6 +65,10 @@ because each is checked against the others.
 **Question text.** Everything a student needs to answer is in it: given
 values, required form, what to show. HTML in CDATA, math as `\( ... \)`.
 
+`<condition>`, `<display_text>` and `<notes>` are plain XML, not CDATA, so
+a matrix's `&` or a `<` in them must be written `&amp;` and `&lt;`. Better,
+write matrices there as `[[0, -1], [1, 0]]`.
+
 **Solution.** Complete, with the reasoning. The grader compares the
 student's work against it, so a step left out of the solution is a step the
 grader can't check.
@@ -61,6 +81,10 @@ the student's answer (`rubrics.md#overview`).
   property the right answer happens to have, such as "Square computed from
   the registered input", gets awarded to wrong answers that also have it.
   Describe the evidence instead, such as "Square carried in a register".
+  Test each label against the likeliest wrong answer, such as a sign flip,
+  a transposed matrix or an off-by-one. If the label is also true of that
+  answer, rewrite it: "signed sines off the diagonal" fits the transpose,
+  but "−sin θ top right, +sin θ bottom left" doesn't.
   For an all-or-nothing item, give a countable test in the condition.
   If a later part gives credit for correctly carrying forward an earlier
   mistake, its label can't name the correct value: write "Slope from their
