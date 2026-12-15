@@ -7,6 +7,8 @@
     llmgrader_exam grade   --work W                    # costs money
     llmgrader_exam review  --work W                    # writes W/review.html
     llmgrader_exam release --work W                    # writes W/feedback/<first>_<last>_<netid>_submission.zip
+    llmgrader_exam upload  --work W --assignment <url> --dry-run   # matches students, uploads nothing
+    llmgrader_exam upload  --work W                    # uploads every zip in a browser you log in to
     llmgrader_exam status  --work W
 
 ``strip`` records the unit, the template and its page map in ``W/exam.json``,
@@ -370,6 +372,44 @@ def cmd_release(args) -> int:
     return 0 if len(ok) == len(released) else 1
 
 
+def cmd_upload(args) -> int:
+    from llmgrader.exams.gsupload import inspect, upload_all
+
+    exam = Exam(Path(args.work))
+    if args.inspect:
+        inspect(Path(args.inspect))
+        return 0
+    saved = exam.work.root / "gradescope.json"
+    url = args.assignment
+    if not url and saved.exists():
+        url = json.loads(saved.read_text(encoding="utf-8")).get("assignment_url")
+    if not url:
+        _say("Give --assignment: the feedback assignment's URL, "
+             "https://www.gradescope.com/courses/<course>/assignments/<assignment>.")
+        return 1
+    if args.assignment:
+        saved.write_text(json.dumps({"assignment_url": url}, indent=1), encoding="utf-8")
+    only = _select(exam.work, args.exam, exam.work.anon_ids()) if args.exam else None
+    report = upload_all(exam.work, url, only=only, dry_run=args.dry_run, verify_only=args.verify)
+    # Anonymous ids only: names stay in the browser and the zips' file names.
+    for key in ("unmatched", "failed", "score_mismatch"):
+        for anon_id, why in report.get(key, {}).items():
+            _say(f"  {key.upper().replace('_', ' ')} {anon_id}: {why}")
+    for anon_id in report.get("not_listed", []):
+        _say(f"  NOT LISTED on Manage Submissions: {anon_id}")
+    if args.dry_run:
+        _say("Dry run: nothing uploaded.")
+    elif not args.verify:
+        _say(f"Uploaded {len(report['uploaded'])} of {report['selected']}. Scores appear once the "
+             "autograder has run; check them later with --verify.")
+    else:
+        bad = len(report["score_mismatch"]) + len(report["not_listed"])
+        _say(f"Verified {report['selected']} students: {bad} with a missing or different score.")
+    problems = report["unmatched"] or report["failed"] or (args.verify and (report["score_mismatch"]
+                                                                            or report["not_listed"]))
+    return 1 if problems else 0
+
+
 def cmd_status(args) -> int:
     from llmgrader.exams.grade import is_ungraded, read_grades
 
@@ -501,6 +541,22 @@ def build_parser() -> argparse.ArgumentParser:
                         "smallest), four gray levels, or the split's grayscale PNG. Gradescope shows "
                         "a broken image when results.json is large; the PDFs under Code stay full quality")
     p.set_defaults(fn=cmd_release)
+
+    p = sub.add_parser("upload", help="upload the feedback zips to the GS exam feedback assignment, "
+                                      "in a browser you log in to")
+    p.add_argument("--work", required=True)
+    p.add_argument("--assignment", default=None, metavar="URL",
+                   help="the feedback assignment, https://www.gradescope.com/courses/<c>/assignments/<a>; "
+                        "saved in W/gradescope.json for later runs")
+    p.add_argument("--exam", nargs="+", default=None, metavar="ID",
+                   help="only these anonymous ids or submission ids; default: every student")
+    p.add_argument("--dry-run", action="store_true",
+                   help="open the upload dialog and match every student, but upload nothing")
+    p.add_argument("--verify", action="store_true",
+                   help="upload nothing; compare each student's score on Manage Submissions with scores.csv")
+    p.add_argument("--inspect", default=None, metavar="OUT.json",
+                   help="record the upload dialog's structure, names scrambled, for when Gradescope changes")
+    p.set_defaults(fn=cmd_upload)
 
     p = sub.add_parser("status", help="how far the exam has got")
     p.add_argument("--work", required=True)

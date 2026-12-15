@@ -43,6 +43,7 @@ llmgrader_exam grade --work W --dry-run
 llmgrader_exam grade --work W --sample 3 --question 1 [--stale]   # nested sample; --stale: rubric changed since
 llmgrader_exam card --work W --sample 3 --question 1   # cards.html: points lost first, pages embedded
 llmgrader_exam tally --work W --sample 3 --question 1  # who lost each rubric item: counts and ids, no evidence
+llmgrader_exam upload --work W --assignment <url> --dry-run   # Playwright; you log in; then --exam, all, --verify
 pytest tests/exams        # synthetic scans; no model calls
 
 # Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
@@ -300,7 +301,19 @@ signs `results.json` with `LLMGRADER_PRIVATE_KEY` and adds `student` and
 required, student matched against `submission_metadata.json`, identity blocks
 stripped before Gradescope sees them. The card layout (`feedback.py`) is the
 one chosen in Gradescope: HTML, no `<table>` (it renders as monospace), text
-wrapped at 80, pages embedded as PNG data URIs (a PDF only downloads).
+wrapped at 80, pages embedded as 1-bit PNG data URIs (a PDF only downloads;
+grayscale made `results.json` too large and Gradescope showed broken images).
+
+`upload` (`gsupload.py`) puts the zips on Gradescope with Playwright, since
+Gradescope has no instructor upload API: a visible browser the instructor
+logs in to, profile in `~/.llmgrader/gradescope-browser`. The selectors are
+in one block at the top of the upload section, recorded with `--inspect`,
+which scrambles every name to its shape. Pick the student by typing into the
+selectize box and clicking the entry: setting its value in JavaScript skips
+the dialog's handlers and Upload then posts nothing. Wait with Playwright
+calls (`wait_for_url`, `wait_for_timeout`), never `time.sleep`: in the sync
+API `page.url` only updates during a Playwright call. Output is anonymous
+ids only.
 
 ### Agent skills
 

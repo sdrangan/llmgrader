@@ -89,12 +89,53 @@ refused zip scores 0 with a message saying which check failed. The usual
 causes are a zip uploaded to the wrong student, or a key pair that changed
 between building the autograder and releasing.
 
-## Upload is the instructor's
+## Uploading the zips
 
-Uploading `autograder.zip` and the feedback zips, publishing grades and
-correcting a grade in Gradescope are the instructor's
-(`#4-upload-to-the-gs-exam-feedback-assignment`). Point them to that
-section.
+`llmgrader_exam upload` uploads the feedback zips to the GS exam feedback
+assignment in a browser the instructor logs in to
+(`#uploading-every-zip-at-once`). It reads names only inside its own
+process and prints anonymous ids. Run it only when the instructor asks.
+
+- **Never look at the Gradescope pages yourself.** Don't use a browser tool
+  (Claude in Chrome, the built-in browser, screenshots) on Gradescope: its
+  pages show every student's name and email. The command drives the browser;
+  you read only what it prints.
+- **Never ask for the Gradescope password.** The instructor logs in in the
+  window the command opens. If it waits at a login, tell them so.
+- The command waits for a browser window, so run it in the background and
+  tell the instructor what to expect in the window.
+
+The steps:
+
+1. The dry run, with the assignment's URL the first time (it is saved in
+   `W/gradescope.json`):
+
+   ```
+   llmgrader_exam upload --work W --assignment <url> --dry-run
+   ```
+
+   Report how many matched and every `UNMATCHED` id with its reason. An
+   unmatched student usually isn't on the assignment's roster, or shares a
+   name with another; that is for the instructor to sort out in Gradescope.
+2. Stop 8. The first time on an assignment, on the go-ahead, upload one
+   student (`--exam <id>`) and ask the instructor to check that student's
+   results page in Gradescope: the score, the cards, the pages.
+3. On the go-ahead, upload the rest with `--exam` and their ids, so the
+   checked student isn't uploaded twice. Report the count, and every
+   `FAILED` and `UNMATCHED` line; the run goes on past them.
+4. A few minutes later, `llmgrader_exam upload --work W --verify`. Report
+   any `SCORE MISMATCH` or `NOT LISTED`. A 0 just after uploading is usually
+   an autograder still running: verify again before calling it a problem.
+
+If a step fails on every student, Gradescope's page has probably changed.
+Say so, and offer `--inspect`: the instructor opens the upload dialog and
+the student dropdown in the window, and the command writes the dialog's
+structure with names scrambled. Read that file, not the page.
+
+Uploading `autograder.zip`, publishing grades and correcting a grade in
+Gradescope stay the instructor's
+(`#4-upload-to-the-gs-exam-feedback-assignment`).
 
 A grade changed after release (`grade --regrade`) means releasing that
-student again and uploading the new zip: stops 3 and 7 again.
+student again (`release --exam <ids>`) and uploading the new zip
+(`upload --exam <ids>`, then `--verify`): stops 3, 7 and 8 again.

@@ -266,6 +266,13 @@ Stage 1 is used. Tests: tampered file, wrong student, missing `student` block.
 `build_autograder --exam-feedback [--exam-id]`. Tests cover the three above
 plus another exam's file and an unsigned file. Not yet uploaded to Gradescope.
 
+**Uploaded (2026-12-15)**: all 26 Final F2026 zips, through
+`llmgrader_exam upload` (Playwright in a browser the instructor logs in to):
+one student checked by hand first, then 25 in about 10 minutes, and
+`--verify` found every score on Manage Submissions equal to `scores.csv`.
+Gradescope has no instructor upload API, so the command depends on the
+page's layout; `--inspect` records it, names scrambled, when it changes.
+
 ### Stage 6 -- dry run end to end
 
 The full pipeline on a batch of instructor- and TA-filled copies of a past
