@@ -3,8 +3,8 @@
 Reads the Gradescope exam assignment's export -- one ``<submission>.pdf`` per
 student and ``submission_metadata.yml`` -- and writes, for each student:
 
-- ``anon/<id>.pdf``: the scan with the scanner's own pages and the exam's
-  cover sheet removed, so no name is on it;
+- ``anon/<id>.pdf``: the scan with the pages Gradescope added (``added_pages``)
+  and the exam's cover sheet removed, so no name is on it;
 - a row of ``private/roster_map.csv``: the anonymous id, the submission, and
   the student's name, SID and email, **taken from the metadata**.  The cover
   page is never read.
@@ -29,12 +29,25 @@ from .align import MATCH_WEAK, align_scan, has_ink, page_images
 from .pagemap import PageMap
 from .workdir import RosterEntry, WorkDir, matches_file, read_scales, write_scales
 
-DEFAULT_SCANNER_LEAD = 1
-DEFAULT_SCANNER_TRAIL = 1
-
-
 class StripError(Exception):
     pass
+
+
+def added_pages(doc) -> tuple[int, int]:
+    """The pages Gradescope added around a scan: ``(front, back)``.
+
+    The bulk export prints each submission from a web page, which puts a
+    summary page in front (the student's name and the score) and an empty page
+    at the back; a submission downloaded on its own is the bare scan.  Every
+    page of a scan is an image and neither added page carries one, so the
+    pages at each end with no image are the added ones.  A PDF with no image
+    at all has nothing to tell apart: ``(0, 0)``."""
+    has_image = [bool(page.get_images()) for page in doc]
+    if not any(has_image):
+        return 0, 0
+    front = has_image.index(True)
+    back = has_image[::-1].index(True)
+    return front, back
 
 
 @dataclass
@@ -43,6 +56,7 @@ class StripResult:
     anon_id: str | None
     pages_in: int
     pages_out: int = 0
+    added: tuple[int, int] = (0, 0)                     # pages dropped before alignment: front, back
     scale: float = 1.0                                  # the scan's size against the template
     problems: list[str] = field(default_factory=list)   # not anonymized
     warnings: list[str] = field(default_factory=list)   # anonymized, but look
@@ -84,10 +98,14 @@ def strip_export(
     page_map: PageMap,
     work: WorkDir,
     *,
-    scanner_lead: int = DEFAULT_SCANNER_LEAD,
-    scanner_trail: int = DEFAULT_SCANNER_TRAIL,
+    scanner_lead: int | None = None,
+    scanner_trail: int | None = None,
     exams: list[str] | None = None,
 ) -> list[StripResult]:
+    """Anonymize the export's scans.  *scanner_lead* / *scanner_trail* are the
+    pages to drop at each end before alignment; None, the default, finds them
+    in each PDF (``added_pages``), so an export and a submission downloaded
+    on its own can sit in the same folder."""
     import pymupdf
 
     export_dir = Path(export_dir)
@@ -121,11 +139,15 @@ def strip_export(
             if len(submitters) > 1:
                 result.warnings.append(f"{len(submitters)} submitters; using the first")
 
-            last = doc.page_count - scanner_trail
-            if last - scanner_lead < 1:
-                result.problems.append("no pages left after the scanner's own pages")
+            found_lead, found_trail = added_pages(doc)
+            lead = found_lead if scanner_lead is None else scanner_lead
+            trail = found_trail if scanner_trail is None else scanner_trail
+            result.added = (lead, trail)
+            last = doc.page_count - trail
+            if last - lead < 1:
+                result.problems.append("no pages left after the pages Gradescope added")
                 continue
-            body = list(range(scanner_lead, last))            # 0-based doc pages
+            body = list(range(lead, last))                    # 0-based doc pages
             all_images = page_images(doc, scan=True)
             fit = align_scan([all_images[i] for i in body], template_images)
             alignment, scan_images = fit.alignment, fit.scans     # indexed like body

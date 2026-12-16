@@ -128,8 +128,9 @@ each answer page in its question's region (see
   name, SID and email from this match, never from the cover page. A
   submission left unmatched is refused at the next step.
 
-Scanned submissions may come with an extra page at the front and the back
-(the Fall 2026 final's did). LLM Grader drops one of each by default; see
-[the scanner's extra pages](./parsing.md#2-strip-the-covers).
+The export wraps each scan in two pages of Gradescope's own: a summary page
+at the front, with the student's name and score, and an empty page at the
+back. LLM Grader finds and drops them; see
+[Gradescope's added pages](./parsing.md#2-strip-the-covers).
 
 Next: [Parsing the Exams](./parsing.md).

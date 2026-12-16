@@ -43,10 +43,17 @@ It is free and local. Note from its output:
   number and the reason.
 - Warnings, each naming a submission and an anonymous id: writing on the back
   of the cover, pages dropped before the cover.
+- `Dropped F page(s) before and B after the scan`: the pages Gradescope added,
+  found in each PDF. Export files have 1 and 1; a submission the instructor
+  downloaded on its own has 0 and 0. Any other count is worth naming to them.
 
-Don't look at any of the scans to explain a refusal or warning. A scan with
-pages the default doesn't expect (`--scanner-lead`, `--scanner-trail`) is
-the instructor's call, once they have looked.
+Don't look at any of the scans to explain a refusal or warning. Overriding
+the found counts (`--scanner-lead`, `--scanner-trail`) is the instructor's
+call, once they have looked.
+
+When the instructor replaces one student's scan with a submission downloaded
+on its own, strip and split only that exam
+(`#2-strip-the-covers`, "Replacing one student's scan").
 
 Running `strip` again is safe: every student keeps their anonymous id.
 

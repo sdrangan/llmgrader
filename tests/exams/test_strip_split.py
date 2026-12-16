@@ -7,7 +7,7 @@ import shutil
 import pytest
 
 from llmgrader.exams.split import EXTRA_ATTACH, SplitResult, split_all
-from llmgrader.exams.strip import strip_export
+from llmgrader.exams.strip import added_pages, strip_export
 from llmgrader.exams.workdir import WorkDir
 
 pymupdf = pytest.importorskip("pymupdf")
@@ -23,7 +23,7 @@ def test_every_scan_is_anonymized_and_the_roster_comes_from_the_metadata(strippe
     roster = work.read_roster()
     assert sorted(e.name for e in roster) == ["Ada Example", "Ben Example", "Cy Example", "Di Example"]
     assert {e.sid for e in roster} == {"N10000001", "N10000002", "N10000003", "N10000004"}
-    # 14 scanned pages, less the scanner's two and the cover sheet's two.
+    # 14 scanned pages, less the cover sheet's two; Gradescope's two pages are not scans.
     pages = {r.submission: r.pages_out for r in results}
     assert pages == {"900000001": 10, "900000002": 10, "900000003": 12, "900000004": 10}
 
@@ -52,12 +52,55 @@ def test_a_scan_without_its_cover_is_refused(export, template, page_map, tmp_pat
     bad.mkdir()
     shutil.copy(export / "submission_metadata.yml", bad)
     with pymupdf.open(export / "900000001.pdf") as doc:
-        doc.delete_pages([1, 2])                    # the cover sheet, after the scanner's page
+        doc.delete_pages([1, 2])                    # the cover sheet, after Gradescope's summary page
         doc.save(bad / "900000001.pdf")
     work = WorkDir(tmp_path / "work")
     [result] = strip_export(bad, template, page_map, work)
     assert result.anon_id is None and "cover not found" in result.problems[0]
     assert not list(work.anon.glob("*.pdf"))
+
+
+def test_gradescopes_added_pages_are_found_in_each_pdf(export, template, tmp_path) -> None:
+    """The bulk export wraps each scan in a summary page and an empty last
+    page; a submission downloaded on its own has neither."""
+    from llmgrader.exams.synthetic import SyntheticStudent, build_export
+
+    with pymupdf.open(export / "900000001.pdf") as doc:
+        assert added_pages(doc) == (1, 1)
+        assert "Ada Example" in doc[0].get_text()           # the summary page names the student
+    raw = SyntheticStudent("900000001", "Ada Example", "ada@example.edu", "N10000001", added_pages=(0, 0))
+    exp = build_export(template, tmp_path / "raw", students=[raw])
+    with pymupdf.open(exp / "900000001.pdf") as doc:
+        assert added_pages(doc) == (0, 0)
+    assert added_pages(pymupdf.open()) == (0, 0)
+
+
+def test_a_submission_downloaded_on_its_own_replaces_its_export_file(
+        stripped, export, template, page_map, tmp_path) -> None:
+    """A page missing from the bulk export is fixed by downloading that one
+    submission: it has no added pages, and must lose none of its own."""
+    from llmgrader.exams.synthetic import SyntheticStudent, build_export
+
+    work, results = stripped
+    before = {r.submission: r for r in results}["900000001"]
+    mixed = tmp_path / "export"
+    shutil.copytree(export, mixed)
+    raw = SyntheticStudent("900000001", "Ada Example", "ada@example.edu", "N10000001", added_pages=(0, 0))
+    build_export(template, tmp_path / "raw", students=[raw])
+    shutil.copy(tmp_path / "raw" / "900000001.pdf", mixed / "900000001.pdf")
+
+    redo = WorkDir(tmp_path / "work")
+    shutil.copytree(work.root, redo.root)
+    results = {r.submission: r for r in strip_export(mixed, template, page_map, redo)}
+    assert results["900000001"].added == (0, 0)
+    assert results["900000002"].added == (1, 1)
+    assert results["900000001"].pages_out == before.pages_out
+    assert results["900000001"].anon_id == before.anon_id
+    # The old fixed default, one page off each end, took the cover's front
+    # with the first page and refused the scan.
+    [cut] = strip_export(mixed, template, page_map, WorkDir(tmp_path / "cut"),
+                         scanner_lead=1, scanner_trail=1, exams=["900000001"])
+    assert cut.anon_id is None and "cover not found" in cut.problems[0]
 
 
 def test_each_question_gets_its_printed_pages(split) -> None:

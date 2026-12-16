@@ -60,11 +60,12 @@ knows. So `create_qfile --print exam --duplex` also writes
 numbering, found by locating each question's heading in the rendered PDF. The
 parser reads that file and never guesses.
 
-**A scan is not the template page for page.** The scanner adds one page at the
-front and one at the back (the Final F2026 template is 32 pages, and its scans
-are 34). And students ask for extra paper, which goes in wherever they put it,
+**A scan is not the template page for page.** Gradescope's export adds one page
+at the front and one at the back (the Final F2026 template is 32 pages, and its
+exported scans are 34); neither is an image, which is how `strip` finds them
+(2026-12-16; a fixed one-and-one before that). And students ask for extra paper, which goes in wherever they put it,
 so some scans are longer still. The parser therefore cannot route by position.
-It first drops the scanner's first and last pages, then matches every
+It first drops those added pages, then matches every
 remaining page to a template page:
 
 - **As built (2026-12-14), pages are matched by registration**, for every exam,
