@@ -222,6 +222,11 @@ times larger, not yet tried in Gradescope), and `--pages png` the pages as
 split wrote them. Re-running `release` rewrites the zips from the saved
 grades and calls no model, so changing this costs nothing.
 
+To release some students again, after a regrade or a rescan, add `--exam`
+and their anonymous ids. Their zips are rewritten and their rows of
+`scores.csv` updated in place; every other student's row is kept, so
+`upload --verify` still checks the whole class.
+
 ### 4. Upload to the GS exam feedback assignment
 
 **Set it up once per exam:**
