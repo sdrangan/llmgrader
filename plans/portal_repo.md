@@ -17,8 +17,8 @@ go from one sentence to a running course through a coding agent:
 
 Part 1 makes the package deployable as an installed package. Part 2 is the
 portal repo and the move of existing portals to it. Part 3 is the agent's
-entry point. Part 4 is loading courses without a manual upload. Part 5 is how
-we check the whole flow.
+entry point. Part 4 is how we check the whole flow. Part 5 is loading
+courses without a manual upload.
 
 ---
 
@@ -334,7 +334,7 @@ work:
    OAuth credentials. The Google step is the hardest; the guide links a
    click-by-click page for it (`docs/admin/setup/` has the material).
 4. **Load the course into the portal** -- today, the instructor uploads
-   `soln_package.zip` in Manage Courses; after Part 4, a commit.
+   `soln_package.zip` in Manage Courses; after Part 5, a commit.
 5. **Hand off:** the portal URL, the course URL `/c/<course_id>/`, and how
    students connect the course MCP.
 
@@ -368,11 +368,37 @@ an agent that starts from the docs URL rather than the repo.
 
 The same skill(s) can be packaged as a Claude plugin, so a professor who
 installs it can say "set up a robotics course with llmgrader" without the
-URL. Same content; do it once the guide has survived Part 5.
+URL. Same content; do it once the guide has survived Part 4.
 
 ---
 
-# Part 4 -- Load courses without a manual upload
+# Part 4 -- Check it with a fresh agent
+
+The test of Parts 2, 3 and 5 is not a unit test. `evaluation/skill_tests/` already
+does this for the authoring skill (`run_blind.py` drives `claude -p` through
+a scenario's messages in a folder outside the repo; `checks.py` scores each
+phase), so the setup flow becomes new scenarios there: one per branch, with
+checks such as "read `llmgrader_guide`, not engine source", "asked about an
+existing portal before creating one", "stopped before each manual step".
+Those runs can't do the Render and Google steps, so also, by hand, with each
+change:
+
+1. Open a fresh Claude Code on the web session with no repo context.
+2. Type only: "Set up a robotics course using llmgrader
+   (github.com/sdrangan/llmgrader)."
+3. Play the professor: answer its questions, do the manual steps it asks
+   for, and note every place it guesses, stalls, reads engine source, or
+   asks something the guide should have answered.
+4. Fix the README, the guide or the skill -- not the agent's prompt -- and
+   repeat.
+
+Do it for both branches: new course with no material, and "my material is
+in repo X". Turn what the hand runs find into `checks.py` checks where they
+can be checked automatically.
+
+---
+
+# Part 5 -- Load courses without a manual upload
 
 Today a course reaches a portal by the instructor uploading
 `soln_package.zip` (`/admin/upload`, `routes/api.py:1308`; Manage Courses
@@ -380,7 +406,7 @@ dialog, `docs/admin/deploy/courses.md`). It is the one step in the agent
 flow that the agent can't do, and the one where the wrong-file hazard in
 `plans/multicourse.md` decision 3 lives.
 
-### 4.1 Declarative courses in the portal repo (first)
+### 5.1 Declarative courses in the portal repo (first)
 
 The portal repo lists its courses:
 
@@ -418,7 +444,7 @@ The id check here is the same guard as the upload path's, and comes for
 free: the id is in the config, so the package can't land on the wrong
 course.
 
-### 4.2 Admin MCP (later)
+### 5.2 Admin MCP (later)
 
 An instructor-only MCP on the portal (`/admin-mcp`, separate token or
 sign-in from the student `/mcp`): `list_courses`, `upload_package`,
@@ -426,32 +452,6 @@ sign-in from the student `/mcp`): `list_courses`, `upload_package`,
 fits in the setup story -- it acts on a running portal -- and it lets an
 agent in the Claude app, with no shell, manage a course. It must never be
 reachable with the student token. Its own plan when we get there.
-
----
-
-# Part 5 -- Check it with a fresh agent
-
-The test of Parts 2-4 is not a unit test. `evaluation/skill_tests/` already
-does this for the authoring skill (`run_blind.py` drives `claude -p` through
-a scenario's messages in a folder outside the repo; `checks.py` scores each
-phase), so the setup flow becomes new scenarios there: one per branch, with
-checks such as "read `llmgrader_guide`, not engine source", "asked about an
-existing portal before creating one", "stopped before each manual step".
-Those runs can't do the Render and Google steps, so also, by hand, with each
-change:
-
-1. Open a fresh Claude Code on the web session with no repo context.
-2. Type only: "Set up a robotics course using llmgrader
-   (github.com/sdrangan/llmgrader)."
-3. Play the professor: answer its questions, do the manual steps it asks
-   for, and note every place it guesses, stalls, reads engine source, or
-   asks something the guide should have answered.
-4. Fix the README, the guide or the skill -- not the agent's prompt -- and
-   repeat.
-
-Do it for both branches: new course with no material, and "my material is
-in repo X". Turn what the hand runs find into `checks.py` checks where they
-can be checked automatically.
 
 ---
 
@@ -467,11 +467,11 @@ can be checked automatically.
 | 2.3 move our portal (on a test service first) | 2.1 | small, careful |
 | 2.4 deploy docs | 2.1 | medium |
 | 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small |
-| 5 first fresh-agent run | 3.3 | ongoing |
-| 3.4 setup skill | 5 shows what it needs | medium |
-| 4.1 declarative courses | 2.1 | medium |
+| 4 first fresh-agent run | 3.3 | ongoing |
+| 3.4 setup skill | 4 shows what it needs | medium |
+| 5.1 declarative courses | 2.1 | medium |
 | 1.3 `llmgrader_serve` | -- | small |
-| 3.5 llms.txt, 3.6 plugin, 4.2 admin MCP | later | -- |
+| 3.5 llms.txt, 3.6 plugin, 5.2 admin MCP | later | -- |
 
 Parts 1 and 2 are worth doing on their own even if the agent flow changes:
 they turn "fork and merge" into "pin and bump" for every portal.
