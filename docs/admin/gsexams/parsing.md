@@ -113,10 +113,30 @@ the run reads.
 
 **Replacing one student's scan.** The bulk export sometimes prints a page
 blank that has writing on it in Gradescope (the export is a web page printed
-before its images loaded). Download that submission on its own, put it in
-the export folder under the same `<submission>.pdf` name, keeping the old file
-somewhere else, and run `strip` and `split --reroute` with
-`--exam <submission>`. The student keeps their anonymous id.
+before its images loaded). Fetch that submission's original instead:
+
+```
+llmgrader_exam download --work <work> --exam xed18e3
+```
+
+`--exam` takes anonymous ids or submission ids. A browser opens, the one
+`upload` uses; log in to Gradescope if it asks. For each exam it opens the
+submission's page on the exam assignment, saves its **Download Original**
+into the export folder as `<submission>.pdf`, moves the file it replaces to
+`<export>_replaced/`, and strips it. The student keeps their anonymous id.
+It ends by printing the `split --reroute` command for those exams, which
+costs one cheap routing call each.
+
+The exam assignment's URL comes from the export folder's name
+(`assignment_<id>_export`) and the course of the feedback assignment
+`upload` saved; otherwise give `--assignment` once, and it is saved in
+`<work>/gradescope.json`. `--dry-run` prints each submission's page and
+opens no browser.
+
+By hand: download the submission from its page on Gradescope (Manage
+Submissions, the student, **Download Original**), put it in the export
+folder under the same name, keeping the old file outside the folder, and run
+`strip` and `split --reroute` with `--exam <submission>`.
 
 **How the cover is found.** The cover sheet is *found*, by matching each
 page against the template's cover. Everything up to and including it is

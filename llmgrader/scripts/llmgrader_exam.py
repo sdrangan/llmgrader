@@ -9,6 +9,7 @@
     llmgrader_exam release --work W                    # writes W/feedback/<first>_<last>_<netid>_submission.zip
     llmgrader_exam upload  --work W --assignment <url> --dry-run   # matches students, uploads nothing
     llmgrader_exam upload  --work W                    # uploads every zip in a browser you log in to
+    llmgrader_exam download --work W --exam <id>       # one student's original scan, then strip it
     llmgrader_exam status  --work W
 
 ``strip`` records the unit, the template and its page map in ``W/exam.json``,
@@ -63,17 +64,35 @@ class Exam:
         self.unit = Path(data["unit"])
         self.template = Path(data["template"])
         self.page_map = PageMap.from_dict(data["page_map"])
+        self.export = Path(data["export"]) if data.get("export") else None
 
     @staticmethod
-    def record(work: Path, unit: Path, template: Path, page_map) -> None:
+    def record(work: Path, unit: Path, template: Path, page_map, export: Path | None = None) -> None:
         work.mkdir(parents=True, exist_ok=True)
         from dataclasses import asdict
 
-        (work / "exam.json").write_text(json.dumps({
+        data = {
             "unit": str(unit.resolve()),
             "template": str(template.resolve()),
             "page_map": asdict(page_map),
-        }, indent=2), encoding="utf-8")
+        }
+        if export is not None:
+            data["export"] = str(export.resolve())
+        (work / "exam.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def _gradescope_config(work) -> dict:
+    """W/gradescope.json: the feedback assignment's URL (``assignment_url``)
+    and the exam assignment's (``exam_assignment_url``)."""
+    path = work.root / "gradescope.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def _save_gradescope_config(work, **values) -> None:
+    """Merge *values* into W/gradescope.json, keeping every other key."""
+    data = _gradescope_config(work)
+    data.update(values)
+    (work.root / "gradescope.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 class _Unit:
@@ -160,7 +179,7 @@ def cmd_strip(args) -> int:
 
     unit, template, work = Path(args.unit), Path(args.template), Path(args.work)
     pm = _load_page_map(unit, template, Path(args.pagemap) if args.pagemap else None, args.print_id)
-    Exam.record(work, unit, template, pm)
+    Exam.record(work, unit, template, pm, export=Path(args.export))
     results = strip_export(args.export, template, pm, WorkDir(work),
                            scanner_lead=args.scanner_lead, scanner_trail=args.scanner_trail, exams=args.exam)
     refused = [r for r in results if r.anon_id is None]
@@ -385,16 +404,13 @@ def cmd_upload(args) -> int:
     if args.inspect:
         inspect(Path(args.inspect))
         return 0
-    saved = exam.work.root / "gradescope.json"
-    url = args.assignment
-    if not url and saved.exists():
-        url = json.loads(saved.read_text(encoding="utf-8")).get("assignment_url")
+    url = args.assignment or _gradescope_config(exam.work).get("assignment_url")
     if not url:
         _say("Give --assignment: the feedback assignment's URL, "
              "https://www.gradescope.com/courses/<course>/assignments/<assignment>.")
         return 1
     if args.assignment:
-        saved.write_text(json.dumps({"assignment_url": url}, indent=1), encoding="utf-8")
+        _save_gradescope_config(exam.work, assignment_url=url)
     only = _select(exam.work, args.exam, exam.work.anon_ids()) if args.exam else None
     report = upload_all(exam.work, url, only=only, dry_run=args.dry_run, verify_only=args.verify)
     # Anonymous ids only: names stay in the browser and the zips' file names.
@@ -414,6 +430,82 @@ def cmd_upload(args) -> int:
     problems = report["unmatched"] or report["failed"] or (args.verify and (report["score_mismatch"]
                                                                             or report["not_listed"]))
     return 1 if problems else 0
+
+
+def _download_targets(work, export: Path, tokens: list[str]) -> list[str]:
+    """Submission ids for ``download --exam``: a token naming a file of the
+    export is taken as it is (a scan strip refused has no anonymous id); any
+    other is matched like every --exam, and its exams' submission ids used."""
+    index = work.read_index()
+    out: list[str] = []
+    for token in tokens:
+        if (export / f"{token}.pdf").exists():
+            hits = [token]
+        else:
+            hits = [index[i] for i in _select(work, [token], work.anon_ids()) if i in index]
+        out += [h for h in hits if h not in out]
+    return out
+
+
+def cmd_download(args) -> int:
+    from llmgrader.exams import gsdownload as D
+    from llmgrader.exams.strip import strip_export
+
+    exam = Exam(Path(args.work))
+    export = Path(args.export) if args.export else exam.export
+    if export is None:
+        _say("Give --export: the Gradescope exam assignment's export directory.")
+        return 1
+    if not export.is_dir():
+        _say(f"{export}: no such directory.")
+        return 1
+    config = _gradescope_config(exam.work)
+    try:
+        url = args.assignment or config.get("exam_assignment_url") \
+            or D.exam_assignment_url(export, config.get("assignment_url"))
+        if url:
+            D.parse_assignment_url(url)
+    except D.DownloadError as exc:
+        _say(str(exc))
+        return 1
+    if not url:
+        _say("Give --assignment: the exam assignment's URL (the one with the scans), "
+             "https://www.gradescope.com/courses/<course>/assignments/<assignment>.")
+        return 1
+    if url != config.get("exam_assignment_url"):
+        _save_gradescope_config(exam.work, exam_assignment_url=url)
+    submissions = _download_targets(exam.work, export, args.exam)
+    _say(f"Exam assignment: {url}")
+    if args.dry_run:
+        for s in submissions:
+            _say(f"  {s}: {D.submission_url(url, s)}")
+        _say("Dry run: nothing downloaded.")
+        return 0
+
+    report = D.download_originals(export, url, submissions)
+    for s, old in report.replaced.items():
+        _say(f"  {s}: the export's file is now {old}")
+    for s, why in report.failed.items():
+        _say(f"  FAILED {s}: {why}")
+    _say(f"Downloaded {len(report.downloaded)} of {len(submissions)} into {export}.")
+    if not report.downloaded:
+        return 1
+
+    results = strip_export(export, exam.template, exam.page_map, exam.work, exams=report.downloaded)
+    refused = [r for r in results if r.anon_id is None]
+    for r in results:
+        front, back = r.added
+        state = "REFUSED: " + "; ".join(r.problems) if r.anon_id is None else \
+            f"{r.anon_id}, {r.pages_out} pages ({front} + {back} dropped)"
+        _say(f"  strip {r.submission}: {state}")
+        for note in r.warnings:
+            _say(f"    {note}")
+    ids = " ".join(r.anon_id for r in results if r.anon_id)
+    if ids:
+        work_arg = f'"{args.work}"' if " " in str(args.work) else str(args.work)
+        _say(f"Next (one cheap routing call per exam): llmgrader_exam split --work {work_arg} "
+             f"--exam {ids} --reroute")
+    return 1 if refused or report.failed else 0
 
 
 def cmd_status(args) -> int:
@@ -566,6 +658,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--inspect", default=None, metavar="OUT.json",
                    help="record the upload dialog's structure, names scrambled, for when Gradescope changes")
     p.set_defaults(fn=cmd_upload)
+
+    p = sub.add_parser("download", help="download students' original scans from the GS exam assignment, "
+                                        "in a browser you log in to, and strip them")
+    p.add_argument("--work", required=True)
+    p.add_argument("--exam", nargs="+", required=True, metavar="ID",
+                   help="anonymous ids or submission ids, e.g. --exam xed18e3")
+    p.add_argument("--export", default=None,
+                   help="the exam assignment's export directory; default: the one strip recorded")
+    p.add_argument("--assignment", default=None, metavar="URL",
+                   help="the exam assignment (the scans), https://www.gradescope.com/courses/<c>/assignments/<a>; "
+                        "default: from the export folder's name and the feedback assignment's course; "
+                        "saved in W/gradescope.json")
+    p.add_argument("--dry-run", action="store_true", help="print the submission pages; open no browser")
+    p.set_defaults(fn=cmd_download)
 
     p = sub.add_parser("status", help="how far the exam has got")
     p.add_argument("--work", required=True)

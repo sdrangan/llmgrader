@@ -44,6 +44,7 @@ llmgrader_exam grade --work W --sample 3 --question 1 [--stale]   # nested sampl
 llmgrader_exam card --work W --sample 3 --question 1   # cards.html: points lost first, pages embedded
 llmgrader_exam tally --work W --sample 3 --question 1  # who lost each rubric item: counts and ids, no evidence
 llmgrader_exam upload --work W --assignment <url> --dry-run   # Playwright; you log in; then --exam, all, --verify
+llmgrader_exam download --work W --exam xed18e3   # a scan the export printed blank: Download Original, then strip
 pytest tests/exams        # synthetic scans; no model calls
 
 # Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
@@ -318,6 +319,18 @@ the dialog's handlers and Upload then posts nothing. Wait with Playwright
 calls (`wait_for_url`, `wait_for_timeout`), never `time.sleep`: in the sync
 API `page.url` only updates during a Playwright call. Output is anonymous
 ids only.
+
+`download` (`gsdownload.py`) is its counterpart on the exam assignment: the
+bulk export is a printed web page and can print a page blank, so it opens
+`/courses/<c>/assignments/<a>/submissions/<id>` directly and clicks
+**Download Original**, a `<button>` that opens a tab on a short-lived S3
+link; the tab's address is fetched through the browser's own session
+(`context.request`) and the tab closed. A link or a direct download is
+handled too. Event handlers must be plain functions: Playwright rejects a
+builtin such as `list.append`. The original has none of the export's added pages, which is why
+`strip` finds those per file (`strip.added_pages`: the pages at each end
+with no image) rather than dropping a fixed count. `W/gradescope.json` holds
+both assignments' URLs and is merged, never rewritten.
 
 ### Agent skills
 
