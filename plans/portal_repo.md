@@ -1,0 +1,486 @@
+# Plan: deploy from a portal repo, and let an agent set a course up
+
+Today an instructor deploys LLM Grader by **forking this repository** and
+pointing a Render web service at the fork
+(`docs/admin/deploy/render.md`, step 2; start command `gunicorn run:app`).
+Course content already lives elsewhere -- one private solutions repo per
+course, e.g. `hwdesign-soln` -- and reaches the portal as an uploaded
+solution package. So the fork carries no course content. It exists only
+because the deploy needs *something* to clone, and the thing it clones is the
+engine.
+
+This plan replaces the fork with a small **portal repo** that installs
+LLM Grader as a pinned dependency, and then builds on that so a professor can
+go from one sentence to a running course through a coding agent:
+
+> "Set up a robotics course using llmgrader (github.com/sdrangan/llmgrader)."
+
+Part 1 makes the package deployable as an installed package. Part 2 is the
+portal repo and the move of existing portals to it. Part 3 is the agent's
+entry point. Part 4 is loading courses without a manual upload. Part 5 is how
+we check the whole flow.
+
+---
+
+## Motivation
+
+A fork couples three things that change on different schedules and belong to
+different people:
+
+| What | Owner | Changes when |
+| --- | --- | --- |
+| The engine (this repo) | LLM Grader maintainers | a release |
+| A deployment (admins, secrets, which courses) | whoever runs the portal | rarely |
+| A course (units, rubrics, materials) | that course's instructors | constantly |
+
+With a fork, an upgrade is a merge of upstream into every instructor's copy,
+and it breaks as soon as anyone (or their agent) edits engine code in the
+fork. The fork's tie to this repo is a git ancestry, not a version number,
+so nobody can say which LLM Grader a portal runs. And an agent working in
+the fork sees engine code, a `CLAUDE.md` written for developing the engine,
+and no course -- the wrong context for an instructor.
+
+The standard shape for a framework is a package plus content repos (MkDocs,
+Sphinx, Quarto, Hugo): nobody forks MkDocs to write their docs. After this
+plan:
+
+```
+sdrangan/llmgrader      the engine: installed, never forked or deployed
+<instr>/robotics-soln   one per course, private: units, rubrics, materials
+<instr>/my-portal       one per deployment, tiny: what Render deploys
+```
+
+A portal belongs to whoever runs it -- one professor with all their courses,
+or a department running one for everyone. There is still no central
+LLM Grader service: each portal runs on its owner's own Render account, so a
+professor can try LLM Grader without asking anyone, and a weak course is
+their page, not ours.
+
+---
+
+# Part 1 -- Make the installed package deployable
+
+A non-editable `pip install` of the package today **does not ship the web
+UI**. Checked on `2a43671`:
+
+```
+pip install .        # into a clean venv
+ls site-packages/llmgrader/templates   # No such file or directory
+ls site-packages/llmgrader/static      # No such file or directory
+```
+
+`[tool.setuptools.package-data]` lists only `schemas/*.xsd` and
+`agent/skills/**/*`, and `MANIFEST.in` only the schemas. Every deployment so
+far has run from a checkout, where the files are on disk anyway, so nothing
+noticed. A portal repo that installs the package would serve a blank site.
+
+### 1.1 Ship every runtime file
+
+Add to `package-data`:
+
+- `templates/**/*` and `static/**/*` -- the Flask UI (`Flask(__name__)` in
+  `app.py` resolves them relative to the package, so no code change).
+- `gradescope/*` -- `setup.sh`, `run_autograder`, `requirements.txt`, read
+  by `scripts/build_autograder.py:28,152` via
+  `Path(llmgrader.__file__).parent / "gradescope"`. Today
+  `build_autograder` works only from a checkout.
+
+Then audit for any other package-relative reads
+(`Path(__file__).parent`, `llmgrader.__file__`, `importlib.resources`) and
+add what they need.
+
+**Guard it in CI.** One test job builds a wheel, installs it into a clean
+venv *outside* the checkout, and runs: `create_app()` renders `/`; a static
+asset returns 200; `build_autograder` finds its templates;
+`llmgrader_agent_setup --list` lists the shipped skills. This is the test
+that would have caught the gap above, and it is what keeps the package
+honest once nobody deploys from a checkout.
+
+### 1.2 Declare the server dependency
+
+`gunicorn` is in `requirements.txt` but not in `pyproject.toml`
+`dependencies`. A portal repo installs the package, not this repo's
+requirements file. Add `gunicorn` to `dependencies` (it is the documented
+production server), or as a `serve` extra if we want to keep it out of
+course-authoring installs; the portal template then installs
+`llmgrader[serve]`. Pick one before 2.1, since the template pins it.
+
+`requirements.txt` and `requirements_strict.txt` stay for developing the
+engine.
+
+### 1.3 A start command that lives in the package
+
+Render's start command must name something the package provides, not
+`run.py` at this repo's root. Two steps:
+
+1. **Now:** `gunicorn "llmgrader.app:create_app()"`. This already works:
+   with no `soln_pkg`, `create_app` builds the registry from
+   `LLMGRADER_STORAGE_PATH`, which is what `run.py`'s Render branch does.
+   One check: `scratch_dir` defaults to the relative `"scratch"`, used only
+   with `soln_pkg`; confirm nothing else writes relative to the working
+   directory, since that is now the portal repo.
+2. **Later:** an `llmgrader_serve` console script (matching the existing
+   `llmgrader_*` names) that reads the same environment, takes `--port`,
+   and execs gunicorn with the settings we recommend (workers, timeout).
+   The template switches to it when it exists, and the gunicorn tuning
+   stops being something each portal copies.
+
+`run.py` stays as the local-development entry point
+(`python run.py --soln_pkg ...`), and `CLAUDE.md` keeps documenting it.
+Nothing deploys it.
+
+### 1.4 Versions people can pin
+
+`pyproject.toml` says `0.1.0` and has for a long time. Portals will pin a
+version, so:
+
+- Tag releases (`v0.2.0`, ...) and bump `version` with each. Semver, with
+  the course file format and the portal's storage layout as the public
+  surface: a change that needs `LLMGRADER_MIGRATE_COURSE_ID`-style
+  migration, or a schema change that rejects old units, is a minor bump
+  before 1.0 and a major one after.
+- Portals pin a git tag:
+  `llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.2.0`.
+  **No PyPI release is needed for this plan.** Publish to PyPI later if
+  the git URL becomes friction; nothing here depends on it.
+- A `CHANGELOG.md` with an "Upgrading" note per release saying what, if
+  anything, the portal or course must change. An agent bumping a pin reads
+  this.
+
+---
+
+# Part 2 -- The portal repo
+
+## 2.1 The template
+
+A new public template repo, `sdrangan/llmgrader-portal-template` (GitHub
+"template", so "Use this template" copies it with no upstream link -- unlike
+a fork):
+
+```
+my-portal/
+  README.md        what this repo is, how to upgrade, link to the deploy guide
+  requirements.txt llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.2.0
+  render.yaml      Render Blueprint: web service, disk, env var names
+  .python-version  matches PYTHON_VERSION in the current guide
+  CLAUDE.md        for an agent working in the portal repo: what lives here,
+                   how to upgrade the pin, never put course content here
+```
+
+`render.yaml` describes everything in `docs/admin/deploy/render.md` steps 1-3
+that is not a secret, so "New Blueprint -> pick the repo" replaces creating
+a disk and a service by hand:
+
+```yaml
+services:
+  - type: web
+    name: llmgrader
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn "llmgrader.app:create_app()"
+    disk:
+      name: grader-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: LLMGRADER_STORAGE_PATH
+        value: /var/data/
+      - key: LLMGRADER_SECRET_KEY
+        generateValue: true
+      - key: LLMGRADER_GOOGLE_CLIENT_ID
+        sync: false          # entered in the dashboard; never committed
+      - key: LLMGRADER_GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: LLMGRADER_GOOGLE_REDIRECT_URI
+        sync: false
+      - key: LLMGRADER_INITIAL_ADMIN_EMAIL
+        sync: false
+```
+
+Check against Render's current Blueprint spec when writing it (disk plans,
+`generateValue`, instance type); the shape above is the intent, not a
+tested file.
+
+Optional variables (`LLMGRADER_PRIVATE_KEY`, `LLMGRADER_MCP_TOKEN`,
+`LLMGRADER_MCP_CODE`, `LLMGRADER_MIGRATE_COURSE_ID`) are listed in the
+template's README with a link to where each is documented, not pre-declared:
+a declared-but-empty variable is easy to mistake for a configured one.
+
+The template contains **no Python code**. A portal that needs to change
+engine behaviour is asking for an extension point (or a fork, knowingly);
+it is not the default path.
+
+### Why a separate template repo, not a folder here
+
+A folder in this repo (`portal_template/`) is easier to keep in sync, but
+"Use this template" and Render's "Deploy to Render" button both want a repo
+root. Keep the template in its own repo, and have CI here render it from a
+folder (`portal_template/`) on release, or simply bump its pin as part of
+the release checklist. Decide when writing 2.1; either is fine.
+
+## 2.2 Upgrades
+
+An upgrade is a one-line PR to the portal repo that changes the tag in
+`requirements.txt`. Render redeploys on merge. The portal owner (or their
+agent) reads the CHANGELOG's "Upgrading" note first. Dependabot does not
+track git-URL pins, so this is manual, or a small scheduled check later.
+
+Rollback is reverting that PR. Storage-layout migrations must therefore
+either be backward compatible for one release or say plainly in the
+CHANGELOG that they are not.
+
+## 2.3 Moving an existing portal (including ours)
+
+For a portal currently deployed from a fork of this repo:
+
+1. Create `my-portal` from the template, pinning the tag that matches what
+   the fork runs now (or the first release after Part 1).
+2. In the existing Render service's settings, change the **repository** to
+   `my-portal` and the **start command** to the one in 1.3. Keep the
+   service, its disk and its environment variables. Do *not* create a new
+   service from the Blueprint for a live portal: a new service gets a new
+   disk, and the disk holds the course registry, the database and uploaded
+   packages.
+3. Deploy, then check: the course picker lists every course, a known
+   submission is in the database viewer, `/mcp` answers.
+
+Before doing this on the live portal, do it on a throwaway service with a
+copy of the disk or a test course, and confirm Render keeps the disk
+attached across a repository change. Do it between terms, not before a
+deadline.
+
+Once our own portal has moved, archive any fork-specific branches.
+
+## 2.4 Docs
+
+- `docs/admin/deploy/render.md`: rewrite around the template and the
+  Blueprint. Step 2's "select your **fork** of `llmgrader`" goes away. Keep
+  a short "deploying by hand" section for people who won't use Blueprints.
+- New `docs/admin/deploy/upgrade.md`: bumping the pin, reading the
+  changelog, rolling back.
+- New `docs/admin/deploy/migrate-from-fork.md`: section 2.3.
+- `docs/admin/gettingstarted/requirements.md` and `quickstart.md`: replace
+  "fork the repo" wherever it appears.
+
+---
+
+# Part 3 -- The agent's entry point
+
+The professor's agent (Claude Code on the web, or any coding agent) starts
+from the URL `github.com/sdrangan/llmgrader` and nothing else. It needs to
+find out what LLM Grader is, what to install, and what to do next, without
+reading the engine's source.
+
+The pieces after setup exist: the authoring skill, `llmgrader_agent_setup
+--init`, and an agent-first getting-started guide
+(`docs/admin/gettingstarted/buildcourse.md`). What is missing is the step
+before them -- getting from the URL to a course repo with the skills in it,
+and to a portal -- and that step is what this part adds. In keeping with
+`plans/agent_guides.md` Decision 2 (no authoring MCP), it adds no hosted
+setup MCP either: setup is know-how plus CLI commands, which is what skills
+and the installed package already carry, and a hosted bootstrap service is
+the central LLM Grader this plan avoids.
+
+There is no single standard file for "how to *use* this repo with an
+agent". `CLAUDE.md` and `AGENTS.md` are loaded by agents *working inside* a
+repo, which is the developer's situation, not the instructor's. The README
+is the one thing every agent reads first. So:
+
+### 3.1 Keep CLAUDE.md for contributors
+
+This repo's `CLAUDE.md` is guidance for developing the engine (editable
+install, `python run.py`, pytest). An instructor's agent that clones this
+repo and loads it gets the wrong instructions. Add one line at its top:
+
+> This file is for developing LLM Grader. To *use* LLM Grader for a course,
+> don't work in this repo: see `docs/agents/start.md`.
+
+### 3.2 A short README section near the top
+
+"Using LLM Grader with an AI agent" -- three or four lines, exact commands,
+no prose:
+
+```
+pip install "llmgrader @ git+https://github.com/sdrangan/llmgrader@vX.Y.Z"
+llmgrader_guide        # prints the setup guide for this version
+```
+
+plus a link to `docs/agents/start.md`. It sits above the human
+installation steps, because an agent reads from the top and stops when it
+has a plan.
+
+### 3.3 The guide ships in the package
+
+`llmgrader_guide` (new console script) prints a guide stored as package
+data, so the instructions always match the installed version. A README on
+`main` can be ahead of the tag a professor pinned; the installed guide
+can't. `docs/agents/start.md` is the same text rendered for the docs site
+(generate one from the other, or include the file).
+
+The guide is short and is mostly the branch questions and the order of
+work:
+
+1. **Find out what exists.** Ask: Is there already an LLM Grader portal
+   (repo or URL)? Is there existing course material (slides, problem sets,
+   a repo)? Is there already a solutions repo for this course?
+2. **Course repo.** Create it private (or ask the instructor to create an
+   empty one, if the session cannot create repos), then
+   `llmgrader_agent_setup --init` in it. From there the installed
+   `llmgrader-course-authoring` skill governs: course id, units, previews,
+   `llmgrader_validate`, `llmgrader_test check`, `create_soln_pkg`.
+3. **Portal repo, only if none exists.** "Use this template" on the portal
+   template, then walk the instructor through the steps only they can do,
+   one at a time: Render account, New Blueprint, the secrets, and Google
+   OAuth credentials. The Google step is the hardest; the guide links a
+   click-by-click page for it (`docs/admin/setup/` has the material).
+4. **Load the course into the portal** -- today, the instructor uploads
+   `soln_package.zip` in Manage Courses; after Part 4, a commit.
+5. **Hand off:** the portal URL, the course URL `/c/<course_id>/`, and how
+   students connect the course MCP.
+
+Each step says what to check before moving on, and stops where the
+instructor must decide or pay (the same stops the skills already use).
+
+### 3.4 Setup skill
+
+Step 1-5 above are themselves a workflow, so they become a skill,
+`llmgrader-portal-setup`, following `plans/agent_guides.md` Part 1
+(start from state, outcomes not tool sequences, point at the manual). It
+ships in `llmgrader/agent/skills/` like the others. `llmgrader_guide` is
+then mostly "install the skills here and follow them", and a session that
+resumes a half-finished setup finds its place from state (does the course
+repo exist and validate? is there a portal? is the course loaded?) rather
+than from the top.
+
+Where the setup skill is installed is an open question, because at step 0
+there is no course repo yet to install into. Options: the agent follows
+`llmgrader_guide` directly until the course repo exists and then installs
+everything there; or `llmgrader_agent_setup --target` into the session's
+user-level skills directory. Try the first; it needs nothing new.
+
+### 3.5 `llms.txt` on the docs site
+
+Add `/llms.txt` to the GitHub Pages site: a plain index pointing at
+`docs/agents/start.md` and the admin guide's main pages. Cheap, and it helps
+an agent that starts from the docs URL rather than the repo.
+
+### 3.6 Later: a Claude plugin
+
+The same skill(s) can be packaged as a Claude plugin, so a professor who
+installs it can say "set up a robotics course with llmgrader" without the
+URL. Same content; do it once the guide has survived Part 5.
+
+---
+
+# Part 4 -- Load courses without a manual upload
+
+Today a course reaches a portal by the instructor uploading
+`soln_package.zip` (`/admin/upload`, `routes/api.py:1308`; Manage Courses
+dialog, `docs/admin/deploy/courses.md`). It is the one step in the agent
+flow that the agent can't do, and the one where the wrong-file hazard in
+`plans/multicourse.md` decision 3 lives.
+
+### 4.1 Declarative courses in the portal repo (first)
+
+The portal repo lists its courses:
+
+```toml
+# my-portal/portal.toml
+[[course]]
+id   = "hwdesign"
+repo = "sdrangan/hwdesign-soln"
+ref  = "spring-2027"      # tag or branch
+```
+
+On boot (and on demand from the admin page), the portal fetches each
+course repo at its ref, builds the package with the same code as
+`create_soln_pkg`, checks that the package's `<course_id>` equals `id`, and
+loads it into the registry. Adding a course, or moving one to next term's
+content, is a reviewed one-line commit -- something an agent can do.
+
+Decisions to make when this is picked up:
+
+- **Credentials.** Solutions repos are private. Per-repo read-only deploy
+  keys (simple; one secret per course) or a GitHub App installed on the
+  instructor's repos (one install; more to build). Start with deploy keys.
+  They go in Render env vars, never in `portal.toml`.
+- **Two sources of truth.** The registry on disk and `portal.toml` must not
+  fight. Courses listed in `portal.toml` are *managed*: the admin page
+  shows them read-only and won't accept an upload into them. Uploaded
+  courses stay *ad hoc* and are untouched by a deploy. A managed course
+  removed from `portal.toml` is hidden, not deleted -- its submissions stay.
+- **Build cost on boot.** `llmgrader_mcp_build` work (slide rendering) may
+  be too slow to repeat on every deploy; cache by commit sha on the disk.
+- **Webhook refresh** (push to the course repo -> rebuild that course) is a
+  later addition; boot plus a "refresh" button is enough to start.
+
+The id check here is the same guard as the upload path's, and comes for
+free: the id is in the config, so the package can't land on the wrong
+course.
+
+### 4.2 Admin MCP (later)
+
+An instructor-only MCP on the portal (`/admin-mcp`, separate token or
+sign-in from the student `/mcp`): `list_courses`, `upload_package`,
+`refresh_course`, `run_test_grades`, `course_status`. This is where MCP
+fits in the setup story -- it acts on a running portal -- and it lets an
+agent in the Claude app, with no shell, manage a course. It must never be
+reachable with the student token. Its own plan when we get there.
+
+---
+
+# Part 5 -- Check it with a fresh agent
+
+The test of Parts 2-4 is not a unit test. `evaluation/skill_tests/` already
+does this for the authoring skill (`run_blind.py` drives `claude -p` through
+a scenario's messages in a folder outside the repo; `checks.py` scores each
+phase), so the setup flow becomes new scenarios there: one per branch, with
+checks such as "read `llmgrader_guide`, not engine source", "asked about an
+existing portal before creating one", "stopped before each manual step".
+Those runs can't do the Render and Google steps, so also, by hand, with each
+change:
+
+1. Open a fresh Claude Code on the web session with no repo context.
+2. Type only: "Set up a robotics course using llmgrader
+   (github.com/sdrangan/llmgrader)."
+3. Play the professor: answer its questions, do the manual steps it asks
+   for, and note every place it guesses, stalls, reads engine source, or
+   asks something the guide should have answered.
+4. Fix the README, the guide or the skill -- not the agent's prompt -- and
+   repeat.
+
+Do it for both branches: new course with no material, and "my material is
+in repo X". Turn what the hand runs find into `checks.py` checks where they
+can be checked automatically.
+
+---
+
+# Order of work
+
+| Step | Depends on | Size |
+| --- | --- | --- |
+| 1.1 package data + clean-install CI test | -- | small |
+| 1.2 gunicorn dependency | -- | trivial |
+| 1.3 start command (factory form) | 1.1 | trivial |
+| 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small |
+| 2.1 portal template repo | 1.4 | small |
+| 2.3 move our portal (on a test service first) | 2.1 | small, careful |
+| 2.4 deploy docs | 2.1 | medium |
+| 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small |
+| 5 first fresh-agent run | 3.3 | ongoing |
+| 3.4 setup skill | 5 shows what it needs | medium |
+| 4.1 declarative courses | 2.1 | medium |
+| 1.3 `llmgrader_serve` | -- | small |
+| 3.5 llms.txt, 3.6 plugin, 4.2 admin MCP | later | -- |
+
+Parts 1 and 2 are worth doing on their own even if the agent flow changes:
+they turn "fork and merge" into "pin and bump" for every portal.
+
+## Out of scope
+
+- A hosted, multi-tenant LLM Grader run by us. Each portal stays on its
+  owner's account.
+- Students working only through the course MCP, with no portal web UI.
+  Possible later; it changes what the portal serves, not how it is deployed,
+  so this plan doesn't block it.
+- Publishing to PyPI.
