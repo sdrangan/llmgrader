@@ -51,9 +51,13 @@ Don't look at any of the scans to explain a refusal or warning. Overriding
 the found counts (`--scanner-lead`, `--scanner-trail`) is the instructor's
 call, once they have looked.
 
-When the instructor replaces one student's scan with a submission downloaded
-on its own, strip and split only that exam
-(`#2-strip-the-covers`, "Replacing one student's scan").
+When the instructor finds a page blank in the export that has writing on it
+in Gradescope, offer `llmgrader_exam download --work W --exam <id>`
+(`#2-strip-the-covers`, "Replacing one student's scan"). It is free, but a
+browser opens that the instructor may have to log in to, so say so first. It
+fetches the original, strips it and prints the `split --reroute` command:
+that split is a paid call, so stop before it as at stop 1. Report the
+download by submission and anonymous id only, and don't open the PDF.
 
 Running `strip` again is safe: every student keeps their anonymous id.
 
