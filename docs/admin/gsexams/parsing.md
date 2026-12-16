@@ -82,8 +82,8 @@ llmgrader_exam strip --export <export> --unit <unit> --template <template> --wor
 
 For each student, this writes:
 
-- `<work>/anon/<id>.pdf`, the scan without its cover sheet or the scanner's
-  extra pages;
+- `<work>/anon/<id>.pdf`, the scan without its cover sheet or the pages
+  Gradescope added;
 - a row in `<work>/private/roster_map.csv` mapping the anonymous id to the
   name, SID and email from the metadata.
 
@@ -97,11 +97,26 @@ Anonymized 26 of 26 scans into <work>\anon.
 The roster map is <work>\private\roster_map.csv: keep it private.
 ```
 
-**The scanner's extra pages.** Scans may come with one extra page at the
-front and one at the back (the Fall 2026 final's did), and `strip` drops one
-of each by default. If your
-scans differ, pass `--scanner-lead` and `--scanner-trail` with the right
-counts (0 for none).
+**Gradescope's added pages.** The bulk export prints each submission from
+a web page, which adds a summary page at the front and an empty page at the
+back. A submission downloaded on its own from Gradescope has neither. Every
+page of a scan is an image and neither added page is, so `strip` finds them
+in each PDF and the output says how many it dropped:
+
+```
+  Dropped 1 page(s) before and 1 after the scan: 25 scans
+  Dropped 0 page(s) before and 0 after the scan: 456438619
+```
+
+`--scanner-lead` and `--scanner-trail` set the counts by hand, for every PDF
+the run reads.
+
+**Replacing one student's scan.** The bulk export sometimes prints a page
+blank that has writing on it in Gradescope (the export is a web page printed
+before its images loaded). Download that submission on its own, put it in
+the export folder under the same `<submission>.pdf` name, keeping the old file
+somewhere else, and run `strip` and `split --reroute` with
+`--exam <submission>`. The student keeps their anonymous id.
 
 **How the cover is found.** The cover sheet is *found*, by matching each
 page against the template's cover. Everything up to and including it is

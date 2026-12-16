@@ -165,6 +165,12 @@ def cmd_strip(args) -> int:
                            scanner_lead=args.scanner_lead, scanner_trail=args.scanner_trail, exams=args.exam)
     refused = [r for r in results if r.anon_id is None]
     _say(f"Anonymized {len(results) - len(refused)} of {len(results)} scans into {work / 'anon'}.")
+    by_added: dict[tuple[int, int], list[str]] = {}
+    for r in results:
+        by_added.setdefault(r.added, []).append(r.submission)
+    for (front, back), subs in sorted(by_added.items(), key=lambda kv: -len(kv[1])):
+        which = f"{len(subs)} scans" if len(subs) > 3 else ", ".join(subs)
+        _say(f"  Dropped {front} page(s) before and {back} after the scan: {which}")
     for r in results:
         for note in r.problems:
             _say(f"  REFUSED {r.submission}: {note}")
@@ -457,8 +463,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pagemap", default=None, help="default: beside the template")
     p.add_argument("--print-id", default=None)
     p.add_argument("--work", required=True)
-    p.add_argument("--scanner-lead", type=int, default=1, help="pages the scanner adds at the front")
-    p.add_argument("--scanner-trail", type=int, default=1, help="pages the scanner adds at the back")
+    p.add_argument("--scanner-lead", type=int, default=None,
+                   help="pages to drop at the front; default: found in each PDF (Gradescope's "
+                        "summary page, which has no scanned image)")
+    p.add_argument("--scanner-trail", type=int, default=None,
+                   help="pages to drop at the back; default: found in each PDF")
     p.add_argument("--exam", nargs="+", default=None, metavar="ID",
                    help="only exams whose file name contains one of "
                         "these, e.g. --exam 124 568; default: all")

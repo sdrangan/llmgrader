@@ -10,7 +10,8 @@ Each scanned page is the template page rendered as an image, with:
 - scribbles standing in for handwriting on the answer pages, and sometimes on
   a back;
 - a slight rotation and shift, and a gray paper tone, as a scanner gives;
-- one page the scanner adds at the front and one at the back;
+- the pages the bulk export adds: a summary page in front, naming the student,
+  and an empty page at the back -- neither is an image;
 - optionally, a sheet of added paper (front and back) after a chosen page.
 
 The scribbles are not legible.  They test page routing, not grading; grading
@@ -44,7 +45,9 @@ class SyntheticStudent:
     added_sheet_after: list[int] = field(default_factory=list)
     rotation_deg: float = 0.6
     shift_px: tuple[int, int] = (4, -3)
-    scanner_pages: tuple[int, int] = (1, 1)
+    #: Pages the bulk export adds around the scan: a summary page in front,
+    #: an empty one at the back.  (0, 0): the submission downloaded on its own.
+    added_pages: tuple[int, int] = (1, 1)
     #: Printed shrunk to fit (a printer's "fit to page"): 0.92 is what a real
     #: final's scans showed.
     print_scale: float = 1.0
@@ -135,23 +138,20 @@ def build_scan(template_pdf: str | Path, student: SyntheticStudent, *, seed: int
                 _scribble(ImageDraw.Draw(extra), (int(w * 0.1), int(h * 0.1), int(w * 0.9), int(h * 0.7)), rng)
                 images.append(extra)
 
-    lead, trail = student.scanner_pages
-    for _ in range(lead):
-        sep = _blank(size)
-        ImageDraw.Draw(sep).rectangle((20, 20, size[0] // 3, 60), fill=0)
-        images.insert(0, sep)
-    for _ in range(trail):
-        sep = _blank(size)
-        ImageDraw.Draw(sep).rectangle((20, size[1] - 60, size[0] // 3, size[1] - 20), fill=0)
-        images.append(sep)
-
     out = pymupdf.open()
     width_pt, height_pt = (595.0, 842.0) if student.a4 else (src[0].rect.width, src[0].rect.height)
+    lead, trail = student.added_pages
+    for _ in range(lead):
+        # Gradescope's summary page: text, no image, and the student's name on it.
+        page = out.new_page(width=width_pt, height=height_pt)
+        page.insert_text((72, 72), f"Ungraded Final  Student {student.name}  Total Points - / 100 pts")
     for img in images:
         buf = io.BytesIO()
         _scan_image(img, student, rng).save(buf, format="PNG")
         page = out.new_page(width=width_pt, height=height_pt)
         page.insert_image(page.rect, stream=buf.getvalue())
+    for _ in range(trail):
+        out.new_page(width=width_pt, height=height_pt)         # the empty last page
     src.close()
     return out
 
