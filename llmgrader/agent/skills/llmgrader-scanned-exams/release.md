@@ -139,3 +139,5 @@ Gradescope stay the instructor's
 A grade changed after release (`grade --regrade`) means releasing that
 student again (`release --exam <ids>`) and uploading the new zip
 (`upload --exam <ids>`, then `--verify`): stops 3, 7 and 8 again.
+`release --exam` updates only those students' rows of `scores.csv` and
+keeps everyone else's, so `--verify` still checks the whole class.

@@ -23,7 +23,9 @@ classmate's account.
 A student with a question not graded, or not split, is refused, by anonymous
 id in the command's output (names appear only in the files written here):
 releasing part of an exam would show a score that is not the student's.
-``feedback/scores.csv`` lists every released total for the gradebook.
+``feedback/scores.csv`` lists every released total for the gradebook.  A
+release of some exams only (``--exam``) updates those students' rows in it
+and keeps the rest.
 """
 
 from __future__ import annotations
@@ -136,11 +138,33 @@ def release_all(work: WorkDir, unit, page_map: PageMap, *, private_key: str | No
                 if q.pdf:
                     z.write(split_path.parent / q.pdf, f"pages/{q.pdf}")
 
-    with (work.feedback / "scores.csv").open("w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(["name", "sid", "netid", "total", "max", "zip", "problems"])
-        for r in released:
-            writer.writerow([r.name, r.sid, r.netid, f"{r.total:g}" if r.zip_path else "",
-                             f"{r.max_total:g}" if r.zip_path else "",
-                             r.zip_path.name if r.zip_path else "", "; ".join(r.problems)])
+    write_scores(work.feedback / "scores.csv", released, merge=bool(only))
     return released
+
+
+SCORES_COLUMNS = ["name", "sid", "netid", "total", "max", "zip", "problems"]
+
+
+def _score_row(r: Released) -> list[str]:
+    return [r.name, r.sid, r.netid, f"{r.total:g}" if r.zip_path else "",
+            f"{r.max_total:g}" if r.zip_path else "",
+            r.zip_path.name if r.zip_path else "", "; ".join(r.problems)]
+
+
+def write_scores(path: Path, released: list[Released], *, merge: bool) -> None:
+    """Write ``scores.csv``.  With *merge* (a release of some exams only), the
+    released students' rows replace theirs in the file already there, in
+    place, and every other row is kept: ``upload --verify`` checks every
+    student against this file, so a one-student rerelease must not drop the
+    rest.  A student new to the file is appended."""
+    rows: dict[str, list[str]] = {}
+    if merge and path.exists():
+        with path.open(newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                rows[row["sid"]] = [row.get(c) or "" for c in SCORES_COLUMNS]
+    for r in released:
+        rows[r.sid] = _score_row(r)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(SCORES_COLUMNS)
+        writer.writerows(rows.values())

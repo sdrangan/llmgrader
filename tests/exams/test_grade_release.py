@@ -171,6 +171,41 @@ def test_release_writes_one_signed_submission_per_student(released, keys) -> Non
     assert (work.feedback / "scores.csv").read_text(encoding="utf-8").count("\n") == 5
 
 
+def _scores(work) -> list[dict]:
+    import csv
+
+    with (work.feedback / "scores.csv").open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def test_releasing_one_exam_keeps_every_other_students_score(released, unit_questions, page_map,
+                                                             tmp_path) -> None:
+    """A rerelease after a regrade or a rescan: ``upload --verify`` checks every
+    student against scores.csv, so the others' rows must stay."""
+    work, _ = released
+    from llmgrader.exams.workdir import WorkDir
+
+    copy = WorkDir(tmp_path / "w")
+    shutil.copytree(work.root, copy.root)
+    before = _scores(copy)
+    assert len(before) == len(copy.read_roster()) == 4
+
+    one = copy.read_roster()[1]
+    path = copy.grades / f"{one.anon_id}.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["questions"]["1"]["grade"]["points"] = 3.0
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    out = release_all(copy, unit_questions, page_map, private_key=None, only=[one.anon_id])
+    assert [r.anon_id for r in out] == [one.anon_id]
+    after = _scores(copy)
+    assert [r["sid"] for r in after] == [r["sid"] for r in before]          # same rows, same order
+    changed = [(b, a) for b, a in zip(before, after) if b != a]
+    assert len(changed) == 1 and changed[0][1]["sid"] == one.sid
+    expected = sum(float(q["grade"]["points"]) for q in data["questions"].values())
+    assert float(changed[0][1]["total"]) == expected != float(changed[0][0]["total"])
+
+
 def test_zip_name_is_first_last_netid() -> None:
     assert zip_name("Jane Doe", "N123", "jd1234@nyu.edu") == "jane_doe_jd1234_submission.zip"
     assert zip_name("Mary-Ann O'Neil", "N123", "MO99@NYU.EDU") == "mary_ann_o_neil_mo99_submission.zip"
