@@ -11,8 +11,10 @@ exclude:
   # Site-specific exclusions
   - plans
   - tests/fixtures
-  # Markdown that is not documentation: the agent skills and the mock-scan notes
+  # Markdown that is not documentation: the agent skills, their blind tests and
+  # the mock-scan notes
   - llmgrader
+  - evaluation
   - example_repo
   - CLAUDE.md
   # Jekyll's defaults, restored -- setting `exclude` replaces them
