@@ -490,9 +490,18 @@ by hand as part of each release; it was checked from a clean venv with three
 courses (gunicorn itself not run: Windows). Our portal repo is
 `sdrangan/rangan-portal`, without `render.yaml`, since a Blueprint whose
 service name matches an existing service applies itself to that service.
-Next is 2.3. The move of our own portal (2.3) starts with a database
-backup and is tried on a throwaway Render service first; nothing has been
-changed on Render yet.
+Our own portal moved (2.3) on 2026-12-24: the live `llmgrader` service now
+builds from `rangan-portal` with start command
+`gunicorn --timeout 120 "llmgrader.app:create_app()"` (keep `--timeout 120`:
+the template and guide had dropped it). Backed up first (SQLite backup,
+integrity checked, downloaded over `scp`, kept outside every repo), then
+rehearsed on a throwaway service with two courses: start command first,
+repository second, and Render kept the disk across the repository change.
+On the live service the submission count matched the backup's exactly and
+both courses and `/mcp` served unchanged. A merge to `main` here no longer
+deploys anything; a pin bump in the portal repo does. Next: 2.4 docs (which
+must carry `--timeout 120` and the warning that a Blueprint name matching a
+running service applies itself to it).
 
 | Step | Depends on | Size | Status |
 | --- | --- | --- | --- |
@@ -501,7 +510,7 @@ changed on Render yet.
 | 1.3 start command (factory form) | 1.1 | trivial | done |
 | 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small | done (`v0.2.0`, PR 79) |
 | 2.1 portal template repo | 1.4 | small | done: `sdrangan/llmgrader-portal-template`; our portal is `sdrangan/rangan-portal` (private, no `render.yaml`) |
-| 2.3 move our portal (on a test service first) | 2.1 | small, careful | to do |
+| 2.3 move our portal (on a test service first) | 2.1 | small, careful | done 2026-12-24; throwaway service still to delete |
 | 2.4 deploy docs | 2.1 | medium | to do |
 | 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | to do |
 | 4 first fresh-agent run | 3.3 | ongoing | to do |
