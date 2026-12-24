@@ -20,6 +20,9 @@ pytest tests/services/test_unit_parser.py::test_validate_unit_file_accepts_demo_
 # Run the Playwright UI suite
 pytest tests/ui/ --browser chromium
 
+# Check a plain install outside the checkout (CI's installed-package job; needs [serve])
+<clean venv>/bin/python -I tests/packaging/check_installed.py --checkout .
+
 # Run the live model tests -- real OpenAI calls, ~$0.08 a run
 LLMGRADER_RUN_LIVE_TESTS=1 OPENAI_API_KEY=... pytest tests/live -m live
 
@@ -65,6 +68,15 @@ llmgrader_answer example_repo/unit1/calculus.xml --out ai_answers.xml
 ## Architecture
 
 LLM Grader is a Flask web application that grades engineering submissions using LLMs (OpenAI). It also serves a course MCP to students, and ships agent skills for instructors.
+
+### Packaging
+
+Portals run an **installed** package with `gunicorn
+"llmgrader.app:create_app()"`, not a checkout (`plans/portal_repo.md`);
+`run.py` is for local development. A new kind of non-Python file under
+`llmgrader/` must be listed in `package-data` in `pyproject.toml`, or it works
+here and is missing from every portal. Record what a release asks of portals
+and courses under "Upgrading" in `CHANGELOG.md`.
 
 ### Grading flow
 

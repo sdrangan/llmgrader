@@ -66,7 +66,7 @@ pip install -r requirements.txt
 
 **Start Command:**  
 ```
-gunicorn run:app
+gunicorn "llmgrader.app:create_app()"
 ```
 
 Grading now runs as a background job with polling, so long grade operations no longer
