@@ -4,6 +4,12 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## Unreleased
+
+- `llmgrader_env_vars` also reports the course MCP variables
+  (`LLMGRADER_MCP_ENABLED`, `LLMGRADER_MCP_TOKEN`, masked, and
+  `LLMGRADER_MCP_CODE`).
+
 ## 0.2.0
 
 - A plain `pip install` now includes the web UI and the Gradescope autograder
