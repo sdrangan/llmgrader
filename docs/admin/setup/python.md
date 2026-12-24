@@ -12,48 +12,29 @@ LLM Grader is packaged as a normal Python project. The package contains:
 - the Flask web application used by the grading portal
 - the XML/schema assets needed by the app
 - command-line utilities for course-package creation and autograder packaging
+- the agent skills that `llmgrader_agent_setup` installs into a course repo
 
-At a minimum, you can install it like any other Python package. In practice,
-this repository also includes `requirements.txt` and `requirements-dev.txt` for
-the broader runtime and development stacks used by the project.
+## Which Install Do You Need?
 
-## Recommended Setup Steps
+How you get LLM Grader depends on what you are doing. None of them involves
+forking the `llmgrader` repository.
 
-1. Install Python 3.12 or a nearby compatible version.
-2. Fork the repository on GitHub.
-3. Clone your fork locally.
-4. Create a virtual environment.
-5. Activate that environment.
-6. Install the package.
+| You want to | Do this |
+| --- | --- |
+| Author a course, run it on your laptop | Clone `llmgrader` and install it: [below](#clone-and-install) |
+| Develop LLM Grader itself | The same, with an editable install; see the [developer's guide](../../developer/) |
+| Run a public portal | Nothing on your machine. A portal repo made from a template pins a release, and Render installs it: see [Deploying on Render](../deploy/render.md) |
 
-
-
-### Fork and Clone the Repository
-
-The main LLM grader repo is located at:
-
-```bash
-https://github.com/sdrangan/llmgrader
-```
-
-You should fork this repository rather than only cloning the main project repo.
-That gives you an independent GitHub copy that you can later connect to Render
-for your own deployment.
-
-On GitHub, use the **Fork** button to create your own copy of the repository.
-Then clone your fork to your local machine:
-
-```bash
-git clone <https://github.com/<your-github-user>/llmgrader.git>
-cd llmgrader
-```
+A clone gives you the example course and `run.py`, the local launcher. A
+deployed portal never uses either: Render installs the release named in the
+portal repo's `requirements.txt`.
 
 ## Create and Activate a Virtual Environment
 
 A virtual environment is an isolated Python workspace for one project. It lets
 you install this project's packages without affecting other Python projects or
-your system-wide Python installation. In this guide, the virtual environment
-will live in a local `.venv` folder inside your cloned repository.
+your system-wide Python installation. Install Python 3.12 or a nearby
+compatible version first.
 
 ### Windows PowerShell
 
@@ -74,61 +55,44 @@ source .venv/bin/activate
 
 Once the environment is active, your shell prompt usually shows the venv name.
 
-## Choose an Installation Mode
+## Clone and Install
 
-At this point you should be in the repository root with your virtual
-environment activated. Now choose one of the installation methods below.
-
-If you are not already in the directory you cloned from your fork, change into
-it now:
+Clone the main repository directly -- no fork:
 
 ```bash
+git clone https://github.com/sdrangan/llmgrader.git
 cd llmgrader
 ```
 
+Create and activate the virtual environment inside it, as above, then choose
+an installation mode.
+
+### Editable Installation (recommended)
+
+```bash
+pip install -e .
+```
+
+The `-e` flag means editable mode. Your environment points at the working
+copy, so a `git pull` takes effect without reinstalling. This is the usual
+choice for authoring, and the only sensible one for developing LLM Grader.
+
 ### Standard Installation
 
-Use this when you want to run the app or the packaging utilities without editing the source code itself.
-
 ```bash
 pip install .
 ```
 
-This copies a normal installed version of the package into your environment.
-If you later change the source tree, you will need to run the install command
+This copies an installed version of the package into your environment. If you
+later pull or change the source tree, you will need to run the install command
 again.
 
-### Editable Installation
+### Optional extras
 
-Use this when you are actively developing or debugging LLM Grader -- see the [developer's guide](../../developer/).
-
-```bash
-pip install -e .
-```
-
-The `-e` flag means editable mode. Your environment points at the working copy
-of the repository, so Python sees your local code changes immediately.
-
-For most contributors, this is the more convenient choice.
-
-## Install the Package
-
-### Minimal package install
-
-Install just the Python package metadata and its declared package dependencies:
-
-```bash
-pip install -e .
-```
-
-or, if you do not want editable mode:
-
-```bash
-pip install .
-```
-
-This is the cleanest packaging-oriented install path.
-
+- `pip install -e ".[exams]"` adds what the
+  [scanned-exam pipeline](../gsexams/) needs.
+- `pip install -e ".[serve]"` adds gunicorn, the production server. You need it
+  only to try the portal's start command locally; `run.py` does not use it.
 
 ## Verifying the Installation
 
@@ -145,7 +109,7 @@ If both commands work, the package is installed correctly enough to continue.
 
 You usually need to reinstall only in these cases:
 
-- you used `pip install .` and then changed source files
+- you used `pip install .` and then changed or pulled source files
 - you changed package metadata or dependencies
 - you switched to a fresh virtual environment
 
@@ -155,10 +119,6 @@ reinstall.
 ## Troubleshooting
 
 - If `python` points to the wrong interpreter, verify the virtual environment is
-	activated.
-- If an import fails even after `pip install -e .`, check whether you also need
-	the broader dependencies from `requirements.txt`.
+  activated.
 - If the app starts but login or grading features fail, make sure you have also
-	configured the required environment variables and API keys.
-
-
+  configured the required environment variables and API keys.

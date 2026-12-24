@@ -20,9 +20,15 @@ You should now be able to see the course on your browser.
 
 # Deploying on Render
 
-Once you are ready to deploy the grader on a public render portal follow the following instructions:
+A public portal is deployed from a small **portal repo** of your own, created
+from the template
+[`sdrangan/llmgrader-portal-template`](https://github.com/sdrangan/llmgrader-portal-template).
+It pins an LLM Grader release; you never fork or deploy the `llmgrader`
+repository itself.
 
-
-- [Deploying on render](./render.md)
+- [Deploying on Render](./render.md)
 - [Google sign-in and admin access](../setup/oauth.md)
 - [Serving several courses from one portal](./courses.md)
+- [Upgrading a portal](./upgrade.md)
+- [Moving a portal off a fork](./migrate-from-fork.md), for a portal deployed
+  from a fork of `llmgrader` before release 0.2

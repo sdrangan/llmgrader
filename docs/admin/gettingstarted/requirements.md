@@ -12,9 +12,10 @@ how little you actually need -- and, just as important, what you do *not* need.
 
 ## To Start Authoring
 
-- **A GitHub account.**  You will fork the
-  [llmgrader repository](https://github.com/sdrangan/llmgrader) and keep your own
-  course material in a repository of your own.  A free personal account is enough.
+- **A GitHub account.**  You keep your course material in a private
+  repository of your own, and install LLM Grader from the
+  [llmgrader repository](https://github.com/sdrangan/llmgrader) -- you do not
+  fork it.  A free personal account is enough.
 - **A laptop -- any laptop.**  You do *not* need a server, a GPU, or a powerful
   machine.  Windows, macOS, and Linux are all fine.  All of the heavy lifting is
   done by the model provider's API, not by your computer.
@@ -49,8 +50,9 @@ how little you actually need -- and, just as important, what you do *not* need.
 None of these are needed while you are authoring and testing on your own machine.
 
 - **A [Render](https://render.com/) account.**  Render builds and hosts the app
-  directly from your GitHub fork, with a persistent disk for course packages.
-  You create the account by linking it to GitHub.  See
+  from a small portal repo you create from our template, which pins an
+  LLM Grader release, with a persistent disk for course packages and
+  submissions.  You create the account by linking it to GitHub.  See
   [Deploying on Render](../deploy/render.md).
 - **A Google Cloud project with OAuth 2.0 credentials.**  Sign-in and admin
   access use Google OAuth.  A normal Google account is enough to create the

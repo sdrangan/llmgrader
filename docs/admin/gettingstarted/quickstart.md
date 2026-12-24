@@ -16,17 +16,19 @@ You need [a GitHub account, Python 3.12, and an OpenAI API key](./requirements.m
 
 ---
 
-## 1. Fork and Clone
+## 1. Clone the Repository
 
-Fork <https://github.com/sdrangan/llmgrader> on GitHub, then clone your fork:
+Clone LLM Grader to get the example course and the local launcher:
 
 ```bash
-git clone https://github.com/<your-github-user>/llmgrader.git
+git clone https://github.com/sdrangan/llmgrader.git
 cd llmgrader
 ```
 
-Forking now (rather than cloning the upstream repo directly) saves you a step
-later if you decide to deploy on Render.
+A plain clone is all you need. You don't fork it, now or later: your own
+course goes in a repository of its own, and a public portal is deployed from
+a small portal repo made from a template (see
+[Deploying on Render](../deploy/render.md)).
 
 ## 2. Create a Virtual Environment
 
