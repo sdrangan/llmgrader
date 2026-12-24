@@ -484,9 +484,13 @@ reachable with the student token. Its own plan when we get there.
 
 # Order of work
 
-**Next (as of 2026-12-24):** tag `v0.2.0` on `main` (and drop "(unreleased)"
-from its `CHANGELOG.md` heading first), then the portal template repo (2.1),
-which pins that tag. The move of our own portal (2.3) starts with a database
+**Next (as of 2026-12-24):** `v0.2.0` is tagged. The portal template (2.1)
+is `sdrangan/llmgrader-portal-template`, a separate repo whose pin is bumped
+by hand as part of each release; it was checked from a clean venv with three
+courses (gunicorn itself not run: Windows). Our portal repo is
+`sdrangan/rangan-portal`, without `render.yaml`, since a Blueprint whose
+service name matches an existing service applies itself to that service.
+Next is 2.3. The move of our own portal (2.3) starts with a database
 backup and is tried on a throwaway Render service first; nothing has been
 changed on Render yet.
 
@@ -495,8 +499,8 @@ changed on Render yet.
 | 1.1 package data + clean-install CI test | -- | small | done |
 | 1.2 gunicorn dependency | -- | trivial | done |
 | 1.3 start command (factory form) | 1.1 | trivial | done |
-| 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small | changelog done; tag to do |
-| 2.1 portal template repo | 1.4 | small | to do |
+| 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small | done (`v0.2.0`, PR 79) |
+| 2.1 portal template repo | 1.4 | small | done: `sdrangan/llmgrader-portal-template`; our portal is `sdrangan/rangan-portal` (private, no `render.yaml`) |
 | 2.3 move our portal (on a test service first) | 2.1 | small, careful | to do |
 | 2.4 deploy docs | 2.1 | medium | to do |
 | 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | to do |
