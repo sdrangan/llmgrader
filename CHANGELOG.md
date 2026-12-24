@@ -4,7 +4,7 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
 - A plain `pip install` now includes the web UI and the Gradescope autograder
   templates. Before, a portal ran only from a checkout of this repository.
