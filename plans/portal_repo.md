@@ -60,6 +60,9 @@ their page, not ours.
 
 # Part 1 -- Make the installed package deployable
 
+*Status: done, except the `v0.2.0` tag (1.4) and `llmgrader_serve` (1.3 step
+2). The guard in 1.1 is `tests/packaging/check_installed.py`.*
+
 A non-editable `pip install` of the package today **does not ship the web
 UI**. Checked on `2a43671`:
 
@@ -100,10 +103,8 @@ honest once nobody deploys from a checkout.
 
 `gunicorn` is in `requirements.txt` but not in `pyproject.toml`
 `dependencies`. A portal repo installs the package, not this repo's
-requirements file. Add `gunicorn` to `dependencies` (it is the documented
-production server), or as a `serve` extra if we want to keep it out of
-course-authoring installs; the portal template then installs
-`llmgrader[serve]`. Pick one before 2.1, since the template pins it.
+requirements file. **Decided: a `serve` extra**, which keeps it out of
+course-authoring installs; the portal template installs `llmgrader[serve]`.
 
 `requirements.txt` and `requirements_strict.txt` stay for developing the
 engine.
@@ -116,9 +117,9 @@ Render's start command must name something the package provides, not
 1. **Now:** `gunicorn "llmgrader.app:create_app()"`. This already works:
    with no `soln_pkg`, `create_app` builds the registry from
    `LLMGRADER_STORAGE_PATH`, which is what `run.py`'s Render branch does.
-   One check: `scratch_dir` defaults to the relative `"scratch"`, used only
-   with `soln_pkg`; confirm nothing else writes relative to the working
-   directory, since that is now the portal repo.
+   `scratch_dir` defaults to the relative `"scratch"`, used only with
+   `soln_pkg`. Nothing else writes to the working directory when
+   `LLMGRADER_STORAGE_PATH` is set; the clean-install check asserts it.
 2. **Later:** an `llmgrader_serve` console script (matching the existing
    `llmgrader_*` names) that reads the same environment, takes `--port`,
    and execs gunicorn with the settings we recommend (workers, timeout).
@@ -233,16 +234,42 @@ CHANGELOG that they are not.
 
 For a portal currently deployed from a fork of this repo:
 
-1. Create `my-portal` from the template, pinning the tag that matches what
+The database is on the disk (`/var/data/db/llmgrader.db`), not in the repo,
+and the disk belongs to the service. So the submissions survive as long as
+the service does: the move changes what the service deploys and touches
+nothing it stores. Checked locally by running a checkout with
+`gunicorn run:app`, then the installed package with the new start command, on
+one storage directory: the submission rows and `courses.json` were unchanged.
+
+1. **Back up first, and keep the copy off Render.** In the service's Shell:
+
+   ```bash
+   cd /var/data && python3 -c 'import sqlite3; sqlite3.connect("db/llmgrader.db").backup(sqlite3.connect("db/backup-before-move.db"))'
+   ```
+
+   This is SQLite's own backup, safe while the portal is running; copying the
+   live file is not. Check it with `PRAGMA integrity_check` and a row count,
+   then download it (Render documents `scp` for this), along with `courses/`,
+   `pref/` and `soln_images/`. Student work: keep it out of every repo.
+   Render's daily disk snapshots are a second line, not the first: Render
+   advises against restoring a database from one.
+2. Create `my-portal` from the template, pinning the tag that matches what
    the fork runs now (or the first release after Part 1).
-2. In the existing Render service's settings, change the **repository** to
-   `my-portal` and the **start command** to the one in 1.3. Keep the
-   service, its disk and its environment variables. Do *not* create a new
-   service from the Blueprint for a live portal: a new service gets a new
-   disk, and the disk holds the course registry, the database and uploaded
-   packages.
-3. Deploy, then check: the course picker lists every course, a known
-   submission is in the database viewer, `/mcp` answers.
+3. In the existing service's settings, change the **start command** to the
+   one in 1.3 and deploy, still from the fork. It works from a checkout too.
+   It goes first because changing the repository deploys at once, and
+   `run:app` does not exist in the portal repo.
+4. In the same service, change the **repository** to `my-portal`. Keep the
+   service, its disk and its environment variables, `LLMGRADER_STORAGE_PATH`
+   above all. Do *not* create a new service from the Blueprint for a live
+   portal: a new service gets a new, empty disk. Do not delete the old
+   service or its disk.
+5. Check: the course picker lists every course, the row count matches the
+   backup's, a known submission is in the database viewer, `/mcp` answers.
+   To go back, point the service at the fork again.
+
+Course repos do not move. They are already separate, and the portal holds
+only the packages uploaded from them.
 
 Before doing this on the live portal, do it on a throwaway service with a
 copy of the disk or a test course, and confirm Render keeps the disk
@@ -457,21 +484,27 @@ reachable with the student token. Its own plan when we get there.
 
 # Order of work
 
-| Step | Depends on | Size |
-| --- | --- | --- |
-| 1.1 package data + clean-install CI test | -- | small |
-| 1.2 gunicorn dependency | -- | trivial |
-| 1.3 start command (factory form) | 1.1 | trivial |
-| 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small |
-| 2.1 portal template repo | 1.4 | small |
-| 2.3 move our portal (on a test service first) | 2.1 | small, careful |
-| 2.4 deploy docs | 2.1 | medium |
-| 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small |
-| 4 first fresh-agent run | 3.3 | ongoing |
-| 3.4 setup skill | 4 shows what it needs | medium |
-| 5.1 declarative courses | 2.1 | medium |
-| 1.3 `llmgrader_serve` | -- | small |
-| 3.5 llms.txt, 3.6 plugin, 5.2 admin MCP | later | -- |
+**Next (as of 2026-12-24):** tag `v0.2.0` on `main` (and drop "(unreleased)"
+from its `CHANGELOG.md` heading first), then the portal template repo (2.1),
+which pins that tag. The move of our own portal (2.3) starts with a database
+backup and is tried on a throwaway Render service first; nothing has been
+changed on Render yet.
+
+| Step | Depends on | Size | Status |
+| --- | --- | --- | --- |
+| 1.1 package data + clean-install CI test | -- | small | done |
+| 1.2 gunicorn dependency | -- | trivial | done |
+| 1.3 start command (factory form) | 1.1 | trivial | done |
+| 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small | changelog done; tag to do |
+| 2.1 portal template repo | 1.4 | small | to do |
+| 2.3 move our portal (on a test service first) | 2.1 | small, careful | to do |
+| 2.4 deploy docs | 2.1 | medium | to do |
+| 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | to do |
+| 4 first fresh-agent run | 3.3 | ongoing | to do |
+| 3.4 setup skill | 4 shows what it needs | medium | to do |
+| 5.1 declarative courses | 2.1 | medium | to do |
+| 1.3 `llmgrader_serve` | -- | small | to do |
+| 3.5 llms.txt, 3.6 plugin, 5.2 admin MCP | later | -- | to do |
 
 Parts 1 and 2 are worth doing on their own even if the agent flow changes:
 they turn "fork and merge" into "pin and bump" for every portal.

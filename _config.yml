@@ -17,6 +17,7 @@ exclude:
   - evaluation
   - example_repo
   - CLAUDE.md
+  - CHANGELOG.md
   # Jekyll's defaults, restored -- setting `exclude` replaces them
   - .sass-cache/
   - .jekyll-cache/

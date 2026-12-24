@@ -24,3 +24,27 @@ jobs:
 
       - name: Run unit tests
         run: pytest --ignore=tests/ui -v
+
+  # Portals install the package instead of running a checkout, so check what a
+  # plain install contains: no -e, and run from outside the repository.
+  installed-package:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Build the wheel and install it into a clean venv
+        run: |
+          pip wheel --no-deps -w "$RUNNER_TEMP/dist" .
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install "$(ls "$RUNNER_TEMP"/dist/llmgrader-*.whl)[serve]"
+
+      - name: Check the installed package
+        working-directory: ${{ runner.temp }}
+        run: venv/bin/python -I "$GITHUB_WORKSPACE/tests/packaging/check_installed.py" --checkout "$GITHUB_WORKSPACE"

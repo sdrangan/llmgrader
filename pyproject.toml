@@ -1,6 +1,6 @@
 [project]
 name = "llmgrader"
-version = "0.1.0"
+version = "0.2.0"
 description = "Lightweight Flask-based chatbot autograder"
 authors = [
     { name = "Your Name" }
@@ -18,6 +18,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Serving a portal in production: gunicorn "llmgrader.app:create_app()".
+# An extra, because authoring a course needs no server.
+serve = ["gunicorn"]
 # Building lecture slides into a course package for the course MCP
 # (llmgrader_mcp_build, create_soln_pkg).  Not needed to serve them.
 mcp-build = ["python-pptx>=1.0", "pymupdf>=1.24"]
@@ -33,7 +36,16 @@ build-backend = "setuptools.build_meta"
 include = ["llmgrader*"]
 
 [tool.setuptools.package-data]
-llmgrader = ["schemas/*.xsd", "agent/skills/**/*"]
+# Every non-Python file the package reads at run time.  A checkout has them on
+# disk whatever this says; an installed copy has only what is listed here.
+# tests/packaging/check_installed.py fails when a tracked file is missing.
+llmgrader = [
+    "schemas/*.xsd",
+    "agent/skills/**/*",
+    "templates/**/*",
+    "static/**/*",
+    "gradescope/*",
+]
 
 [tool.pytest.ini_options]
 # UI tests require Playwright browsers; run separately with:
