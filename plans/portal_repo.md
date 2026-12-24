@@ -60,9 +60,8 @@ their page, not ours.
 
 # Part 1 -- Make the installed package deployable
 
-*Status: 1.1, 1.2, 1.3 step 1 and the changelog are done; the `v0.2.0` tag
-is made once they are merged. The guard in 1.1 is
-`tests/packaging/check_installed.py`.*
+*Status: done, except the `v0.2.0` tag (1.4) and `llmgrader_serve` (1.3 step
+2). The guard in 1.1 is `tests/packaging/check_installed.py`.*
 
 A non-editable `pip install` of the package today **does not ship the web
 UI**. Checked on `2a43671`:
@@ -485,21 +484,27 @@ reachable with the student token. Its own plan when we get there.
 
 # Order of work
 
-| Step | Depends on | Size |
-| --- | --- | --- |
-| 1.1 package data + clean-install CI test | -- | small |
-| 1.2 gunicorn dependency | -- | trivial |
-| 1.3 start command (factory form) | 1.1 | trivial |
-| 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small |
-| 2.1 portal template repo | 1.4 | small |
-| 2.3 move our portal (on a test service first) | 2.1 | small, careful |
-| 2.4 deploy docs | 2.1 | medium |
-| 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small |
-| 4 first fresh-agent run | 3.3 | ongoing |
-| 3.4 setup skill | 4 shows what it needs | medium |
-| 5.1 declarative courses | 2.1 | medium |
-| 1.3 `llmgrader_serve` | -- | small |
-| 3.5 llms.txt, 3.6 plugin, 5.2 admin MCP | later | -- |
+**Next (as of 2026-12-24):** tag `v0.2.0` on `main` (and drop "(unreleased)"
+from its `CHANGELOG.md` heading first), then the portal template repo (2.1),
+which pins that tag. The move of our own portal (2.3) starts with a database
+backup and is tried on a throwaway Render service first; nothing has been
+changed on Render yet.
+
+| Step | Depends on | Size | Status |
+| --- | --- | --- | --- |
+| 1.1 package data + clean-install CI test | -- | small | done |
+| 1.2 gunicorn dependency | -- | trivial | done |
+| 1.3 start command (factory form) | 1.1 | trivial | done |
+| 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small | changelog done; tag to do |
+| 2.1 portal template repo | 1.4 | small | to do |
+| 2.3 move our portal (on a test service first) | 2.1 | small, careful | to do |
+| 2.4 deploy docs | 2.1 | medium | to do |
+| 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | to do |
+| 4 first fresh-agent run | 3.3 | ongoing | to do |
+| 3.4 setup skill | 4 shows what it needs | medium | to do |
+| 5.1 declarative courses | 2.1 | medium | to do |
+| 1.3 `llmgrader_serve` | -- | small | to do |
+| 3.5 llms.txt, 3.6 plugin, 5.2 admin MCP | later | -- | to do |
 
 Parts 1 and 2 are worth doing on their own even if the agent flow changes:
 they turn "fork and merge" into "pin and bump" for every portal.
