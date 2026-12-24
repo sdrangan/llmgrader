@@ -25,6 +25,11 @@ ENV_VARS = [
     # normally reports MISSING and should.  It matters for exactly one
     # deploy: the upgrade of a portal whose package predates <course_id>.
     EnvVarSpec("LLMGRADER_MIGRATE_COURSE_ID"),
+    # The students' course MCP (llmgrader/coursemcp/).  MISSING for all three
+    # is a portal that does not serve /mcp, which is the default.
+    EnvVarSpec("LLMGRADER_MCP_ENABLED"),
+    EnvVarSpec("LLMGRADER_MCP_TOKEN", sensitive=True),
+    EnvVarSpec("LLMGRADER_MCP_CODE"),
 ]
 
 

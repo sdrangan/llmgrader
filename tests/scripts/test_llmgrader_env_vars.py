@@ -41,6 +41,18 @@ def test_build_report_masks_secrets_by_default(monkeypatch):
     assert "LLMGRADER_STORAGE_PATH=/var/data" in report
 
 
+def test_build_report_lists_course_mcp_variables(monkeypatch):
+    monkeypatch.setenv("LLMGRADER_MCP_ENABLED", "1")
+    monkeypatch.setenv("LLMGRADER_MCP_TOKEN", "mcp-token-0123456789")
+    monkeypatch.delenv("LLMGRADER_MCP_CODE", raising=False)
+
+    report = build_report()
+
+    assert "LLMGRADER_MCP_ENABLED=1" in report
+    assert "LLMGRADER_MCP_TOKEN=mcp-...6789" in report
+    assert "LLMGRADER_MCP_CODE=MISSING" in report
+
+
 def test_build_report_can_show_secrets(monkeypatch):
     monkeypatch.setenv("LLMGRADER_SECRET_KEY", "full-secret")
     monkeypatch.setenv("LLMGRADER_GOOGLE_CLIENT_SECRET", "full-client-secret")
