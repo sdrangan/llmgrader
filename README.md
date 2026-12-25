@@ -17,12 +17,30 @@ The tool is currently used in
 [Introduction to Hardware Design](https://sdrangan.github.io/hwdesign/docs/), an
 MS course at NYU.
 
+## Using LLM Grader with an AI agent
+
+Agents: to set up a course, don't work in this repository -- it is the engine.
+Clone it beside the course, install it, and follow the guide it prints:
+
+```bash
+git clone https://github.com/sdrangan/llmgrader.git
+pip install -e ./llmgrader          # in a virtual environment
+llmgrader_guide                     # the setup guide for this version
+```
+
+The same guide is on the docs site:
+[docs/admin/agent/start](https://sdrangan.github.io/llmgrader/docs/admin/agent/start.html).
+
 ## Key Features
 
 - **Structured problem definitions** capturing instructor intent, reference
   solutions, rubrics, and grading notes
-- **Agent-assisted authoring** via an MCP server, so an AI agent in VS Code can
-  read your existing homework and draft the course XML
+- **Agent-first authoring** -- LLM Grader ships skills for coding agents such
+  as Claude Code that turn your existing homework and solutions into
+  questions and rubrics, validate them and build the package, and stop for
+  your review at each decision that is yours
+- **A course MCP for students**, so a student's own AI assistant can read the
+  course's questions, rubrics and materials and give a practice grade
 - **Testable grading** — write trial answers, declare the score each should
   receive, and re-run the suite from the command line to confirm a rubric edit or
   a model change still grades the way you intended
@@ -37,7 +55,7 @@ Get the example course running locally in about 15 minutes — no Google Cloud
 setup, no deployment:
 
 ```bash
-git clone https://github.com/<your-github-user>/llmgrader.git
+git clone https://github.com/sdrangan/llmgrader.git
 cd llmgrader
 python -m venv .venv && source .venv/bin/activate   # Windows: .\.venv\Scripts\Activate.ps1
 pip install -e .

@@ -338,13 +338,24 @@ plus a link to `docs/agents/start.md`. It sits above the human
 installation steps, because an agent reads from the top and stops when it
 has a plan.
 
+*As built (2026-12-25):* the README says **clone and `pip install -e`**, not
+`pip install` from a tag. The course-authoring skill reads the clone's
+`example_repo/`, and the local preview is the clone's `run.py`, which no
+installed package has; every authoring page already assumed the clone. A
+tag install for instructors waits for a local preview command (with
+`llmgrader_serve`, 1.3). The guide page is `docs/admin/agent/start.md`, in
+the existing "Working with an Agent" section, not a new `docs/agents/`.
+
 ### 3.3 The guide ships in the package
 
 `llmgrader_guide` (new console script) prints a guide stored as package
 data, so the instructions always match the installed version. A README on
 `main` can be ahead of the tag a professor pinned; the installed guide
 can't. `docs/agents/start.md` is the same text rendered for the docs site
-(generate one from the other, or include the file).
+(generate one from the other, or include the file). *As built:*
+`llmgrader/agent/guide.md`, copied into `docs/admin/agent/start.md` under its
+front matter; `tests/agent/test_guide.py` holds the two equal and checks the
+guide's commands, flags and doc pages like a skill's.
 
 The guide is short and is mostly the branch questions and the order of
 work:
@@ -505,7 +516,10 @@ deploys anything; a pin bump in the portal repo does. 2.4 is done:
 `docs/admin/deploy/render.md` is the template and Blueprint (with a short
 by-hand section) and carries `--timeout 120` and the Blueprint warnings;
 `upgrade.md` is new, with the database backup; no admin page tells a portal
-owner to fork. No migration page: no other portal runs from a fork. Next: 3.1-3.3.
+owner to fork. No migration page: no other portal runs from a fork.
+3.1-3.3 are done (2026-12-25): the `CLAUDE.md` line, the README section, and
+`llmgrader_guide`. Next: the first fresh-agent run (Part 4), which decides
+what the setup skill (3.4) needs beyond the guide.
 
 | Step | Depends on | Size | Status |
 | --- | --- | --- | --- |
@@ -516,7 +530,7 @@ owner to fork. No migration page: no other portal runs from a fork. Next: 3.1-3.
 | 2.1 portal template repo | 1.4 | small | done: `sdrangan/llmgrader-portal-template`; our portal is `sdrangan/rangan-portal` (private, no `render.yaml`) |
 | 2.3 move our portal (on a test service first) | 2.1 | small, careful | done 2026-12-24 (log shows the site-packages install); throwaway service to delete |
 | 2.4 deploy docs | 2.1 | medium | done: `render.md`, `upgrade.md`; quickstart, requirements, `setup/python.md` no longer fork |
-| 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | to do |
+| 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | done (README says clone, not tag install; see 3.2) |
 | 4 first fresh-agent run | 3.3 | ongoing | to do |
 | 3.4 setup skill | 4 shows what it needs | medium | to do |
 | 5.1 declarative courses | 2.1 | medium | to do |

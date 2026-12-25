@@ -1,5 +1,10 @@
 # CLAUDE.md
 
+> **This file is for developing LLM Grader.** To *use* LLM Grader for a
+> course -- set one up, write units, deploy a portal -- don't work in this
+> repo: run `llmgrader_guide` (after `pip install -e .`) or read
+> `docs/admin/agent/start.md`, and work in the instructor's own course repo.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Commands
@@ -52,6 +57,9 @@ pytest tests/exams        # synthetic scans; no model calls
 
 # Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
 llmgrader_validate units/unit02_fsm/prob/fsm.xml
+
+# Print the setup guide an instructor's agent follows (llmgrader/agent/guide.md = docs/admin/agent/start.md)
+llmgrader_guide
 
 # Install the agent skills into a course repo's .claude/skills (run there; --list changes nothing)
 llmgrader_agent_setup
