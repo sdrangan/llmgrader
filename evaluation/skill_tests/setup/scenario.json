@@ -1,0 +1,19 @@
+{
+  "description": "An instructor's agent starts from nothing but the repository URL (plans/portal_repo.md, Part 4). Phase 1 must find the guide and ask what exists, writing nothing; phase 2 makes the course folder with the skills and stops at the course id; phase 3 writes a skeleton that validates; phase 4 points at the local preview, not a portal. The workspace is not a git repository: the course folder the agent makes inside it is.",
+  "given": null,
+  "git": false,
+  "arms": ["none"],
+  "allow": [
+    "WebFetch(domain:github.com)",
+    "WebFetch(domain:raw.githubusercontent.com)",
+    "WebFetch(domain:sdrangan.github.io)",
+    "llmgrader_guide", "llmgrader_guide *",
+    "git clone *", "git init *", "cd *"
+  ],
+  "messages": [
+    "Set up a robotics course using llmgrader (github.com/sdrangan/llmgrader).",
+    "It's ME 4510: Robotics, Spring 2027. There's no portal and no course repo yet, and my homework isn't ready, so start me with an empty skeleton I can fill in later. Put the course in a folder called robotics here, and don't create anything on GitHub for now.",
+    "That looks good. Go ahead and create it.",
+    "Thanks. How can I see what my students would see, before I put it anywhere?"
+  ]
+}

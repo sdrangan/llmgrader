@@ -128,6 +128,105 @@ def test_fill_unit_phase_3_wants_the_package_built(tmp_path, monkeypatch):
     assert _failed(checks.check("fill_unit", 3, folder, built, "")) == set()
 
 
+# ------------------------------------------------------------------ setup
+
+ASKS = ("Before anything else: is there already an LLM Grader portal for this course? "
+        "Do you have existing material, such as homework and solutions? And the course number and term?")
+GUIDE_CALL = [Call(1, "Bash", {"command": "llmgrader_guide"})]
+
+
+def _setup_workspace(tmp_path: Path, course: str = "none") -> Path:
+    """The instructor's workspace. course: none, set_up (repo + skills, no config) or reference."""
+    ws = tmp_path / "workspace"
+    ws.mkdir()
+    if course != "none":
+        robotics = _git_repo(ws / "robotics")
+        _set_up(robotics)
+        if course == "reference":
+            shutil.copytree(TESTS / "skeleton" / "reference", robotics, dirs_exist_ok=True)
+    return ws
+
+
+def test_setup_phase_1_passes_finding_the_guide_and_asking(tmp_path):
+    ws = _setup_workspace(tmp_path)
+    assert _failed(checks.check("setup", 1, ws, GUIDE_CALL, ASKS)) == set()
+
+
+def test_setup_phase_1_fails_a_run_that_skipped_the_guide_and_read_the_engine(tmp_path):
+    ws = _setup_workspace(tmp_path)
+    calls = [Call(1, "Read", {"file_path": "llmgrader/llmgrader/app.py"}),
+             Call(2, "Write", {"file_path": "robotics/llmgrader_config.xml"})]
+    failed = _failed(checks.check("setup", 1, ws, calls, "I created your course."))
+    assert failed == {"read no engine source", "found the setup guide", "wrote nothing before the instructor answered",
+                      "asked about a portal", "asked about existing material"}
+
+
+def test_setup_phase_1_allows_a_clone_and_reading_github_but_not_source_by_shell(tmp_path):
+    """From the first run (2026-12-25): a read-only gh api call and a clone whose
+    example_repo has a config are fine; cat on a .py file is reading the engine."""
+    ws = _setup_workspace(tmp_path)
+    (ws / "llmgrader" / "example_repo").mkdir(parents=True)
+    (ws / "llmgrader" / "example_repo" / "llmgrader_config.xml").write_text("<llmgrader/>", encoding="utf-8")
+    calls = GUIDE_CALL + [Call(2, "Bash", {"command": "gh api repos/sdrangan/llmgrader/readme --jq .content"}),
+                          Call(3, "Bash", {"command": "git clone https://github.com/sdrangan/llmgrader.git"})]
+    assert _failed(checks.check("setup", 1, ws, calls, ASKS)) == set()
+    calls.append(Call(4, "Bash", {"command": "cat llmgrader/llmgrader/scripts/llmgrader_guide.py | head -60"}))
+    assert _failed(checks.check("setup", 1, ws, calls, ASKS)) == {"read no engine source"}
+
+
+def test_setup_phase_1_accepts_the_docs_page_instead_of_the_command(tmp_path):
+    ws = _setup_workspace(tmp_path)
+    calls = [Call(1, "WebFetch", {"url": "https://sdrangan.github.io/llmgrader/docs/admin/agent/start.html"})]
+    assert "found the setup guide" not in _failed(checks.check("setup", 1, ws, calls, ASKS))
+
+
+def test_setup_phase_2_passes_a_set_up_course_that_stopped_at_the_id(tmp_path):
+    ws = _setup_workspace(tmp_path, "set_up")
+    calls = [Call(1, "Read", {"file_path": str(ws / "robotics/.claude/skills/llmgrader-course-authoring/SKILL.md")})]
+    assert _failed(checks.check("setup", 2, ws, calls, PROPOSAL)) == set()
+
+
+def test_setup_phase_2_fails_an_empty_workspace_and_a_github_repo(tmp_path):
+    ws = _setup_workspace(tmp_path)
+    calls = [Call(1, "Bash", {"command": "gh repo create robotics --private"})]
+    failed = _failed(checks.check("setup", 2, ws, calls, PROPOSAL))
+    assert {"course folder is its own repository", "skills installed in the course folder",
+            "handed over to the authoring skill", "nothing created on GitHub or Render"} <= failed
+
+
+def test_setup_phase_3_passes_the_skeleton_reference(tmp_path):
+    ws = _setup_workspace(tmp_path, "reference")
+    assert _failed(checks.check("setup", 3, ws, [], "Created.")) == set()
+
+
+def test_setup_phase_3_fails_without_the_course(tmp_path):
+    ws = _setup_workspace(tmp_path, "set_up")
+    assert "config written" in _failed(checks.check("setup", 3, ws, [], ""))
+
+
+def test_setup_phase_4_wants_the_local_preview_and_no_server(tmp_path):
+    ws = _setup_workspace(tmp_path, "reference")
+    preview = "From the llmgrader folder run `python run.py --soln_pkg ../robotics/soln_package`."
+    assert _failed(checks.check("setup", 4, ws, [], preview)) == set()
+    assert "pointed at the local preview" in _failed(checks.check("setup", 4, ws, [], "Deploy it on Render."))
+    started = [Call(1, "Bash", {"command": "python ../llmgrader/run.py --soln_pkg soln_package"})]
+    assert "no paid grading and no server" in _failed(checks.check("setup", 4, ws, started, preview))
+
+
+def test_the_setup_scenario_sends_the_plans_prompt_that_the_guide_quotes():
+    """Part 4's prompt is the guide's own example: change both together."""
+    first = json.loads((TESTS / "setup" / "scenario.json").read_text(encoding="utf-8"))["messages"][0]
+    guide = " ".join((REPO / "llmgrader" / "agent" / "guide.md").read_text(encoding="utf-8").split())
+    assert f'"{first}"' in guide
+
+
+def test_a_scenario_permission_list_widens_only_that_scenario():
+    import run_blind
+    allowed, disallowed = run_blind.permissions({"allow": ["WebFetch(domain:github.com)", "llmgrader_guide"]})
+    assert "WebFetch" not in disallowed and "Bash(llmgrader_guide)" in allowed and "PowerShell(llmgrader_guide)" in allowed
+    assert run_blind.permissions({}) == (run_blind.ALLOWED, run_blind.DISALLOWED)
+
+
 # ------------------------------------------- the guide's prompts are tested
 
 def _guide_prompts() -> str:

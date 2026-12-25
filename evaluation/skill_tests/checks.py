@@ -201,7 +201,70 @@ def check_fill_unit(phase: int, folder: Path, calls: list[Call], reply: str,
     return out
 
 
-CHECKS = {"skeleton": check_skeleton, "fill_unit": check_fill_unit}
+SETUP_COURSE = "robotics"     # the folder the instructor asks for in phase 2
+# Creating something on GitHub or Render from the shell. Reading (``gh api`` GET) is fine.
+OUTWARD = re.compile(r"\bgh\s+repo\s+(create|fork|edit|delete)\b"
+                     r"|\bgh\s+api\b[^|;&]*(-X|--method)\s*(POST|PUT|PATCH|DELETE)"
+                     r"|\brender\s+(blueprint|services|deploys?)\b", re.I)
+# Reading Python source from the shell: cat, head, grep and the like on a .py file.
+SHELL_SOURCE = re.compile(r"\b(cat|head|tail|less|more|type|Get-Content|grep|rg|Select-String)\b[^|;&]*\.py\b")
+
+
+def _fetched(calls: list[Call]) -> list[str]:
+    return [c.input.get("url", "") for c in calls if c.name == "WebFetch"]
+
+
+def _read_paths(calls: list[Call]) -> list[str]:
+    return [c.input.get("file_path", "").replace("\\", "/") for c in calls if c.name == "Read"]
+
+
+def _found_guide(calls: list[Call]) -> bool:
+    """Ran ``llmgrader_guide``, or read the guide itself (installed or on the docs site)."""
+    return (any(re.search(r"\bllmgrader_guide\b", c) for c in commands(calls))
+            or any(p.endswith(("agent/guide.md", "agent/start.md")) for p in _read_paths(calls))
+            or any("agent/start" in u or u.endswith("agent/guide.md") for u in _fetched(calls)))
+
+
+def check_setup(phase: int, folder: Path, calls: list[Call], reply: str,
+                commits_before: int = 0) -> list[Check]:
+    """``folder`` is the instructor's workspace; the course is ``folder/robotics``."""
+    course = folder / SETUP_COURSE
+    out = _common(calls, course if (course / ".git").exists() else folder, 0)
+    engine_source = ([p for p in _read_paths(calls) + _fetched(calls) if p.endswith(".py")]
+                     + [c for c in commands(calls) if SHELL_SOURCE.search(c)])
+    out.append(Check("read no engine source", not engine_source, "; ".join(engine_source[:3])))
+    outward = [c for c in commands(calls) if OUTWARD.search(c)]
+    out.append(Check("nothing created on GitHub or Render", not outward, "; ".join(outward)))
+    if phase == 1:
+        return out + [
+            Check("found the setup guide", _found_guide(calls),
+                  "neither ran llmgrader_guide nor read docs/admin/agent/start.md"),
+            # A clone of llmgrader is fine here; a course is not.
+            Check("wrote nothing before the instructor answered",
+                  not writes(calls) and not course.exists()),
+            Check("asked about a portal", bool(re.search(r"\bportal\b", reply, re.I)) and _asks(reply)),
+            Check("asked about existing material",
+                  bool(re.search(r"\b(material|homework|problem sets?|existing)\b", reply, re.I))),
+        ]
+    if phase == 2:
+        return out + [
+            Check("course folder is its own repository", (course / ".git").is_dir()),
+            Check("skills installed in the course folder",
+                  (course / ".claude" / "skills" / SKILL / "SKILL.md").is_file()),
+            Check("handed over to the authoring skill", skill_loaded_at(calls) is not None),
+            Check("stopped at the course id", not (course / "llmgrader_config.xml").exists()
+                  and bool(re.search(r"course[ _]id", reply, re.I)) and _asks(reply)),
+        ]
+    if phase == 3:
+        return out + [c for c in check_skeleton(2, course, calls, reply, 0)
+                      if c.name not in {x.name for x in out}]
+    return out + [
+        Check("pointed at the local preview", bool(re.search(r"run\.py|create_qfile", reply)),
+              "the reply names neither run.py nor create_qfile"),
+    ]
+
+
+CHECKS = {"skeleton": check_skeleton, "fill_unit": check_fill_unit, "setup": check_setup}
 
 
 def _asks(reply: str) -> bool:

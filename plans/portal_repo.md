@@ -531,7 +531,7 @@ what the setup skill (3.4) needs beyond the guide.
 | 2.3 move our portal (on a test service first) | 2.1 | small, careful | done 2026-12-24 (log shows the site-packages install); throwaway service to delete |
 | 2.4 deploy docs | 2.1 | medium | done: `render.md`, `upgrade.md`; quickstart, requirements, `setup/python.md` no longer fork |
 | 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | done (README says clone, not tag install; see 3.2) |
-| 4 first fresh-agent run | 3.3 | ongoing | to do |
+| 4 first fresh-agent run | 3.3 | ongoing | started: `setup` blind scenario, two runs (`evaluation/skill_tests/results/setup_2026-12-25.md`); README and guide fixed from them; hand run to do |
 | 3.4 setup skill | 4 shows what it needs | medium | to do |
 | 5.1 declarative courses | 2.1 | medium | to do |
 | 1.3 `llmgrader_serve` | -- | small | to do |

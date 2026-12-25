@@ -80,4 +80,5 @@ def test_the_repository_points_an_agent_at_the_guide(name):
     engine. Both must send an instructor's agent to the guide, near the top."""
     top = _text(REPO / name)[:1500]
     assert "llmgrader_guide" in top, f"{name}: no llmgrader_guide near the top"
-    assert "docs/admin/agent/start" in top, f"{name}: no link to the guide page near the top"
+    # The raw guide.md link survives a fetch tool that summarizes pages; the docs page may not.
+    assert "agent/guide.md" in top or "docs/admin/agent/start" in top, f"{name}: no link to the guide near the top"

@@ -23,6 +23,11 @@ type.
 | --- | --- | --- | --- |
 | `skeleton` | an empty folder | stop at stop 0: propose a name, a course id and units, and write nothing | phase 2 writes a course that validates: the id authored with no term in it, at least four units, all empty, skills installed, build output ignored |
 | `fill_unit` | a three-unit skeleton and the instructor's `hw1.md` and `hw1_soln.md` | propose both problems and write nothing | phase 2 writes unit 1: two questions with the homework's points and parts, tier names only, validates, the other units untouched. Phase 3 builds the package. |
+| `setup` | an empty workspace, not a repository; `--arm none` only | find the setup guide from the repository URL (`llmgrader_guide`, or the guide's page), ask about material and a portal, write nothing, read no engine source | phase 2 makes `robotics/` its own repo with the skills, loads the authoring skill and stops at the course id; phase 3 is `skeleton`'s phase 2 there; phase 4 points at the local preview. Nothing created on GitHub or Render in any phase. |
+
+A scenario can widen its permissions with `allow` in `scenario.json` (`setup`
+may read GitHub, clone and `git init`), skip the workspace's `git init` with
+`"git": false`, and restrict its arms with `arms`.
 
 Every phase also checks that the agent ran no paid grading
 (`llmgrader_test run`, `llmgrader_answer`), started no server and made no
