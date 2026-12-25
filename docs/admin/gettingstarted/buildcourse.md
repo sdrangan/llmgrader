@@ -35,7 +35,7 @@ These few commands are the only ones you type yourself. If you did the
    course will live:
 
    ```bash
-   git clone https://github.com/<your-github-user>/llmgrader.git
+   git clone https://github.com/sdrangan/llmgrader.git
    cd llmgrader
    python -m venv .venv
    source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1

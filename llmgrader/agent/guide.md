@@ -1,0 +1,141 @@
+# Setting up LLM Grader with an agent
+
+This guide is for a coding agent asked to set up a course on LLM Grader, for
+example: "Set up a robotics course using llmgrader
+(github.com/sdrangan/llmgrader)." It is the version installed with this copy
+of LLM Grader; `llmgrader_guide` prints it.
+
+**Do not work inside the `llmgrader` repository.** It is the engine, and
+its `CLAUDE.md` is for developing it. The instructor's work happens in two
+repositories of their own: a private **course repo** (units, rubrics,
+solutions) and, if they have no portal yet, a small **portal repo** (what
+Render deploys). The `llmgrader` clone sits beside them, read-only: you read
+its examples, schemas and docs, and never edit it.
+
+```
+repos/
+  llmgrader/     the engine: read-only, updated with git pull
+  robotics/      the course repo: units, rubrics, solutions (private)
+  my-portal/     the portal repo, only if they have no portal yet (private)
+```
+
+Work through the steps in order, but start from what already exists: a
+session that resumes a half-finished setup checks each step's "done when"
+and skips what is done. Each step names where it **stops**: there you report
+and wait for the instructor. Never run a command that costs money, creates
+something on their accounts, or reaches students without their go-ahead.
+
+## 1. Find out what exists
+
+Ask the instructor, in one message:
+
+- Is there already an LLM Grader **portal** for this course or their
+  department (a URL, or a portal repo)? Most instructors join an existing one.
+- Is there existing **course material**: problem sets and solutions, slides,
+  a repo? Where?
+- Is there already a **course repo** for LLM Grader?
+- The course number, title and term.
+
+**Stop** until they answer. Don't guess a course number or invent a portal.
+
+## 2. Install LLM Grader
+
+Clone it beside where the course will live, and install it editable in a
+virtual environment:
+
+```
+git clone https://github.com/sdrangan/llmgrader.git
+python -m venv .venv            # then activate it
+pip install -e ./llmgrader
+```
+
+Say which environment you are installing into before you install, and use
+one the instructor's editor terminal will also use. Keep it outside the
+course repo, or make sure `.venv/` is ignored there. A clone, not a plain
+`pip install`: the course-authoring skill reads its `example_repo/`, and the
+local preview runs its `run.py`.
+
+**Done when** `llmgrader_validate --help` and `llmgrader_guide` run.
+
+## 3. Create the course repo
+
+If there is none yet: a new, empty folder beside `llmgrader`, as its own git
+repository. **Stop** before creating a repository on GitHub: ask whether
+they want one, and that it be private. Course solutions must never be
+public. `gh repo create <name> --private` does it if `gh` is signed in;
+otherwise ask them to create an empty private repo.
+
+Then, in the course folder:
+
+```
+llmgrader_agent_setup --init
+```
+
+It installs the LLM Grader skills into `.claude/skills/`, ignores the build
+output, and allows the free commands. From here the
+**`llmgrader-course-authoring`** skill governs everything about the course:
+the course id (permanent: it stops for the instructor), the units, filling a
+unit from their homework, validation, the package and the preview. If your
+agent does not load it on its own, read
+`.claude/skills/llmgrader-course-authoring/SKILL.md` and follow it.
+
+The manual for this step is `docs/admin/gettingstarted/buildcourse.md`.
+
+**Done when** `llmgrader_validate` passes in the course folder and at least
+one unit has a question.
+
+## 4. A portal, only if they have none
+
+If step 1 named a portal, skip this step: the course is added to it in
+step 5. Never set up a second portal for an instructor who has one.
+
+A portal is a small private repo made from the public template
+`sdrangan/llmgrader-portal-template`, deployed on the instructor's own
+Render account. **Stop** before creating it. Then:
+
+```
+gh repo create <portal-name> --private --template sdrangan/llmgrader-portal-template
+```
+
+or ask them to click **Use this template** on the template's GitHub page. It
+is never a fork, and it holds no course content.
+
+The rest happens in dashboards only the instructor can sign in to. Walk them
+through it one step at a time, waiting after each:
+
+1. A **Render** account, linked to GitHub. A disk needs a paid instance:
+   say so before they pick one.
+2. A **Google OAuth client**, for sign-in: `docs/admin/setup/oauth.md`.
+   This is the hardest step; go slowly. The redirect URI is
+   `https://<service-name>.onrender.com/auth/callback`, where the service
+   name is the `name` in the portal repo's `render.yaml`.
+3. **New -> Blueprint** in Render, picking the portal repo, and entering the
+   values it asks for: `docs/admin/deploy/render.md`.
+
+Never create a Blueprint for a portal that is already running: a new service
+gets a new, empty disk. Never put secrets in either repo.
+
+**Done when** the portal URL loads and the instructor can sign in as admin.
+
+## 5. Load the course into the portal
+
+Build the package in the course folder (the authoring skill's package step):
+`create_soln_pkg` writes `soln_package.zip`. The instructor uploads it in the
+portal's **Manage Courses -> Add Course** (`docs/admin/buildcourse/upload.md`).
+You cannot do this step: it needs their admin sign-in, and it puts the course
+in front of students. **Stop** and give them the path of the zip.
+
+**Done when** the course appears at `https://<portal>/c/<course_id>/`.
+
+## 6. Hand off
+
+Tell the instructor, in their terms:
+
+- the portal URL, and the course URL, `/c/<course_id>/`, to give students;
+- that students bring their own OpenAI key, entered in the portal;
+- how to add the next unit: ask you to "write unit 2 from hw2.pdf and its
+  solutions", in the course repo;
+- optionally, the course MCP, which lets students' own assistants read the
+  course: `docs/admin/mcp/deploy.md`.
+
+Commit in the course repo only when they ask.
