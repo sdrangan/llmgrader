@@ -60,8 +60,8 @@ their page, not ours.
 
 # Part 1 -- Make the installed package deployable
 
-*Status: done, except the `v0.2.0` tag (1.4) and `llmgrader_serve` (1.3 step
-2). The guard in 1.1 is `tests/packaging/check_installed.py`.*
+*Status: done, except `llmgrader_serve` (1.3 step 2). `v0.2.0` is tagged.
+The guard in 1.1 is `tests/packaging/check_installed.py`.*
 
 A non-editable `pip install` of the package today **does not ship the web
 UI**. Checked on `2a43671`:
@@ -285,7 +285,9 @@ Once our own portal has moved, archive any fork-specific branches.
   a short "deploying by hand" section for people who won't use Blueprints.
 - New `docs/admin/deploy/upgrade.md`: bumping the pin, reading the
   changelog, rolling back.
-- New `docs/admin/deploy/migrate-from-fork.md`: section 2.3.
+- ~~New `docs/admin/deploy/migrate-from-fork.md`: section 2.3.~~ Dropped:
+  ours was the only portal on a fork, and it has moved. The backup steps
+  went into `upgrade.md`.
 - `docs/admin/gettingstarted/requirements.md` and `quickstart.md`: replace
   "fork the repo" wherever it appears.
 
@@ -499,9 +501,11 @@ rehearsed on a throwaway service with two courses: start command first,
 repository second, and Render kept the disk across the repository change.
 After each of the two changes on the live service the submission count matched the backup's (8,777) and
 both courses and `/mcp` served unchanged. A merge to `main` here no longer
-deploys anything; a pin bump in the portal repo does. Next: 2.4 docs (which
-must carry `--timeout 120` and the warning that a Blueprint name matching a
-running service applies itself to it).
+deploys anything; a pin bump in the portal repo does. 2.4 is done:
+`docs/admin/deploy/render.md` is the template and Blueprint (with a short
+by-hand section) and carries `--timeout 120` and the Blueprint warnings;
+`upgrade.md` is new, with the database backup; no admin page tells a portal
+owner to fork. No migration page: no other portal runs from a fork. Next: 3.1-3.3.
 
 | Step | Depends on | Size | Status |
 | --- | --- | --- | --- |
@@ -511,7 +515,7 @@ running service applies itself to it).
 | 1.4 first tagged release + CHANGELOG | 1.1-1.3 | small | done (`v0.2.0`, PR 79) |
 | 2.1 portal template repo | 1.4 | small | done: `sdrangan/llmgrader-portal-template`; our portal is `sdrangan/rangan-portal` (private, no `render.yaml`) |
 | 2.3 move our portal (on a test service first) | 2.1 | small, careful | done 2026-12-24 (log shows the site-packages install); throwaway service to delete |
-| 2.4 deploy docs | 2.1 | medium | to do |
+| 2.4 deploy docs | 2.1 | medium | done: `render.md`, `upgrade.md`; quickstart, requirements, `setup/python.md` no longer fork |
 | 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | to do |
 | 4 first fresh-agent run | 3.3 | ongoing | to do |
 | 3.4 setup skill | 4 shows what it needs | medium | to do |

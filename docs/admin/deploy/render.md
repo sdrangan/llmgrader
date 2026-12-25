@@ -5,186 +5,193 @@ nav_order: 2
 has_children: false
 ---
 
-# Deploying the LLM Grader on Render 
+# Deploying the LLM Grader on Render
 
 ## Overview
 
-LLM grader is generally hosted on a server.  We suggest [Render](https://render.com/) that can directly load from a GitHub repository and a persistent disk.  Render handles the build, environment, and hosting automatically, so deployment is simple and repeatable.
+LLM Grader is generally hosted on [Render](https://render.com/), which builds
+a service from a GitHub repository and gives it a persistent disk.
+
+You do not deploy, fork or copy the `llmgrader` repository. A deployment uses
+three kinds of repository, each changing on its own schedule:
+
+| Repository | What it holds | Changes when |
+| --- | --- | --- |
+| `sdrangan/llmgrader` | the engine, installed as a pinned release | a release |
+| your **portal repo** | the release to install, and the Render service description | you upgrade |
+| one private **course repo** per course | units, rubrics, materials | constantly |
+
+The portal repo is tiny and has no code. You create it from the public
+template [`sdrangan/llmgrader-portal-template`](https://github.com/sdrangan/llmgrader-portal-template):
+
+```
+requirements.txt   llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.2.0
+render.yaml        the Render Blueprint: web service, disk, environment variables
+.python-version    the Python version Render builds with
+README.md, CLAUDE.md
+```
 
 A Render deployment consists of:
 
-- a **Web Service** running the Flask application  
-- a **Persistent Disk** mounted at `/var/data`  
-- environment variables for Google sign-in and admin authorization  
-- automatic redeploys on Git pushes  
+- a **Web Service** that installs the pinned release and runs it with gunicorn
+- a **Persistent Disk** mounted at `/var/data`, holding the submissions
+  database, every course's package and the admin preferences
+- environment variables for Google sign-in and admin authorization
+- an automatic redeploy whenever the portal repo's `main` changes
 
-The grader stores uploaded solution packages on the persistent disk, so course content survives restarts and redeploys.  Before starting you will need to create a Render account by
-linking your GitHub account to Render.
+Courses never go in the portal repo. They reach the portal as a solution
+package uploaded in **Manage Courses**, and are stored on the disk.
 
----
+Before starting, create a Render account by linking your GitHub account to
+Render. A disk needs a paid instance type.
 
-## 🧱 1. Create a Persistent Disk on Render
-
-In the Render dashboard:
-
-1. Go to **Disks**  
-2. Click **New Disk**  
-3. Name it something like `grader-data`  
-4. Choose a size (1–2 GB is plenty)  
-5. Set the mount path to:
-
-```
-/var/data
-```
-
-This directory will store:
-
-- extracted solution packages  
-- logs (if you choose to write any)  
-- future assets such as images  
-
-Render guarantees that `/var/data` persists across deploys.
+> **Already running a portal?** Do not follow this page: it creates a new
+> service with a new, empty disk. Change the existing service's settings
+> instead, and see [Upgrading a Portal](./upgrade.md).
 
 ---
 
-## 🌐 2. Create the Web Service
+## 1. Create Your Portal Repo
 
-1. Click **New → Web Service**  
-2. When prompted for a repository, select your **fork** of `llmgrader`, not the original upstream repository  
-3. Choose the branch in your fork that you want Render to deploy, typically `main`  
-4. Use these settings:
+1. Open [`sdrangan/llmgrader-portal-template`](https://github.com/sdrangan/llmgrader-portal-template)
+   and click **Use this template → Create a new repository**. Do not fork it:
+   a template copy has no upstream link to merge from.
+2. Make it **private**, and name it for your portal, e.g. `my-portal`.
+3. Optionally, edit `render.yaml` and change the service's `name`
+   (`llmgrader-portal` by default). It becomes part of the service's URL,
+   `https://<name>.onrender.com`, which you need for the Google redirect URI.
 
-**Environment:**  
-```
-Python 3.x
-```
+## 2. Create the Service from the Blueprint
 
-**Build Command:**  
-```
-pip install -r requirements.txt
-```
+1. In the Render dashboard, click **New → Blueprint**.
+2. Pick your portal repo.
+3. Render shows the service and disk it is about to create, and asks for the
+   values `render.yaml` marks `sync: false`:
 
-**Start Command:**  
-```
-gunicorn "llmgrader.app:create_app()"
-```
+   | Variable | Value |
+   | --- | --- |
+   | `LLMGRADER_GOOGLE_CLIENT_ID` | OAuth client ID |
+   | `LLMGRADER_GOOGLE_CLIENT_SECRET` | OAuth client secret |
+   | `LLMGRADER_GOOGLE_REDIRECT_URI` | `https://<name>.onrender.com/auth/callback` |
+   | `LLMGRADER_INITIAL_ADMIN_EMAIL` | your Google account's email |
 
-Grading now runs as a background job with polling, so long grade operations no longer
-depend on a single long-lived `/grade` request. The current implementation keeps
-grading simple and safe by allowing only one active grading job per app instance
-at a time.
+   See [Setting up Google OAuth](../setup/oauth.md) for where the first three
+   come from.
+4. Apply. Render creates the disk, builds, and starts the service.
 
-**Instance Type:**  
-- Start with **Starter** or **Basic**  
-- Upgrade later if needed
+The Blueprint sets the rest itself: `LLMGRADER_STORAGE_PATH=/var/data/` to
+match the disk, and `LLMGRADER_SECRET_KEY` to a generated random value.
 
-**Persistent Disk:**  
-- Attach the disk you created  
-- Mount it at `/var/data`
+> **Use a Blueprint only to create a new portal.**
+>
+> - **Never create a Blueprint for a portal that is already running.** A new
+>   service gets a new, empty disk; the submissions stay on the old one, and
+>   students start over on the new one.
+> - **A Blueprint whose service `name` matches a service you already have
+>   applies itself to that service**, overwriting its settings with the
+>   file's. If you run more than one portal, give each repo's `render.yaml` a
+>   different name -- or, for a portal created by hand, keep no `render.yaml`
+>   in its repo at all.
 
-Render will clone and deploy from the fork and branch you selected above. That
-lets you maintain an independent version of the repo for your own portal.
+## 3. Optional Environment Variables
 
----
+Add these in the service's **Environment** page only when you use the
+feature. A declared but empty variable looks configured and is not.
 
-## 🔐 3. Set Environment Variables
-
-In the Render dashboard:
-
-1. Open your web service.
-2. Go to **Environment**.
-3. Find the **Environment Variables** section.
-4. Click **Add Environment Variable**.
-5. Enter the variable name in the **Key** field and its value in the **Value** field.
-6. Repeat for each variable below.
-7. Click **Save Changes** when you are done.
-
-Add these variables:
-
-| Variable | Suggested value | Remarks 
-|----------|---------|--------- |
-| `LLMGRADER_SECRET_KEY` | Long random string | Stable Flask session secret |
-| `LLMGRADER_GOOGLE_CLIENT_ID` | OAuth client ID | Google OAuth configuration |
-| `LLMGRADER_GOOGLE_CLIENT_SECRET` | OAuth client secret | Google OAuth configuration |
-| `LLMGRADER_GOOGLE_REDIRECT_URI` | `https://<host>/auth/callback` | OAuth callback URL |
-| `LLMGRADER_INITIAL_ADMIN_EMAIL` | `you@example.com` | Bootstraps first admin |
-| `PYTHON_VERSION` | `3.12.3` | Update with python version |
-| `LLMGRADER_STORAGE_PATH` | /var/data/| Root for persistent storage |  
-| `LLMGRADER_PRIVATE_KEY` | (generated value) | Optional — required only if using [submission signing](../setup/gskeys.md) |
-| `LLMGRADER_MIGRATE_COURSE_ID` | `hwdesign` | Optional — names the course on the **first** boot after upgrading an existing portal; see below |
-
-Example values for a Render deployment might look like this:
-
-```text
-LLMGRADER_SECRET_KEY = <a long random string that you generated>
-LLMGRADER_GOOGLE_CLIENT_ID = 123456789012-abcdefg.apps.googleusercontent.com
-LLMGRADER_GOOGLE_CLIENT_SECRET = GOCSPX-xxxxxxxxxxxxxxxx
-LLMGRADER_GOOGLE_REDIRECT_URI = https://your-service-name.onrender.com/auth/callback
-LLMGRADER_INITIAL_ADMIN_EMAIL = you@example.com
-PYTHON_VERSION = 3.12.3
-LLMGRADER_STORAGE_PATH = /var/data
-LLMGRADER_PRIVATE_KEY = <base64-encoded private key from generate_signing_keys>
-```
-
-For more detail on where the Google OAuth values come from, how to choose
-`LLMGRADER_SECRET_KEY`, and how to set the redirect URI, see [Setting up Google
-OAuth](../setup/oauth.md).
+| Variable | Used for |
+| --- | --- |
+| `LLMGRADER_PRIVATE_KEY` | signing submissions for the Gradescope autograder; see [Submission Signing Keys](../setup/gskeys.md) |
+| `LLMGRADER_MCP_ENABLED` | `1` serves the students' course MCP at `/mcp`; see [Deploying the MCP](../mcp/deploy.md) |
+| `LLMGRADER_MCP_TOKEN` | a token every course MCP request must carry; same page |
+| `LLMGRADER_MCP_CODE` | serving a public code repo through the course MCP; see [Sources](../mcp/sources.md) |
+| `PYTHON_VERSION` | overrides `.python-version`, e.g. `3.12.3` |
+| `LLMGRADER_MIGRATE_COURSE_ID` | naming the course on the first boot after upgrading a portal older than 0.2; see [below](#naming-your-course-on-an-upgrade) |
 
 Notes:
 
-- `LLMGRADER_GOOGLE_REDIRECT_URI` must exactly match one of the authorized redirect URIs in Google Cloud.
-- `LLMGRADER_STORAGE_PATH` should match the persistent disk mount path.
-- `LLMGRADER_SECRET_KEY` is your app's Flask session secret, not a Google value.
-- After saving environment-variable changes, Render will usually trigger a redeploy. If it does not, manually redeploy the service.
+- `LLMGRADER_GOOGLE_REDIRECT_URI` must exactly match one of the authorized
+  redirect URIs in Google Cloud.
+- `LLMGRADER_STORAGE_PATH` must match the disk's mount path.
+- `LLMGRADER_SECRET_KEY` is the app's Flask session secret, not a Google
+  value. Changing it signs everyone out.
+- Saving environment changes usually triggers a redeploy. If it does not,
+  deploy manually from the dashboard.
 
----
-
-## 🔄 4. Deploy and Verify
+## 4. Deploy and Verify
 
 Render will:
 
-- clone the selected branch from your fork  
-- install dependencies  
-- start the app with Gunicorn  
-- mount the persistent disk  
+- install the pinned release (`pip install -r requirements.txt`)
+- start it with `gunicorn --timeout 120 "llmgrader.app:create_app()"`
+- mount the persistent disk
 
-Once deployed, render assign your service a unique URL such as:
+Once deployed, Render shows the service's URL, such as:
 
 ```
-https://llmgrader-xxxx.onrender.com
+https://my-portal.onrender.com
 ```
 
-Use the URL shown in your Render dashboard.
----
+To check the environment, open the service's **Shell** and run
+`llmgrader_env_vars`: it lists each variable LLM Grader reads, set or
+missing, with secrets masked.
 
-## 🛠️ 5. Redeploying
+Open the URL, sign in with the admin email, and
+[upload your first course package](../buildcourse/upload.md) in
+**Manage Courses → Add Course**.
 
-Render redeploys automatically when you push to the branch that your service is tracking in your fork.  
-You can also trigger a manual deploy from the dashboard.
+## 5. Redeploying and Upgrading
 
-Uploads and course content remain intact because they live on the persistent disk.
+Render redeploys whenever the portal repo's `main` changes. Since the only
+thing that changes there is the release tag in `requirements.txt`, a redeploy
+is an upgrade: see [Upgrading a Portal](./upgrade.md). You can also redeploy
+the same release from the dashboard (**Manual Deploy**).
 
----
-
-## 🧹 6. Cleaning or Resetting the Disk (Optional)
-
-If you ever need to reset the grader:
-
-- SSH into the instance (Render Shell)  
-- Remove the contents of `/var/data/soln_pkg`  
-- Or delete and recreate the disk from the dashboard  
-
-This does **not** affect your code deployment.
-
-Once you are deployed, you can [upload the course package](../buildcourse/upload.md)
+Course packages, submissions and preferences are on the disk, so a redeploy
+keeps them.
 
 ---
 
-Go to [Google sign-in and admin access](../setup/oauth.md)
+## Deploying by Hand (without a Blueprint)
+
+If you would rather not use a Blueprint, create the same service yourself.
+Start from the portal repo of step 1; you can delete its `render.yaml`.
+
+1. **New → Web Service**, and pick your portal repo, branch `main`.
+2. Settings:
+
+   | Setting | Value |
+   | --- | --- |
+   | Runtime | Python 3 |
+   | Build command | `pip install -r requirements.txt` |
+   | Start command | `gunicorn --timeout 120 "llmgrader.app:create_app()"` |
+   | Instance type | a paid one (Starter is enough to begin) |
+
+3. **Advanced → Add Disk**: name `grader-data`, mount path `/var/data`,
+   1 GB. A disk can grow later, never shrink.
+4. **Environment**: `LLMGRADER_STORAGE_PATH=/var/data/`,
+   `LLMGRADER_SECRET_KEY` set to a long random string, and the four values of
+   step 2's table.
+
+The start command runs one sync gunicorn worker. Grading runs as a background
+job, one at a time per instance, and a service with a disk runs exactly one
+instance. `--timeout 120` keeps a slow request, such as a large package
+upload, from having its worker killed at gunicorn's default of 30 seconds.
 
 ---
 
-## 🆔 Naming your course on an upgrade
+## Cleaning or Resetting the Disk (Optional)
+
+To stop serving a course, archive it in **Manage Courses**; its package and
+submissions stay on the disk. To start the portal over from nothing, delete
+the contents of `/var/data` from the service's **Shell**, or delete and
+recreate the disk. Either erases every submission: back the database up first
+(see [Backing Up the Database](./upgrade.md#backing-up-the-database)).
+
+Next: [Google sign-in and admin access](../setup/oauth.md)
+
+---
+
+## Naming your course on an upgrade
 
 A portal deployed before multi-course support stores its package at
 `/var/data/soln_pkg`, with no course id anywhere. The first boot after the

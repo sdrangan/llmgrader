@@ -1,6 +1,7 @@
 """Serving the course MCP from inside the Flask portal, at ``/mcp``.
 
-The portal is a WSGI app run by ``gunicorn run:app``; the MCP library is ASGI.
+The portal is a WSGI app run by ``gunicorn "llmgrader.app:create_app()"``; the
+MCP library is ASGI.
 Rather than move the portal onto an ASGI server, the MCP app is wrapped as WSGI
 (a2wsgi) and dispatched by path, so Flask and its start command are unchanged.
 

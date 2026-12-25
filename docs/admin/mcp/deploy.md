@@ -240,6 +240,7 @@ Before…** (MCP DB only). Grades are never touched by it.
   `subscriptions/listen` request -- would hold one of gunicorn's sync workers
   for as long as it stayed open, so the MCP offers neither.
 - **Capacity.** MCP calls are fast lookups, but they share the portal's
-  gunicorn workers with grading. Render's default start command,
-  `gunicorn run:app`, runs one worker. TBD: whether to recommend
-  `gunicorn run:app --workers 2 --threads 4` once the MCP has real traffic.
+  gunicorn workers with grading. The documented start command,
+  `gunicorn --timeout 120 "llmgrader.app:create_app()"`, runs one sync
+  worker. TBD: whether to recommend adding `--workers 2 --threads 4` once
+  the MCP has real traffic.

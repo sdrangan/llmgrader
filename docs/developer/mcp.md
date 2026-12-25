@@ -30,7 +30,7 @@ packages.
  Student's assistant (claude.ai, VS Code, Claude Code, ...)
         │  HTTPS POST /mcp   one JSON-RPC message: "call get_rubric(...)"
         ▼
- Render ──► gunicorn (one sync worker) ──► run:app  (the Flask WSGI app)
+ Render ──► gunicorn (one sync worker) ──► create_app() (Flask WSGI app)
                                               │
                          werkzeug DispatcherMiddleware
                      /mcp ─────────────┴──────────── everything else
@@ -62,9 +62,9 @@ packages.
 - **Mounted in the portal, not a second service.** The tools read the course
   exactly as the portal has it: `CourseRegistry.grader_for(course_id).units`,
   the same parsed unit XML the grader uses. An upload updates both at once, and
-  a deployment is still "fork llmgrader, point Render at it".
+  a deployment is still "install a pinned llmgrader, point Render at it".
 - **WSGI to ASGI with `a2wsgi`.** The portal is a WSGI app run by `gunicorn
-  run:app`; the MCP library is ASGI. Rather than move the portal to an ASGI
+  "llmgrader.app:create_app()"`; the MCP library is ASGI. Rather than move the portal to an ASGI
   server, the MCP app is wrapped as WSGI and dispatched by path, so Flask and the
   start command are unchanged.
 - **Started lazily, per process.** The MCP's event loop runs in a daemon thread.
