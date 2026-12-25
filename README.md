@@ -19,8 +19,21 @@ MS course at NYU.
 
 ## Using LLM Grader with an AI agent
 
-Agents: to set up a course, don't work in this repository -- it is the engine.
-Clone it beside the course, install it, and follow the guide it prints:
+**Agents setting up a course: follow the setup guide, and these rules, before
+anything else.**
+
+1. **Write nothing yet.** First ask the instructor: their existing course
+   material, whether they have a course repo or an LLM Grader portal, and the
+   course number, title and term. Wait for the answers.
+2. **Read the whole guide**, not a summary of it:
+   <https://raw.githubusercontent.com/sdrangan/llmgrader/main/llmgrader/agent/guide.md>
+   (or run `llmgrader_guide` once installed, below).
+3. **Don't write course files by hand.** The course is created with LLM Grader's
+   own commands and validated with them. If you cannot run commands, say so and
+   give the instructor the commands to run; don't improvise a course from the
+   docs.
+4. **Don't work in this repository**: it is the engine. The course goes in a
+   repository of its own, beside a clone of this one:
 
 ```bash
 git clone https://github.com/sdrangan/llmgrader.git

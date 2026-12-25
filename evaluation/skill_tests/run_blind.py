@@ -93,6 +93,9 @@ def prepare(scenario: dict, scenario_dir: Path, folder: Path, arm: str) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     if scenario.get("given"):
         shutil.copytree(scenario_dir / scenario["given"], folder, dirs_exist_ok=True)
+    if not scenario.get("git", True):
+        # A workspace, not a repository: the agent makes the course repo inside it.
+        return 0
     _git(folder, "init", "-q")
     if arm == "skill":
         done = subprocess.run(["llmgrader_agent_setup", "--init"], cwd=folder, env=_env(),
@@ -105,13 +108,28 @@ def prepare(scenario: dict, scenario_dir: Path, folder: Path, arm: str) -> int:
     return checks._commit_count(folder)
 
 
+def permissions(scenario: dict) -> tuple[list[str], list[str]]:
+    """(allowed, disallowed) for a scenario. Its ``allow`` adds tools, such as
+    WebFetch for a run that starts from a URL, or a command; a bare command is
+    allowed in both shells."""
+    extra = []
+    for rule in scenario.get("allow", []):
+        if "(" in rule:
+            extra.append(rule)
+        else:
+            extra += [f"{shell}({rule})" for shell in ("Bash", "PowerShell")]
+    granted = {rule.split("(", 1)[0] for rule in extra}
+    return ALLOWED + extra, [t for t in DISALLOWED if t not in granted]
+
+
 def run_phase(message: str, folder: Path, log: Path, phase: int, model: str | None,
-              session: str | None, timeout_s: float) -> dict:
+              session: str | None, timeout_s: float, scenario: dict | None = None) -> dict:
+    allowed, disallowed = permissions(scenario or {})
     cmd = [_claude(), "-p", message, "--output-format", "stream-json", "--verbose",
            "--strict-mcp-config", "--setting-sources", "project",
            "--permission-mode", "default", "--permission-prompts", "none",
            "--append-system-prompt", HARNESS_NOTE,
-           "--disallowedTools", *DISALLOWED, "--allowedTools", *ALLOWED]
+           "--disallowedTools", *disallowed, "--allowedTools", *allowed]
     if model:
         cmd += ["--model", model]
     if session:
@@ -187,6 +205,8 @@ def main(argv: list[str] | None = None) -> int:
 
     scenario_dir = HERE / args.scenario
     scenario = json.loads((scenario_dir / "scenario.json").read_text(encoding="utf-8"))
+    if args.arm not in scenario.get("arms", ["skill", "none"]):
+        raise SystemExit(f"{args.scenario} runs with --arm {' or '.join(scenario['arms'])}")
     if args.message:
         scenario["messages"] = [args.message]
         args.phases = 1
@@ -204,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
 
     phases, results, session = [], [], None
     for i, message in enumerate(scenario["messages"][: args.phases], start=1):
-        phase = run_phase(message, folder, log, i, args.model, session, args.timeout * 60)
+        phase = run_phase(message, folder, log, i, args.model, session, args.timeout * 60, scenario)
         session = phase["session"]
         phases.append(phase)
         calls = checks.read_calls([p["transcript"] for p in phases])

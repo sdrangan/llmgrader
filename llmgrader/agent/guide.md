@@ -32,6 +32,12 @@ and skips what is done. Each step names where it **stops**: there you report
 and wait for the instructor. Never run a command that costs money, creates
 something on their accounts, or reaches students without their go-ahead.
 
+**If a command is blocked or fails**, give the instructor the exact command
+to run (or to allow) and wait. Don't write by hand the files a command would
+have written -- `llmgrader_agent_setup --init`'s skills and settings, or a
+course that `llmgrader_validate` has not checked -- and don't read LLM
+Grader's source to work around it.
+
 ## 1. Find out what exists
 
 Ask the instructor, in one message:
@@ -48,8 +54,13 @@ Ask the instructor, in one message:
 
 ## 2. Install LLM Grader
 
-Clone it beside where the course will live, and install it editable in a
-virtual environment:
+**Check first.** If `llmgrader_guide --path` runs, LLM Grader is already
+installed in this environment: skip the install. When that path is inside a
+clone (`.../llmgrader/llmgrader/agent/guide.md`), that clone is the one to
+use; read it, don't clone another.
+
+Otherwise, clone it beside where the course will live, and install it
+editable in a virtual environment:
 
 ```
 git clone https://github.com/sdrangan/llmgrader.git
@@ -68,7 +79,7 @@ local preview runs its `run.py`.
 ## 3. Create the course repo
 
 If there is none yet: a new, empty folder beside `llmgrader`, as its own git
-repository. **Stop** before creating a repository on GitHub: ask whether
+repository (`git init <folder>`). **Stop** before creating a repository on GitHub: ask whether
 they want one, and that it be private. Course solutions must never be
 public. `gh repo create <name> --private` does it if `gh` is signed in;
 otherwise ask them to create an empty private repo.
