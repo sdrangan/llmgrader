@@ -29,6 +29,13 @@ repos/
   my-portal/     the portal repo, only if they have no portal yet (private)
 ```
 
+**Local first.** Everything up to step 4 runs on the instructor's own
+machine and needs no Render, no Google setup and no portal: they build a
+course, preview it in a local copy of the portal, and grade their own
+answers. Most instructors should do that before deciding to deploy, and a
+first session usually ends at step 4. Don't start on a portal (step 5) until
+they ask for one.
+
 Work through the steps in order, but start from what already exists: a
 session that resumes a half-finished setup checks each step's "done when"
 and skips what is done. Each step names where it **stops**: there you report
@@ -39,12 +46,13 @@ something on their accounts, or reaches students without their go-ahead.
 
 Ask the instructor, in one message:
 
-- Is there already an LLM Grader **portal** for this course or their
-  department (a URL, or a portal repo)? Most instructors join an existing one.
 - Is there existing **course material**: problem sets and solutions, slides,
   a repo? Where?
 - Is there already a **course repo** for LLM Grader?
 - The course number, title and term.
+- Is there already an LLM Grader **portal** for this course or their
+  department (a URL, or a portal repo)? None is needed to start: say they
+  can try the course locally first.
 
 **Stop** until they answer. Don't guess a course number or invent a portal.
 
@@ -94,10 +102,45 @@ The manual for this step is `docs/admin/gettingstarted/buildcourse.md`.
 **Done when** `llmgrader_validate` passes in the course folder and at least
 one unit has a question.
 
-## 4. A portal, only if they have none
+## 4. Preview locally
+
+The portal runs on the instructor's laptop from the `llmgrader` clone,
+serving the course straight from its built package. Nothing is deployed and
+no sign-in is needed.
+
+1. Build the package in the course folder (the authoring skill's package
+   step): `create_soln_pkg` writes `soln_package/`. For one unit's questions
+   and solutions as a page, `create_qfile --input <unit file> --soln` is
+   quicker.
+2. Give the instructor the command, from the `llmgrader` folder, with the
+   environment of step 2 active:
+
+   ```
+   python run.py --soln_pkg ../<course folder>/soln_package
+   ```
+
+   It is a server they start and stop (Ctrl+C); don't start it yourself
+   unless they ask. They open `http://127.0.0.1:5000/`, pick the course,
+   and add their OpenAI key under **File -> Preferences**. Grading costs a
+   fraction of a cent per question, on their key.
+3. Suggest they answer **badly on purpose**: a right answer with a step
+   missing, a right answer by another method, the classic mistake. When a
+   score is wrong, they tell you what they answered and what they expected,
+   and the authoring skill changes the rubric. Rebuild the package and
+   restart the server to see a change.
+
+To see the admin pages locally too, they set `LLMGRADER_AUTH_MODE=dev-open`
+before starting it (`docs/admin/deploy/local.md`). Never on a public
+server.
+
+**Done when** the instructor has graded their own answers locally. **Stop**
+here: more units are the authoring skill again, and a portal is step 5, only
+when they say they want students on it.
+
+## 5. A portal, only when they want one and have none
 
 If step 1 named a portal, skip this step: the course is added to it in
-step 5. Never set up a second portal for an instructor who has one.
+step 6. Never set up a second portal for an instructor who has one.
 
 A portal is a small private repo made from the public template
 `sdrangan/llmgrader-portal-template`, deployed on the instructor's own
@@ -127,17 +170,17 @@ gets a new, empty disk. Never put secrets in either repo.
 
 **Done when** the portal URL loads and the instructor can sign in as admin.
 
-## 5. Load the course into the portal
+## 6. Load the course into the portal
 
-Build the package in the course folder (the authoring skill's package step):
-`create_soln_pkg` writes `soln_package.zip`. The instructor uploads it in the
+Rebuild the package in the course folder (the authoring skill's package
+step): `create_soln_pkg` writes `soln_package.zip`. The instructor uploads it in the
 portal's **Manage Courses -> Add Course** (`docs/admin/buildcourse/upload.md`).
 You cannot do this step: it needs their admin sign-in, and it puts the course
 in front of students. **Stop** and give them the path of the zip.
 
 **Done when** the course appears at `https://<portal>/c/<course_id>/`.
 
-## 6. Hand off
+## 7. Hand off
 
 Tell the instructor, in their terms:
 

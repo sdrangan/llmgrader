@@ -10,8 +10,8 @@ version. Read "Upgrading" for every version between yours and the new one.
   (`LLMGRADER_MCP_ENABLED`, `LLMGRADER_MCP_TOKEN`, masked, and
   `LLMGRADER_MCP_CODE`).
 - New `llmgrader_guide` prints the guide a coding agent follows to set a
-  course up: course repo, portal (from `llmgrader-portal-template`), first
-  upload. The same text is `docs/admin/agent/start.md`. The README and
+  course up: course repo, a local preview, and only then a portal (from
+  `llmgrader-portal-template`) and the first upload. The same text is `docs/admin/agent/start.md`. The README and
   `CLAUDE.md` now point an instructor's agent at it.
 
 ## 0.2.0

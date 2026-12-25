@@ -41,7 +41,7 @@ Each task page lists its stops under **Where it stops for you**.
 
 | Page | What it covers |
 | --- | --- |
-| [Setting Up with an Agent](./start.md) | The guide an agent follows to set a course up from nothing: course repo, portal, first upload. `llmgrader_guide` prints it. |
+| [Setting Up with an Agent](./start.md) | The guide an agent follows to set a course up from nothing: course repo, a local preview, and a portal only when you want one. `llmgrader_guide` prints it. |
 | [Setting Up an Agent](./setup.md) | Which agent to use, the workspace to open, and permissions. |
 | [LLM Grader Skills](./skills.md) | Which skills ship, how to install and update them. |
 
