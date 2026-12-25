@@ -29,6 +29,4 @@ repository itself.
 - [Deploying on Render](./render.md)
 - [Google sign-in and admin access](../setup/oauth.md)
 - [Serving several courses from one portal](./courses.md)
-- [Upgrading a portal](./upgrade.md)
-- [Moving a portal off a fork](./migrate-from-fork.md), for a portal deployed
-  from a fork of `llmgrader` before release 0.2
+- [Upgrading a portal](./upgrade.md), including backing up the database

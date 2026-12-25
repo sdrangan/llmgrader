@@ -33,9 +33,9 @@ version (`0.2` → `0.3`) may change either; a patch version does not.
 ## 2. Back Up the Database If Storage Changes
 
 If any of those notes mentions storage, a migration, or the database, back
-the database up first, and keep the copy off Render: see
-[step 1 of Moving a Portal off a Fork](./migrate-from-fork.md#1-back-up-the-database).
-It costs a minute and is the only way back from a migration that went wrong.
+the database up first, as in [Backing Up the Database](#backing-up-the-database)
+below. It costs a minute and is the only way back from a migration that went
+wrong.
 
 Do upgrades between deadlines, not the night before one.
 
@@ -62,6 +62,42 @@ Revert the pull request. Render redeploys the previous release.
 A release that changes the storage layout says in its Upgrading note whether
 the previous release can still read the new layout. If it cannot, reverting
 the pin is not enough: restore the backup from step 2 as well.
+
+## Backing Up the Database
+
+Open the service's **Shell** in the Render dashboard and make a copy with
+SQLite's own backup, which is safe while the portal is running (copying the
+live file is not):
+
+```bash
+cd /var/data
+python3 -c 'import sqlite3; sqlite3.connect("db/llmgrader.db").backup(sqlite3.connect("db/backup.db"))'
+```
+
+Check the copy is whole, and note its row count:
+
+```bash
+python3 -c 'import sqlite3; c = sqlite3.connect("db/backup.db"); print(c.execute("PRAGMA integrity_check").fetchone()[0], c.execute("SELECT COUNT(*) FROM submissions").fetchone()[0])'
+```
+
+It should print `ok` and the number of submissions. After the upgrade, the
+same count on `db/llmgrader.db` should be at least as large.
+
+Then download it, with `courses/`, `pref/` and `soln_images/`. Render
+supports `scp` once you have
+[added an SSH key to your Render account](https://render.com/docs/ssh); the
+service's SSH address is under **Connect → SSH** in the dashboard:
+
+```bash
+mkdir -p ~/llmgrader-backups/<date>
+scp -s <service-ssh-address>:/var/data/db/backup.db ~/llmgrader-backups/<date>/
+scp -s -r <service-ssh-address>:/var/data/courses <service-ssh-address>:/var/data/pref <service-ssh-address>:/var/data/soln_images ~/llmgrader-backups/<date>/
+```
+
+**Keep the backup outside every repository** -- not in the portal repo, not
+in a course repo. It is student work. Render's daily disk snapshots are a
+second line of defence, not the first: Render advises against restoring a
+database from one.
 
 ## With an Agent
 

@@ -45,9 +45,9 @@ package uploaded in **Manage Courses**, and are stored on the disk.
 Before starting, create a Render account by linking your GitHub account to
 Render. A disk needs a paid instance type.
 
-> **Already running a portal deployed from a fork of `llmgrader`?** Do not
-> follow this page: it creates a new service with a new, empty disk. See
-> [Moving a Portal off a Fork](./migrate-from-fork.md).
+> **Already running a portal?** Do not follow this page: it creates a new
+> service with a new, empty disk. Change the existing service's settings
+> instead, and see [Upgrading a Portal](./upgrade.md).
 
 ---
 
@@ -185,7 +185,7 @@ To stop serving a course, archive it in **Manage Courses**; its package and
 submissions stay on the disk. To start the portal over from nothing, delete
 the contents of `/var/data` from the service's **Shell**, or delete and
 recreate the disk. Either erases every submission: back the database up first
-(see step 1 of [Moving a Portal off a Fork](./migrate-from-fork.md#1-back-up-the-database)).
+(see [Backing Up the Database](./upgrade.md#backing-up-the-database)).
 
 Next: [Google sign-in and admin access](../setup/oauth.md)
 
