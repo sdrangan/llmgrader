@@ -1,7 +1,9 @@
 # Plan: lectures written as HTML pages
 
 **Status: draft for Sundeep's approval (2026-12-26). Nothing is built.**
-Written against `b6ef33c`, from the brief and sample deck of the same date.
+Written against `b6ef33c`, from the brief and sample deck of the same date,
+then revised the same day: questions shown on the course's own pages, and
+figures shown inside the Claude chat, are now part of it.
 
 The spring 2027 wireless course (ECE-GY 6023, planned repo
 `sdrangan/wireless`) teaches from reveal.js decks on GitHub Pages, with
@@ -11,7 +13,9 @@ the slide ids, the figure descriptions and the figures themselves.
 
 This plan makes an HTML deck one more file read in the existing `slides`
 format. The material tools stay the same four, pptx decks keep working, and a
-slide and a portal question can each name the other.
+slide and a portal question can each name the other. It then goes two steps
+further: a slide **shows** a portal question in place, and Claude **shows** a
+course figure in the chat.
 
 ```
 "I don't get why the gain jumps around."
@@ -35,7 +39,9 @@ slide and a portal question can each name the other.
 | 5. Solution slides | `data-kind="solution"` is served as `tutor`; hold one back by not pushing it |
 | 6. Slides and questions | `unit3/two-path-resolution`: a new optional unit `<id>`, and the qtag as a slug |
 | 7. One-question link | `/c/<course>/q/<unit>/<question>`; ship first, with a fix for two open tabs |
-| 8. Figures | A JSON block of settings in the figure's own file, returned with the slide |
+| 8. Figure settings | A JSON block of settings in the figure's own file, returned with the slide |
+| *Added:* questions on the course's pages | The slide names the question; a small script fetches it from the portal |
+| *Added:* figures in the Claude chat | An MCP App, after a trial with one figure; the live link stays the fallback |
 | 9. Authoring | A new skill with a template and a free check; the look belongs to the course |
 
 ## Findings that shaped this
@@ -59,6 +65,12 @@ Things in the code or the sample that the brief does not mention.
 - **Files are dropped silently.** `read_servable` returns nothing for a file
   it will not serve, whether it is too large or of an unknown type. For a
   deck, the build has to say so.
+- **Claude cannot embed a GitHub Pages site.** Its rules for a page embedded in
+  the chat require the site to send a `frame-ancestors` header, and Pages
+  cannot set headers. Anything shown in the chat has to come from the portal.
+- **Another site cannot read a question from the portal.** It sends no CORS
+  header, and `/unit/<name>` returns a whole unit, with more than a slide
+  should show.
 - **Notes on a question slide can give the answer away.** The sample's name
   the common mistake in part (c). They are public in the page source, and the
   assistant reads them.
@@ -93,7 +105,7 @@ intact.
 | `notes` | `<aside class="notes">`, or reveal's `data-notes` |
 | `description` | `data-describe` |
 | `links` | every `href` |
-| `slide_id`, `kind`, `questions`, `figure` | `id`, `data-kind`, `data-question`, `data-figure` |
+| `slide_id`, `kind`, `questions`, `figure` | `id`, `data-kind`, `data-question` (on the slide or inside it), `data-figure` |
 
 Left out: `<script>`, `<style>`, `<svg>`, `<button>`, `aria-hidden`
 elements, and anything JavaScript draws, such as the sample's header strip.
@@ -243,11 +255,51 @@ lecture 3. On the portal, an unmatched reference is left out.
 Every course gets this with no change. *Rejected:* `?unit=&question=`. It is
 longer in a QR code and makes the page's JavaScript do the resolving.
 
-**The QR code is drawn by the deck.** The template builds the link and the
-code from the deck's portal address and the slide's `data-question`, so
-neither is typed twice.
+## 8. A question shown on the course's own page
 
-## 8. Interactive figures
+A question slide holds a reference, not a copy:
+
+```html
+<section id="two-path-question" data-kind="question">
+  <h1>One wall behind the receiver</h1>
+  <div data-question="unit3/two-path-resolution"></div>
+</section>
+```
+
+A script, `llmgrader-question.js`, fills the empty element with the question's
+text, figures and parts, then a link and QR code that open it in the portal.
+The question is written once, in LLM Grader, so the slide and the portal
+cannot disagree. On the `<section>` itself, `data-question` only links the
+two and shows nothing.
+
+- **The portal's side** is `GET /c/<course>/api/question/<unit>/<question>`,
+  returning the unit, qtag, question HTML, parts with points, and the portal
+  link. Fields are listed one by one, not filtered from the full question, so
+  a solution, rubric or grading note added later cannot leak. Asset addresses
+  are made absolute. It is readable from any site, without cookies, since
+  everything in it is already public.
+- **Load.** A class opening a deck at once is one short request each, cached
+  for a few minutes. It reads memory and waits on nothing, which matters with
+  one worker.
+- **If the portal does not answer** within a few seconds, the slide shows the
+  link alone.
+- **The script is copied into the course repo** from the template, so the link
+  still appears when the portal is down. The question inherits the deck's
+  fonts, and the script signals the deck to typeset its equations.
+- **The tutor reads the question too.** The source has only a reference, so
+  the server fills in the text from the package when it serves or searches
+  the slide.
+
+*Rejected:* an iframe of a portal page, which cannot take the deck's style or
+fit its height to a slide, and exporting question HTML into the public repo,
+which is a second copy to keep up to date.
+
+It works on any HTML page, including a docs page, with no reveal.js.
+
+**An answer box in the slide** is not part of this. It raises whose key pays
+and how the work reaches a submission.
+
+## 9. Figure settings
 
 A figure is a standalone HTML file whose settings are in its query string. It
 says what it accepts in a block that browsers ignore:
@@ -280,7 +332,45 @@ setting is known, and each value is in range.
 code that reads them, and a tool that builds the link, since assistants can
 write a query string.
 
-## 9. Authoring
+## 10. Figures shown in the Claude chat
+
+A link sends the student out of the conversation. With MCP Apps, a tool result
+can carry an HTML view that opens in the chat. The student asks why the gain
+jumps, Claude opens the fading figure at 20 MHz, the student drags the
+slider, and Claude can see the setting at the next message.
+
+What the documentation says (checked 2026-12-26):
+
+- Claude on the web and desktop show these views. Its pages disagree about
+  phones. ChatGPT documents support; nothing was found for Gemini.
+- The HTML comes from our server. A view can send its state to the model for
+  the next turn. The `mcp` package we use already supports this
+  (`mcp/server/apps.py`).
+- **Not confirmed:** how Claude treats scripts loaded from other sites, and
+  whether our setup (stateless, POST only, no open streams) is enough.
+
+**So it starts as a trial with one figure**, before any design is fixed: a
+`show_figure(course_id, id, slide_id, settings)` tool. The portal takes the
+figure from its mirror, writes the figure's own scripts into the page, and
+serves it as one self-contained view. That avoids the question of outside
+scripts, and the sample figure already needs only one local file.
+
+The trial passes if, on Claude web and desktop, the figure opens at the
+requested settings, can be dragged, and tells Claude its current ones, and if
+an app that cannot show it still gets a useful text answer with the link. It
+sits behind its own environment variable, off by default, so turning it off is
+the rollback.
+
+**Whole slides come after, if the trial passes.** They are harder: a slide
+needs its deck's styles, equations and scripts, which today come from other
+sites. If the trial fails, `figure` with its live link remains, and nothing
+else in the plan depends on it.
+
+*Rejected:* embedding the course site in the chat, which Pages' lack of
+headers rules out, and having Claude rebuild the figure as an artifact, which
+would not be the instructor's figure and could get the physics wrong.
+
+## 11. Authoring
 
 **A new skill, `llmgrader-html-decks`**, rather than a phase of
 `llmgrader-course-authoring`: it is a different job, usually in a different,
@@ -340,23 +430,25 @@ Written to be copied into the `wireless` repo's `CLAUDE.md`.
 > | `id` | Required. Lower case with hyphens. Never changed or reused once pushed. |
 > | `data-kind` | Required: `concept`, `figure`, `question` or `solution`. |
 > | `data-describe` | Required if the slide has a figure. Say what it shows and what to notice, for someone who cannot see it. |
-> | `data-question` | Required on `question` and `solution`; allowed on a slide that teaches the question. `unit3/two-path-resolution`: the unit's id, then the qtag in lower case with hyphens. |
+> | `data-question` | On a `question` slide, on an empty `<div>`, which the question fills. On a `solution` slide, or one that teaches the question, on the `<section>`. `unit3/two-path-resolution`: the unit's id, then the qtag in lower case with hyphens. |
 > | `data-figure` | The figure file, with the settings it opens with. The only place they are written. |
 > | `<aside class="notes">` | The spoken explanation. |
 >
 > - One heading per slide, the first thing in it.
 > - Put text and equations in the HTML, not in JavaScript. Only what is in the
->   source reaches the tutor.
+>   source reaches the tutor. A question is the exception: name it, never copy
+>   it.
 > - Notes are public, and students' assistants read them. On a question slide,
 >   keep the common mistake out of the notes and put it on the solution slide.
 > - A solution slide's title does not state the answer.
 > - Do not push a solution slide until the class has seen the question.
 > - Each figure is a standalone HTML file with a `figure-settings` block, and
->   every setting works from the query string.
+>   every setting works from the query string. Its scripts are files in this
+>   repo, never loaded from another site, so it can be shown in the chat.
 > - Run `llmgrader_validate lectures/<folder>` before pushing.
 
 To follow these, the sample deck needs its `<meta>` tags, settings in slide
-3's `data-figure`, a settings block in `fig-fading.html`, a new title on the
+3's `data-figure`, slide 4's question replaced by a reference, a settings block in `fig-fading.html`, a new title on the
 solution slide, and the "common mistake" sentence moved from slide 4 to 5.
 
 # Config for `wireless`
@@ -403,6 +495,8 @@ from. Only `<id>` is new in either file.
 | `coursemcp/server.py` | `slide_id`, `questions`, `figure`, `slides`, `portal_url`; tool descriptions, which now say "look at the image" |
 | `coursemcp/usage.py`, `services/mcp_usage.py` | `slide_id` as an argument and a column |
 | `services/` (new module) | The reference resolver, used by the portal, the MCP and the build |
+| `routes/api.py` | The public one-question address |
+| `coursemcp/` (trial) | `show_figure` and its view, behind an environment variable |
 | `routes/api.py`, `static/js/app.js`, `menu.js` | The question link, `next`, the two-tab fix |
 | `llmgrader_config.xsd` | Optional `<id>` on `<unit>` |
 | `services/authoring_check.py` | Deck check; warning for qtags that share a slug |
@@ -411,12 +505,12 @@ from. Only `<id>` is new in either file.
 
 **Existing courses do nothing.** hwdesign's pptx decks, config and tool results
 stay as they are, apart from the added fields. A portal needs the new release,
-and `LLMGRADER_MCP_CODE` set to serve decks. No tool is added or removed, but
-claude.ai caches tool definitions, so reconnect once to see `slide_id`.
+and `LLMGRADER_MCP_CODE` set to serve decks. claude.ai caches tool
+definitions, so reconnect once to see `slide_id`, and again for `show_figure`.
 
 # Phases
 
-One PR each, in this order. Each updates its docs and `CHANGELOG.md`.
+One PR each. Each updates its docs and `CHANGELOG.md`.
 
 **1. The one-question link.** Unit `<id>`, the resolver, the route, address
 following, `next`, the two-tab fix.
@@ -425,7 +519,14 @@ unknown question gives a message; `next` refuses another host, `//host` and a
 backslash form; UI tests on desktop and phone sizes; an answer typed in tab A
 survives an edit in tab B.
 
-**2. Reading decks.** The parser, mirrored decks, `slide_id`, live links, the
+**2. Questions on the course's pages.** The public address and
+`llmgrader-question.js`, tried on the sample's question slide.
+*Tests:* the response has exactly the listed fields, with sentinel text in the
+solution, rubric and grading notes never appearing; figure addresses are
+absolute; another origin can read it, and no other route; an unknown question;
+the script falls back to the link when the portal is down or slow.
+
+**3a. Reading decks.** The parser, mirrored decks, `slide_id`, live links, the
 usage column. The sample deck becomes `tests/fixtures/html_deck/`, revised to
 the conventions.
 *Tests:* the five slides' titles, equations, lettered parts and notes; vertical
@@ -436,36 +537,65 @@ pptx tests pass untouched.
 *Then:* ask an assistant about ten questions on the fixture through the MCP,
 written by us, and note any that needed a picture. That decides phase 6.
 
-**3. Policy and question links.** Slide-level `tutor`, `data-question` both
+**3b. Policy and question links.** Slide-level `tutor`, `data-question` both
 ways, `portal_url`, the build's report.
-*Tests:* a solution slide carries the instruction in all three tools and its
+*Tests:* a slide that shows a question returns the question's text; a solution
+slide carries the instruction in all three tools and its
 neighbours do not; a slide in a `private` item stays unreadable; a reference
 with no match is reported and the build succeeds; `get_question` answers at
 once with no mirror and while git hangs.
 
-**4. Figure settings.** The block, `figure` in results, checks on values.
+**3c. Figure settings.** The block, `figure` in results, checks on values.
 *Tests:* the fixture's settings; an out-of-range value; a figure in another
 lecture's folder; a path that leaves the repo is refused; a figure with no
 block still gives its link.
+
+**4. A figure in the chat: a trial.** `show_figure` for the sample figure, off
+by default. Checked by hand in Claude web, desktop and phone, and in Gemini
+for the fallback. Then a short note in this plan: go on to slides, keep
+figures only, or drop it.
+*Tests:* the view loads nothing from outside; a setting out of range is
+refused; no request stays open; with the variable unset the tool is absent.
 
 **5. Authoring.** `llmgrader_validate` for decks, the skill and template, the
 installer option, a blind skill test.
 *Tests:* the template passes the check with no warnings; each row of the check
 table has a failing example; the shipped-skills tests.
 
-**6. Slide images**, only if phase 2 shows the need.
+**6. Slide images**, only if phase 3a shows the need.
 
-Phases 1 and 2 are independent. `wireless` can write decks to the conventions
-as soon as this plan is approved; phase 5 only automates checking them.
+Phase 2 uses phase 1's references. Phase 3a needs neither, so it can run
+alongside them.
+
+# Where to try it: `wireless` itself
+
+No separate trial course. The sample deck, as a test fixture, already covers
+what a throwaway course would, and a real lecture shows what a sample cannot:
+whether the conventions are bearable to write.
+
+1. **Create the course repos now**, public `wireless` and private
+   `wireless-soln`, with a skeleton listing the planned units. The older
+   `wirelesscomm` and `wirelesscomm-soln` stay as they are, as sources to
+   draw on.
+2. **Write one unit first**, multipath and fading, since the sample is a start
+   on it: one deck, one figure, two or three questions.
+3. **Take each phase through that unit** as it lands, first in the local
+   portal. The course's needs come back here as changes to the plan.
+4. **Write the other lectures after phase 3b**, when the conventions have
+   survived one unit. Until then they are free to change.
+
+Two things are permanent from the start: the `<course_id>` (proposed:
+`wireless`), and each slide id once a student has the link. Loading the course
+into the live portal lists it in the course picker that hwdesign students see.
+The in-chat trial needs a portal Claude can reach, so that is the point where
+it has to happen, or a second test portal has to be set up.
 
 # Left out, and not blocked
 
-- **The grader inside a slide, with a class code.** The one-question link gives
-  it an address to start from.
+- **The grader inside a slide, with a class code.** Phase 2 puts the question
+  there; an answer box would sit beneath it.
 - **A live summary of common mistakes.** It would need a class session on the
   portal. Nothing here records who opened a link.
-- **Figures inside the chat (MCP Apps).** `figure` already carries the address
-  and settings such an app would need.
 - **Replacing the portal's interface.** Links resolve on the server, so they
   would survive it.
 
