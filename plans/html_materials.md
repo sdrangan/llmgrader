@@ -52,9 +52,10 @@ Things in the code or the sample that the brief does not mention.
 - **Sign-in is not in the way.** No course page or grading call requires it.
   Only a click on **Sign in** loses the student's place, because
   `/auth/login` always returns to `/`.
-- **A phone starts empty.** The API key and saved answers live in the
-  browser. A student who scans a QR code has neither on the phone, and what
-  they answer there cannot join the submission they download on a laptop.
+- **A phone starts empty.** Saved answers and a student's own API key live in
+  the browser. A student who scans a QR code has neither on the phone. Grading
+  there works only if the portal has a shared key (admin preferences), and
+  what they answer cannot join the submission they download on a laptop.
 - **Files are dropped silently.** `read_servable` returns nothing for a file
   it will not serve, whether it is too large or of an unknown type. For a
   deck, the build has to say so.
@@ -471,9 +472,9 @@ as soon as this plan is approved; phase 5 only automates checking them.
 # Questions for Sundeep
 
 1. **Answering on a phone.** Is the QR code for reading the question, or for
-   answering it? To answer, a student needs a key on the phone, and the work
-   stays there. *Proposed:* reading it now; leave answering for the class-code
-   idea.
+   answering it? Answers stay on the phone, and grading them needs the
+   portal's shared key or the student's own typed in there. *Proposed:* reading
+   it now; leave answering for the class-code idea.
 2. **Notes reach the assistant.** Is it right that the spoken explanation is
    public and quotable? *Proposed:* yes, with the common mistake kept on the
    solution slide.
