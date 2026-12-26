@@ -44,9 +44,12 @@ Two free ways, for the instructor to look at, since you can't see a page:
 - **The whole portal, locally**: after building (below), the instructor
   runs `python run.py --soln_pkg <course root>/soln_package` in their LLM
   Grader checkout and opens `http://127.0.0.1:5000/`. That is a server they
-  start and stop. Give them the command; don't start it yourself unless
-  they ask. Grading there uses an OpenAI key in their browser, so it costs
-  money like any grading.
+  start and stop. Give them the command. If you can run a background
+  process and show a page beside the conversation (the Claude desktop app's
+  browser pane), offer to start it and open it there instead, and stop it
+  when they're done. Grading there uses an OpenAI key they enter themselves
+  under **File -> Preferences**, so it costs money like any grading; never
+  enter a key for them.
 
 ## Building the package
 

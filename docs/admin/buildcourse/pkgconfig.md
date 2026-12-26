@@ -79,7 +79,7 @@ course folder and then use **File → Add Folder to Workspace...** to add
 `llmgrader` beside it, so both trees are visible at once.  This is worth doing
 even if you never edit the application, because it lets an AI agent read the
 working examples in `example_repo/` and the schemas in `llmgrader/schemas/` while
-drafting your XML.  See [Selecting an IDE](../setup/editor.md) for the details.
+drafting your XML.  See [Your Workspace](../gettingstarted/workspace.md#work-in-the-course-folder) for the details.
 
 If you are setting this up for the first time,
 [Start Your Course](../gettingstarted/buildcourse.md) has an agent create this
@@ -210,6 +210,13 @@ the asset above at `unit2_assets/number_line.png` is served as:
 
 ```
 /pkg_assets/unit2_assets/number_line.png
+```
+
+An asset need not be an image. A data file for a question -- a CSV, say --
+is listed the same way and linked from the question text:
+
+```xml
+<a href="/pkg_assets/unit3_assets/sensor_log.csv">sensor_log.csv</a>
 ```
 
 The `<destination>` path must be relative to the package root. Absolute paths and

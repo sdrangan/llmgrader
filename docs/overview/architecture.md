@@ -56,7 +56,7 @@ so every TA and every machine that clones it gets them too.
 
 The skills stop before anything that costs money, before anything that reaches
 students, and wherever the decision is the instructor's. See
-[Agent skills](../admin/agent/skills.md).
+[Agent skills](../admin/gettingstarted/agent.md#llm-graders-skills).
 
 ## Testing grading before students see it
 

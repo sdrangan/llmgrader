@@ -137,7 +137,7 @@ def split_top_level_items(body: str) -> list[str]:
     return cleaned
 
 def extract_qtag_and_text(item: str) -> dict:
-    """
+    r"""
     Extract qtag, question text, and solution text from a LaTeX item.
 
     Expected structure:

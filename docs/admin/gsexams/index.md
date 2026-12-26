@@ -26,7 +26,7 @@ step's output before going on to the next.
 ## Doing this with an agent
 
 Each step can be run by a coding agent working on your computer, using the
-`llmgrader-scanned-exams` skill ([installing skills](../agent/skills.md)). You
+`llmgrader-scanned-exams` skill ([installing skills](../gettingstarted/agent.md#llm-graders-skills)). You
 ask for an outcome, such as "parse the exams in this export" or "grade
 problem 2 on three exams". The agent runs the commands and reads their
 reports, and stops for you before anything costs money, before anything
