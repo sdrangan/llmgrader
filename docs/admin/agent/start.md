@@ -1,7 +1,6 @@
 ---
-title: Setting Up with an Agent
-parent: Working with an Agent
-nav_order: 0.5
+title: The Agent's Setup Guide
+nav_exclude: true
 has_children: false
 ---
 
@@ -47,6 +46,11 @@ to run (or to allow) and wait. Don't write by hand the files a command would
 have written -- `llmgrader_agent_setup --init`'s skills and settings, or a
 course that `llmgrader_validate` has not checked -- and don't read LLM
 Grader's source to work around it.
+
+**If the course needs something LLM Grader doesn't do**, say so, offer the
+supported way round it, and offer to draft a feature request for the LLM
+Grader repository. Don't change LLM Grader from the course's session: a new
+feature is made in a session working in that repository.
 
 ## 1. Find out what exists
 
@@ -139,6 +143,13 @@ no sign-in is needed.
    score is wrong, they tell you what they answered and what they expected,
    and the authoring skill changes the rubric. Rebuild the package and
    restart the server to see a change.
+
+**If they ask to see the example course** -- a finished course, before or
+instead of their own -- it is already built in the clone: from the
+`llmgrader` folder, `python run.py --soln_pkg example_repo/soln_package`.
+Give them the command the same way, and point them at
+`example_repo/unit1/calculus.xml` to see the question, solution and rubric
+behind what they graded.
 
 To see the admin pages locally too, they set `LLMGRADER_AUTH_MODE=dev-open`
 before starting it (`docs/admin/deploy/local.md`). Never on a public

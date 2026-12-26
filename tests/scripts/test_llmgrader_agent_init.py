@@ -88,8 +88,8 @@ def test_settings_that_do_not_parse_are_refused_and_nothing_is_written(tmp_path,
 
 
 def test_the_setup_page_lists_exactly_what_init_allows():
-    """docs/admin/agent/setup.md shows the permissions; they must not drift from the code."""
-    page = (REPO / "docs" / "admin" / "agent" / "setup.md").read_text(encoding="utf-8")
+    """docs/admin/gettingstarted/agent.md shows the permissions; they must not drift from the code."""
+    page = (REPO / "docs" / "admin" / "gettingstarted" / "agent.md").read_text(encoding="utf-8")
     block = re.search(r"```json\n(.*?)```", page, re.S)
-    assert block, "setup.md has no ```json block"
+    assert block, "agent.md has no ```json block"
     assert json.loads(block.group(1))["permissions"]["allow"] == allow_rules()

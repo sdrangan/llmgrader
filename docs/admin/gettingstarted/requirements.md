@@ -19,8 +19,8 @@ how little you actually need -- and, just as important, what you do *not* need.
 - **A laptop -- any laptop.**  You do *not* need a server, a GPU, or a powerful
   machine.  Windows, macOS, and Linux are all fine.  All of the heavy lifting is
   done by the model provider's API, not by your computer.
-- **Python 3.12** (or a nearby compatible version) to install the `llmgrader`
-  package locally.  See [Installing the Python Package](../setup/python.md).
+- **Python 3.12** (or a nearby compatible version) and **git**.  The agent
+  installs LLM Grader with them; see [Your Workspace](./workspace.md).
 - **An OpenAI API account and key.**  Grading calls go to the
   [OpenAI API platform](https://platform.openai.com/), so you need an account
   with billing enabled and an
@@ -31,19 +31,34 @@ how little you actually need -- and, just as important, what you do *not* need.
   small -- on the order of a few tenths of a cent per graded question.
 
 - **An AI coding agent.**  The guide assumes one: you describe the course and
-  the agent writes it.  We recommend Claude Code, which needs a paid Claude
-  plan.  LLM Grader ships [skills](../agent/skills.md) for it that turn the
-  homework and solutions you already have into questions and rubrics, validate
-  them and build the package, and stop for your review at each step that
-  matters.  See [Setting Up an Agent](../agent/setup.md).  Without an agent,
-  you write the XML yourself: see
+  the agent writes it.  LLM Grader ships [skills](./agent.md#llm-graders-skills)
+  that turn the homework and solutions you already have into questions and
+  rubrics, validate them and build the package, and stop for your review at
+  each step that matters.  See [which agents work](#which-agents-work) below.
+  Without an agent, you write the XML yourself: see
   [Writing a Course by Hand](../buildcourse/byhand.md).
 
 ## Strongly Recommended
 
 - **[VS Code](https://code.visualstudio.com/).**  The agent runs in it, and you
-  will review what it writes there.  Any editor works, but the documentation
-  assumes VS Code.  See [Selecting an IDE](../setup/editor.md).
+  will review what it writes there.  Any editor that handles XML and has a
+  terminal works, but the documentation assumes VS Code.
+
+## Which Agents Work
+
+- **Claude Code** (recommended): in VS Code or a terminal, with a paid Claude
+  plan.  The skills are written for it, and the
+  [blind tests](https://github.com/sdrangan/llmgrader/tree/main/evaluation/skill_tests)
+  run against it.  See [Set Up the Agent](./agent.md).
+- **GitHub Copilot agent mode** in VS Code can follow the task pages: give it
+  the "Ask the agent" prompt and point it at the page.  Whether it loads LLM
+  Grader's skills depends on your Copilot version, so check where it reads
+  `SKILL.md` skills; `llmgrader_agent_setup --target <dir>` installs them
+  there.
+- **Cloud agents** (Claude Code on the web, other hosted sandboxes) work on a
+  copy of a GitHub repository, not on your machine.  They see the skills
+  committed in the course repository and are fine for course content.
+  **Never use them for scanned exams**: student work stays on your machine.
 
 ## When You Are Ready to Deploy
 
@@ -80,5 +95,5 @@ None of these are needed while you are authoring and testing on your own machine
 
 ## Next Step
 
-Once you have the items in the first two sections, try the
-[Quickstart](./quickstart.md), then [Start Your Course](./buildcourse.md).
+Once you have the items in the first two sections,
+[set up the agent](./agent.md).
