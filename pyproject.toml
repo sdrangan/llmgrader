@@ -1,6 +1,6 @@
 [project]
 name = "llmgrader"
-version = "0.2.1"
+version = "0.3.0"
 description = "Lightweight Flask-based chatbot autograder"
 authors = [
     { name = "Your Name" }
