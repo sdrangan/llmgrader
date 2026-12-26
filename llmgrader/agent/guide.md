@@ -125,10 +125,13 @@ no sign-in is needed.
    python run.py --soln_pkg ../<course folder>/soln_package
    ```
 
-   It is a server they start and stop (Ctrl+C); don't start it yourself
-   unless they ask. They open `http://127.0.0.1:5000/`, pick the course,
-   and add their OpenAI key under **File -> Preferences**. Grading costs a
-   fraction of a cent per question, on their key.
+   It is a server they start and stop (Ctrl+C). If you can run a background
+   process and show a page beside the conversation (the Claude desktop
+   app's browser pane), offer to start it and open it there instead, and
+   stop it when they're done. They open `http://127.0.0.1:5000/`, pick the
+   course, and add their OpenAI key under **File -> Preferences**
+   themselves; never enter a key for them. Grading costs a fraction of a
+   cent per question, on their key.
 3. Suggest they answer **badly on purpose**: a right answer with a step
    missing, a right answer by another method, the classic mistake. When a
    score is wrong, they tell you what they answered and what they expected,

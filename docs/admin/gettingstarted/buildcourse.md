@@ -25,8 +25,9 @@ preview, in step 4. To do all of this without an agent, see
 
 ## 1. Start
 
-Make an empty folder to hold your courses (`repos/`, say), open it in VS Code,
-open Claude Code, and type one sentence:
+Make an empty folder to hold your courses (`repos/`, say), start a Claude
+Code session in it -- in the desktop app, pick the folder from the menu under
+the message box -- and type one sentence:
 
 > Set up a robotics course using llmgrader (github.com/sdrangan/llmgrader).
 
@@ -42,9 +43,9 @@ The agent reads LLM Grader's setup guide, then asks before it does anything:
 Then it builds [your workspace](./workspace.md): it clones LLM Grader,
 installs it (saying which Python environment first), makes the course
 folder as its own git repository, and installs the skills there. It stops
-before creating anything on GitHub. When it's done, open the course folder in
-VS Code with `llmgrader` beside it ([how](./workspace.md#open-it-in-vs-code)),
-and carry on from there.
+before creating anything on GitHub. You can carry on in the same session.
+Later sessions start in the course folder
+([why](./workspace.md#work-in-the-course-folder)).
 
 The agent works from a guide written for it,
 [The Agent's Setup Guide](../agent/start.md), which you can read to see
@@ -54,8 +55,9 @@ exactly what it was told.
 
 > Show me the example course that ships with LLM Grader.
 
-The agent gives you one command that runs the portal on your laptop with the
-example course: three units, including a question with partial credit, a
+The agent runs the portal on your laptop with the example course -- in the
+desktop app it can open it beside the conversation; elsewhere it gives you
+one command to run. The example has three units, including a question with partial credit, a
 figure and feedback-only rubric items. Add your OpenAI key under
 **File → Preferences** and grade an answer or two, then open
 `example_repo/unit1/calculus.xml` in `llmgrader` to see the question,
@@ -150,15 +152,16 @@ The agent runs `create_soln_pkg` and gives you two ways to look:
 
 - **HTML** of the unit, with solutions, to open in a browser. Check the math
   and the figures, which the agent can't see.
-- **The portal on your laptop.** From the `llmgrader` folder, run this
-  yourself: the agent doesn't start servers.
+- **The portal on your laptop.** In the desktop app, the agent offers to
+  start it and open it beside the conversation. Otherwise it gives you the
+  command to run from the `llmgrader` folder:
 
   ```bash
   python run.py --soln_pkg ../robotics/soln_package
   ```
 
   Open <http://127.0.0.1:5000/>, add your OpenAI key under
-  **File → Preferences**, and answer your own questions.
+  **File → Preferences** yourself, and answer your own questions.
 
 Answer **badly on purpose**. That tells you more about a rubric than reading
 it does:

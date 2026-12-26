@@ -48,28 +48,25 @@ LLM Grader is installed into a Python virtual environment, from the clone
 (`pip install -e`, so a `git pull` takes effect without reinstalling). Its
 commands -- `llmgrader_validate`, `create_soln_pkg`, `llmgrader_agent_setup`
 and the rest -- run in that environment. The agent tells you which
-environment it is installing into before it installs. Make it the one VS
-Code's terminal uses, so you and the agent run the same commands.
+environment it is installing into before it installs. Ask it to note the
+environment's path in the course's `CLAUDE.md`, so later sessions use the
+same one.
 
-## Open it in VS Code
+## Work in the course folder
 
-Once the course folder exists, open **both** folders in one VS Code window:
+After setup, start each session in the **course folder** (`robotics`): in
+the desktop app, pick it from the menu under the message box; in a
+terminal, run `claude` there. That's where the work is, and where the
+skills and permissions are. The skills carry their own examples, so the
+agent doesn't need `llmgrader` open beside it. To let it read the example
+course and schemas too, add `llmgrader` as a second folder of the session
+(`claude --add-dir ../llmgrader` in a terminal).
 
-1. Open your course folder (`robotics`).
-2. **File → Add Folder to Workspace...** and add `llmgrader`.
-3. Optionally **File → Save Workspace As...**, so the pair reopens together.
-
-Start the agent from the course folder, since that's where the work is and
-where its skills are. Having `llmgrader` beside it lets the agent read real
-working examples and the schemas, and lets you search both.
-
-> **Treat `llmgrader` as read-only.** With both folders open, an agent may
-> offer to change LLM Grader's own code when you only asked it to fix your
-> course content. Unless you are working on the grader itself, say no. It
-> keeps `git pull` painless.
-
-From a terminal, `claude --add-dir ../llmgrader` run in the course folder
-gives the same pairing.
+> **Treat `llmgrader` as read-only.** If the course needs something LLM
+> Grader doesn't do, the agent says so and offers to draft a feature
+> request; the change itself is made in a session working in the
+> `llmgrader` repository, not from the course. That keeps `git pull`
+> painless.
 
 ## Setting it up by hand
 
@@ -91,8 +88,8 @@ llmgrader_agent_setup --init           # the skills, .gitignore, the agent's per
 > execution policies, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
 > and activate again. It applies only to the current window.
 
-Check the install with `llmgrader_validate --help`. Then open the course in
-VS Code as above, and ask the agent for the skeleton: step 2 of
+Check the install with `llmgrader_validate --help`. Then start a session in
+the course folder, as above, and ask the agent for the skeleton: step 2 of
 [Start Your Course](./buildcourse.md#2-create-the-skeleton).
 
 ## Updating LLM Grader

@@ -16,14 +16,33 @@ the decisions. This page sets the agent up once; which agents work is in
 
 ## Install Claude Code
 
-1. Install [VS Code](https://code.visualstudio.com/) and its **Claude Code**
-   extension, and sign in with your Claude account (a paid plan).
-2. That's all. The same agent also runs in a terminal (`claude`), with the
-   same skills and settings; use whichever you prefer.
+You need a paid Claude plan. Pick one way to run it; all of them use the same
+skills and settings, and you can switch later.
+
+- **The Claude desktop app** (recommended). Install it from
+  [claude.ai/download](https://claude.ai/download) and sign in. Claude Code
+  is its **Code** tab. Start a new session, and pick the folder it works in
+  from the menu under the message box; leave it set to **Local**. The app
+  shows the agent's work beside the conversation, and can open the local
+  preview of your course there.
+- **A terminal.** Install Claude Code
+  ([instructions](https://code.claude.com/docs)), then run `claude` in the
+  folder you want it to work in.
+- **The cloud**, at [claude.ai/code](https://claude.ai/code), on a course
+  that is already a GitHub repository. Nothing to install; see
+  [Local or Cloud](./requirements.md#local-or-cloud-where-the-agent-works)
+  for what it can't do.
+- **VS Code**, if you already use it: its Claude Code extension runs the
+  same agent beside your files.
 
 You don't install LLM Grader or its skills yourself: the agent does that when
 it sets up your course ([Your Workspace](./workspace.md) says what it
 creates, and how to do it by hand).
+
+You can follow a session from your phone: a cloud session in the Claude
+mobile app, and a desktop app session once you turn on its **Remote
+Control**. A local session still runs on your laptop, so it pauses while the
+laptop sleeps.
 
 ## What the agent does, and what you do
 
@@ -168,8 +187,9 @@ second, independent check.
 ## Student work stays on your machine
 
 Grading scanned exams works on students' papers. For those tasks, use an
-agent that runs **on your computer** -- Claude Code in VS Code or a terminal
--- never a cloud agent, which would need the scans uploaded to it. The skill
+agent that runs **on your computer** -- the desktop app in a **Local**
+session, a terminal, or VS Code -- never a cloud agent, which would need the
+scans uploaded to it. The skill
 tells the agent never to open a student's page images or the private roster;
 you look at the pages yourself, in the review pages the tools write. See
 [Privacy](../gsexams/index.md#privacy).
