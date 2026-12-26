@@ -65,6 +65,27 @@ def safe_next_path(target: str | None) -> str:
     return "/" if parts.scheme or parts.netloc else target
 
 
+def portal_origin() -> str:
+    """This portal's public address, for a link used on another site.
+
+    LLMGRADER_PUBLIC_URL if set.  Otherwise from the request, where a hosting
+    proxy such as Render's says in X-Forwarded-Proto that the visitor used
+    https; the request itself arrives here as http.
+    """
+    override = os.environ.get("LLMGRADER_PUBLIC_URL", "").rstrip("/")
+    if override:
+        return override
+    scheme = (request.headers.get("X-Forwarded-Proto") or request.scheme).split(",")[0].strip()
+    return f"{scheme}://{request.host}"
+
+
+# Read by other sites' pages, cached, and the same for everyone.  So it must
+# not start or touch a visitor's session: a Set-Cookie on a cached response
+# would hand one visitor's session to the next.
+SESSIONLESS_ENDPOINTS = {"course.public_question"}
+PUBLIC_QUESTION_MAX_AGE_S = 300
+
+
 class APIController:
     GRADE_JOB_TIMEOUT_GRACE_SECONDS = 15.0
     GRADE_JOB_RETENTION_SECONDS = 3600.0
@@ -604,6 +625,8 @@ class APIController:
         course_bp = Blueprint("course", __name__, url_prefix="/c/<course_id>")
 
         def ensure_session_id():
+            if request.endpoint in SESSIONLESS_ENDPOINTS:
+                return
             if "session_id" not in session:
                 session["session_id"] = uuid.uuid4().hex[:8]
 
@@ -640,7 +663,8 @@ class APIController:
             g.grader = self.registry.grader_for(course_id)
             # Remembered for the bare "/" redirect only.  See
             # remembered_course_id.
-            session["course_id"] = course_id
+            if request.endpoint not in SESSIONLESS_ENDPOINTS:
+                session["course_id"] = course_id
 
         @bp.get("/")
         def home():
@@ -672,6 +696,44 @@ class APIController:
                 target, status = {"error": str(exc)}, 404
             return render_template("index.html", banner=self.banner_context(),
                                    open_question=target), status
+
+        @course_bp.get("/api/question/<unit>/<path:question>")
+        def public_question(unit, question):
+            """One question's text, for a page on the course's own site
+            (static/js/llmgrader-question.js; plans/html_materials.md,
+            section 8).
+
+            The only route another site may read.  Its fields are listed here
+            one by one, never copied from the question and filtered, so a
+            field added to questions later cannot leak a solution.
+            """
+            refs = QuestionRefs.for_grader(self.grader)
+            try:
+                unit_name, qtag = refs.resolve(unit, question)
+            except QuestionRefError as exc:
+                response = jsonify({"error": str(exc)})
+                response.status_code = 404
+            else:
+                item = self.grader.units[unit_name][qtag]
+                ref_unit, ref_question = refs.parts_for(unit_name, qtag)
+                origin = portal_origin()
+                # Figures are written for this portal's own pages.  Not when a
+                # host already precedes the path.
+                assets = re.escape(url_for("course.pkg_assets", filename=""))
+                html = re.sub(rf"(?<![\w.:\]-]){assets}", lambda m: origin + m.group(0),
+                              item.get("question_text") or "")
+                response = jsonify({
+                    "unit": unit_name,
+                    "qtag": qtag,
+                    "question_html": html,
+                    "parts": [{"label": part["part_label"], "points": part["points"]}
+                              for part in item.get("parts") or []],
+                    "url": origin + url_for("course.open_question",
+                                            unit=ref_unit, question=ref_question),
+                })
+                response.headers["Cache-Control"] = f"public, max-age={PUBLIC_QUESTION_MAX_AGE_S}"
+            response.headers["Access-Control-Allow-Origin"] = "*"
+            return response
 
         @course_bp.get("/dashboard")
         def course_dashboard():
