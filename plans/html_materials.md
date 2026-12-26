@@ -1,0 +1,485 @@
+# Plan: lectures written as HTML pages
+
+**Status: draft for Sundeep's approval (2026-12-26). Nothing is built.**
+Written against `b6ef33c`, from the brief and sample deck of the same date.
+
+The spring 2027 wireless course (ECE-GY 6023, planned repo
+`sdrangan/wireless`) teaches from reveal.js decks on GitHub Pages, with
+interactive figures. LLM Grader cannot read them: `.html` is not a servable
+file type, so the only route today is a PDF export, which loses the notes,
+the slide ids, the figure descriptions and the figures themselves.
+
+This plan makes an HTML deck one more file read in the existing `slides`
+format. The material tools stay the same four, pptx decks keep working, and a
+slide and a portal question can each name the other.
+
+```
+"I don't get why the gain jumps around."
+  search_materials(course_id, "fading")
+    -> unit03  slide 3 "Fading is paths you can't separate"
+  read_material(course_id, "unit03", slide_id="fading-live")
+    -> text, notes, figure_description
+       view_url  https://sdrangan.github.io/wireless/lectures/unit03/index.html#/fading-live
+       figure    .../fig-fading.html?scene=room&bw=20, and what bw accepts
+"Open this, press Sweep, then raise the bandwidth to 400:  ...?scene=room&bw=400"
+```
+
+## Recommendations in brief
+
+| Question | Recommendation |
+|---|---|
+| 1. Reading a deck | Recognise it by contents; parse the source, never run it; keep LaTeX as text |
+| 2. Mirror or package | Mirror only |
+| 3. Slide images | None in the first version |
+| 4. Permanent ids | `slide_id` beside `page`; `view_url` opens the live slide |
+| 5. Solution slides | `data-kind="solution"` is served as `tutor`; hold one back by not pushing it |
+| 6. Slides and questions | `unit3/two-path-resolution`: a new optional unit `<id>`, and the qtag as a slug |
+| 7. One-question link | `/c/<course>/q/<unit>/<question>`; ship first, with a fix for two open tabs |
+| 8. Figures | A JSON block of settings in the figure's own file, returned with the slide |
+| 9. Authoring | A new skill with a template and a free check; the look belongs to the course |
+
+## Findings that shaped this
+
+Things in the code or the sample that the brief does not mention.
+
+- **Two tabs can already lose a student's work.** The portal keeps all
+  answers for a course in one `localStorage` entry. Each tab loads it once and
+  writes its whole copy back on every edit (`saveSessionState` in `app.js`),
+  and nothing listens for another tab's change. So an older tab's next
+  keystroke erases what was typed in a newer one. This is rare today. Links
+  that open a question in a new tab would make it common, so the fix ships
+  with them.
+- **Sign-in is not in the way.** No course page or grading call requires it.
+  Only a click on **Sign in** loses the student's place, because
+  `/auth/login` always returns to `/`.
+- **A phone starts empty.** The API key and saved answers live in the
+  browser. A student who scans a QR code has neither on the phone, and what
+  they answer there cannot join the submission they download on a laptop.
+- **Files are dropped silently.** `read_servable` returns nothing for a file
+  it will not serve, whether it is too large or of an unknown type. For a
+  deck, the build has to say so.
+- **Notes on a question slide can give the answer away.** The sample's name
+  the common mistake in part (c). They are public in the page source, and the
+  assistant reads them.
+- **So can titles.** "Solution: a 3 cm move takes you from peak to null" would
+  appear in `get_material`'s outline, which carries no tutor instruction.
+- **The sample states one figure's settings twice**: `data-figure` says
+  `fig-fading.html`, the iframe says `fig-fading.html?scene=room&bw=20`. Two
+  copies will drift.
+
+---
+
+# Design
+
+## 1. Reading a deck
+
+**Recognised by contents.** A mirrored `.html` file is a deck if it has an
+element of class `reveal` containing one of class `slides` with at least one
+`<section>`: the markup reveal.js itself requires. Any other `.html` file is
+not served as a part. This keeps the rule of `unified_materials.md`, that
+format follows from the file. *Rejected:* a config attribute, which is one
+more thing to forget and can disagree with the file.
+
+**Parsed, not run**, with the standard library's `html.parser`: no browser and
+no new dependency on the portal. A throwaway parser of about 30 lines
+recovered all five sample slides, with equations, question parts and notes
+intact.
+
+| Slide field | From |
+|---|---|
+| `title` | the first heading in the slide, else its first line of text |
+| `text` | the visible text, one line per block. List numbering is written out (`a.`, `1.`), since questions refer to their parts; tables and `<pre>` keep their shape; an image gives its `alt` |
+| `notes` | `<aside class="notes">`, or reveal's `data-notes` |
+| `description` | `data-describe` |
+| `links` | every `href` |
+| `slide_id`, `kind`, `questions`, `figure` | `id`, `data-kind`, `data-question`, `data-figure` |
+
+Left out: `<script>`, `<style>`, `<svg>`, `<button>`, `aria-hidden`
+elements, and anything JavaScript draws, such as the sample's header strip.
+LaTeX stays as written, as question text does today.
+
+**Vertical slides are supported.** A `<section>` holding other `<section>`s is
+a stack, and its inner sections are the slides, numbered in reading order.
+reveal links to them by id in the same way. A slide with
+`data-visibility="hidden"` is skipped, as reveal skips it.
+
+**Not supported:** `data-markdown` and `data-external` slides, whose content
+is made at run time. The check reports each one, and the rest of the deck is
+served.
+
+**A bad deck never blocks a sync.** A commit with a duplicate id or an
+unclosed tag is still served as well as it parses. The build and the deck
+check report the problem.
+
+## 2. Mirror, not package
+
+The decks are public, change often, and must match the live site, so they come
+from the mirror: a push reaches students within ten minutes. No new config
+element is needed. `<items>` makes one item per lecture folder.
+
+- **Size.** The 256 KB limit protects line-by-line reading of a text file. A
+  deck is parsed and served a slide at a time, so it gets its own limit of
+  2 MB. The sample is 11 KB; only inlined images would come close.
+- **Docs-page rules do not apply.** Those cover `docs=` folders, which serve
+  Markdown only. A deck is named by `path=`.
+- **Point at a folder, not a file.** An item whose `path` is one `.html` file
+  would fetch that file and not the figures beside it. The build reports it.
+- **Unit, title and description come from the deck** (`<meta>` and `<title>`,
+  below), so a new lecture needs no config change and no upload. The config
+  and `materials.xml` can still override them.
+- **Links between items keep working.** A slide that links to a lab gives the
+  lab its unit, as pptx slides do now. `_slide_refs` reads package decks only
+  and has to include mirrored ones.
+
+A package item naming an `.html` file stays an error, with a message pointing
+to the mirror. *Rejected for now:* reading decks from the package too. The
+parser could, but no course has a private HTML deck.
+
+## 3. Slide images: not yet
+
+The first version serves text, notes and the author's description. For these
+decks that is more than the text of a pptx gives, since the figure has already
+been put into words by the person who drew it, at no cost. `read_material`
+says no image is available and to open `view_url`.
+
+*Rejected:* a browser on the portal (one small worker), and rendering during
+the package build (the images would lag behind the pushed deck). If text
+proves too little, the course repo's CI should render `<slide_id>.jpg` files
+and publish them with the site. A slide record already has an `image` field,
+so nothing here blocks that. Phase 2 ends with a check of whether it is
+needed.
+
+## 4. Permanent ids
+
+- `read_material` gains `slide_id`, an alternative to `page`. Both come back
+  in every result, search hit and outline that names a slide. `page` stays,
+  for pptx, PDFs and "slide 12".
+- `view_url` is the live slide, `<site>/<path>#/<slide_id>`. It is now given
+  whether or not there is an image; today it depends on one.
+- Inserting or moving slides breaks nothing. Renaming or deleting an id breaks
+  links to it, so the convention is that an id is never changed or reused.
+- An unknown `slide_id` is an error that lists the deck's ids. A slide with no
+  id is served by number, linked by position, and reported.
+
+*Rejected:* letting `page` take a number or an id. Two types in one argument
+is harder for assistants, and the usage log keeps `page` as an integer. The
+log gains a `slide_id` column.
+
+This assumes the published path equals the path in the repo, which is true
+when Pages serves the branch directly.
+
+## 5. Solution slides
+
+**A slide can tighten its item's policy, never loosen it.** In an `open` deck,
+a `data-kind="solution"` slide is `tutor`:
+
+- `read_material` returns it with `TUTOR_INSTRUCTION`;
+- a search hit on it is marked, as for a tutor item today;
+- `get_material`'s outline gives its title without an excerpt, and carries
+  the instruction when the deck has such a slide.
+
+Only `solution` does this. No slide can ask for `private`: the repo is public,
+so that would promise something false.
+
+**A question slide** stays `open`, and its result adds a line saying that it
+is a question posed in class and which slide has the solution. The assistant
+then knows not to work it through unasked.
+
+**Holding a solution back belongs in the course repo, by not pushing the slide
+until after class.** *Rejected:* a release date in LLM Grader. The mirror and
+every student can read the public branch, so hiding the slide in the MCP, or
+stripping it from the site in CI, would still leave it one click away.
+
+## 6. Linking slides and questions
+
+**A reference is `<unit>/<question>`**, such as `unit3/two-path-resolution`.
+
+- **Unit:** a new optional `<id>` on `<unit>` in `llmgrader_config.xml`. It
+  follows the pattern of the other ids and is unique, including against
+  material units. Without one, the unit's name as a slug works
+  (`unit-3-multipath-and-fading`).
+- **Question:** the qtag as a slug: lower case, with each run of other
+  characters becoming one hyphen. `Two-path resolution` gives
+  `two-path-resolution`, so qtags stay readable in the portal's menu.
+  `llmgrader_validate` warns when two qtags in a unit share a slug.
+
+One resolver serves the build, the MCP and the portal's links, so a reference
+that works in one works in all. *Rejected:* full unit names (long, with double
+spaces), the `<destination>` file name (nobody expects renaming a file to
+break a link), and a new permanent id on every question (a second name for
+what a qtag already identifies).
+
+`data-question` may hold several references separated by spaces, and may be on
+any slide: on a concept slide it means "this teaches what that question asks".
+
+- `get_question` gains `slides`, each with its item, page, `slide_id`, kind,
+  title and `view_url`, and `portal_url`, the link from section 7. It never
+  waits for the mirror: with no copy yet, `slides` is left out.
+- `read_material` gains `questions`, each with its unit, qtag and
+  `portal_url`. A past exam, which only the MCP serves, has no `portal_url`.
+
+**References that match nothing are reported and do not stop the build.** The
+build stops today on config errors. This is different: a deck is often written
+before its questions, and a draft of lecture 9 should not block an upload for
+lecture 3. On the portal, an unmatched reference is left out.
+
+## 7. A link that opens one question
+
+`https://<portal>/c/wireless/q/unit3/two-path-resolution`
+
+- The server resolves it and serves the normal page with that question
+  selected. A reference that matches nothing opens the course with a message
+  naming what was not found, never a different question in silence.
+- As the student changes question, the address follows without reloading. A
+  refresh keeps their place, and any question can be shared by copying the
+  address.
+- **Sign-in returns to the same page.** `/auth/login` takes `next`, accepted
+  only as a path on this portal, so it cannot redirect elsewhere.
+- **The two-tab fix.** A save re-reads storage and replaces only the question
+  being edited, and a tab picks up other questions' changes as they happen.
+  With the same question open in two tabs, the last edit wins.
+
+Every course gets this with no change. *Rejected:* `?unit=&question=`. It is
+longer in a QR code and makes the page's JavaScript do the resolving.
+
+**The QR code is drawn by the deck.** The template builds the link and the
+code from the deck's portal address and the slide's `data-question`, so
+neither is typed twice.
+
+## 8. Interactive figures
+
+A figure is a standalone HTML file whose settings are in its query string. It
+says what it accepts in a block that browsers ignore:
+
+```html
+<script type="application/json" id="figure-settings">
+{"about": "Two or more paths, seen by a receiver of limited bandwidth.",
+ "settings": {
+   "scene": {"values": {"room": "five paths", "wall": "two paths"}, "default": "room"},
+   "bw":    {"min": 10, "max": 1000, "unit": "MHz", "default": 400, "about": "bandwidth"},
+   "cm":    {"min": -25, "max": 25, "unit": "cm", "default": 0, "about": "receiver movement"}}}
+</script>
+```
+
+A slide names its figure in `data-figure`, with the settings it opens with.
+`read_material` returns `figure`: its `url` as the slide shows it, its
+`base_url`, `about` and `settings`. The tool's description says to build a link
+from `base_url` and those settings and never to invent one. The check tests
+each `data-figure` against the figure's own block: the file exists, every
+setting is known, and each value is in range.
+
+- `data-figure` is the only copy; the template's script sets the iframe from
+  it. For a deck with only an iframe, the iframe's `src` is used.
+- A figure may be in another lecture's folder (`../unit03/fig-fading.html`),
+  since the mirror fetches the whole `lectures` tree.
+- Figure source is not served as a part. It would fill search results with
+  drawing code.
+
+*Rejected:* listing the settings in the config or on the slide, away from the
+code that reads them, and a tool that builds the link, since assistants can
+write a query string.
+
+## 9. Authoring
+
+**A new skill, `llmgrader-html-decks`**, rather than a phase of
+`llmgrader-course-authoring`: it is a different job, usually in a different,
+public repo. It holds the conventions below, a one-slide-at-a-time procedure,
+and a `template/` with a small deck and one figure. Its stops:
+
+1. After the outline, before writing slides.
+2. After each group of slides, shown in a browser. Whether a slide teaches
+   well is the instructor's judgment.
+3. Before pushing. The repo is public and the portal follows it, so a push
+   reaches students, solutions included.
+
+The installer copies every skill today. It gains a way to install just this
+one, so a public slides repo does not carry the exam-grading skill.
+
+**The check is `llmgrader_validate <deck.html or folder>`**: free, and needing
+nothing but the deck, so it runs in the public repo.
+
+| Error | Warning |
+|---|---|
+| Not a deck; over 2 MB | A slide with no id, notes, or `data-kind` |
+| A duplicate id | A slide with an `<svg>`, `<canvas>`, `<iframe>`, image or `data-figure` and no `data-describe` |
+| An unknown `data-kind` | A question or solution slide with no `data-question` |
+| A figure file that is missing, or a setting it does not accept | A figure with no settings block; `data-figure` and the iframe disagreeing |
+| | A slide made at run time; no unit |
+
+Whether references match needs the units, so `llmgrader_mcp_build --materials`
+checks that in the private repo.
+
+**LLM Grader owns the attributes, the check and a plain template. The course
+owns its look**: theme, header strip and shared drawing code. `llmgrader_guide`
+gets a sentence saying slides can be pptx or HTML, and that the skill covers
+HTML.
+
+---
+
+# Slide conventions
+
+Written to be copied into the `wireless` repo's `CLAUDE.md`.
+
+> **Decks.** One folder per lecture under `lectures/`, holding `index.html`
+> and its figures. The published path is the path in this repo.
+>
+> In `<head>`:
+>
+> ```html
+> <title>Multipath, bandwidth and fading</title>
+> <meta name="description" content="Why bandwidth decides which paths separate.">
+> <meta name="llmgrader:unit" content="unit3">
+> <meta name="llmgrader:portal" content="https://PORTAL/c/wireless">
+> ```
+>
+> Each slide is a `<section>` with:
+>
+> | On the slide | Rule |
+> |---|---|
+> | `id` | Required. Lower case with hyphens. Never changed or reused once pushed. |
+> | `data-kind` | Required: `concept`, `figure`, `question` or `solution`. |
+> | `data-describe` | Required if the slide has a figure. Say what it shows and what to notice, for someone who cannot see it. |
+> | `data-question` | Required on `question` and `solution`; allowed on a slide that teaches the question. `unit3/two-path-resolution`: the unit's id, then the qtag in lower case with hyphens. |
+> | `data-figure` | The figure file, with the settings it opens with. The only place they are written. |
+> | `<aside class="notes">` | The spoken explanation. |
+>
+> - One heading per slide, the first thing in it.
+> - Put text and equations in the HTML, not in JavaScript. Only what is in the
+>   source reaches the tutor.
+> - Notes are public, and students' assistants read them. On a question slide,
+>   keep the common mistake out of the notes and put it on the solution slide.
+> - A solution slide's title does not state the answer.
+> - Do not push a solution slide until the class has seen the question.
+> - Each figure is a standalone HTML file with a `figure-settings` block, and
+>   every setting works from the query string.
+> - Run `llmgrader_validate lectures/<folder>` before pushing.
+
+To follow these, the sample deck needs its `<meta>` tags, settings in slide
+3's `data-figure`, a settings block in `fig-fading.html`, a new title on the
+solution slide, and the "common mistake" sentence moved from slide 4 to 5.
+
+# Config for `wireless`
+
+In the private `wireless-soln`, `llmgrader_config.xml` gives each unit an id:
+
+```xml
+<unit>
+  <id>unit3</id>
+  <name>Unit 3: Multipath and Fading</name>
+  <source>units/unit03/multipath.xml</source>
+  <destination>unit3_multipath.xml</destination>
+</unit>
+```
+
+and `llmgrader_mcp_config.xml` is, in full:
+
+```xml
+<llmgrader_mcp>
+  <roots>
+    <root id="pub" path="../wireless"/>
+  </roots>
+  <code repo="https://github.com/sdrangan/wireless" branch="main" root="pub"
+        site="https://sdrangan.github.io/wireless"/>
+  <materials>
+    <kind id="slides" description="Lecture slides, with interactive figures"/>
+    <kind id="lab" description="Lab instructions and starting files"/>
+    <items kind="slides" source="mirror" path="lectures/*"/>
+    <items kind="lab" source="mirror" path="labs/*"/>
+  </materials>
+</llmgrader_mcp>
+```
+
+`site` is needed only because this repo has no Jekyll `_config.yml` to read it
+from. Only `<id>` is new in either file.
+
+# What changes
+
+| Where | Change |
+|---|---|
+| `coursemcp/html_deck.py` (new) | The parser and the deck check: text in, slides and problems out |
+| `coursemcp/code.py` | A snapshot also holds decks and figure settings; the live-slide link |
+| `coursemcp/catalog.py` | Mirrored decks as `slides` parts; slide policy; question links; slide links from mirrored decks |
+| `coursemcp/server.py` | `slide_id`, `questions`, `figure`, `slides`, `portal_url`; tool descriptions, which now say "look at the image" |
+| `coursemcp/usage.py`, `services/mcp_usage.py` | `slide_id` as an argument and a column |
+| `services/` (new module) | The reference resolver, used by the portal, the MCP and the build |
+| `routes/api.py`, `static/js/app.js`, `menu.js` | The question link, `next`, the two-tab fix |
+| `llmgrader_config.xsd` | Optional `<id>` on `<unit>` |
+| `services/authoring_check.py` | Deck check; warning for qtags that share a slug |
+| Docs | New `docs/admin/mcp/html.md`; `sources.md`, `package.md`, the unit and link docs, `CHANGELOG.md` |
+| `agent/` | The new skill, its template (listed in `package-data`), the installer option, a line in the guide |
+
+**Existing courses do nothing.** hwdesign's pptx decks, config and tool results
+stay as they are, apart from the added fields. A portal needs the new release,
+and `LLMGRADER_MCP_CODE` set to serve decks. No tool is added or removed, but
+claude.ai caches tool definitions, so reconnect once to see `slide_id`.
+
+# Phases
+
+One PR each, in this order. Each updates its docs and `CHANGELOG.md`.
+
+**1. The one-question link.** Unit `<id>`, the resolver, the route, address
+following, `next`, the two-tab fix.
+*Tests:* a link by id and by slugged name; a double-spaced unit name; an
+unknown question gives a message; `next` refuses another host, `//host` and a
+backslash form; UI tests on desktop and phone sizes; an answer typed in tab A
+survives an edit in tab B.
+
+**2. Reading decks.** The parser, mirrored decks, `slide_id`, live links, the
+usage column. The sample deck becomes `tests/fixtures/html_deck/`, revised to
+the conventions.
+*Tests:* the five slides' titles, equations, lettered parts and notes; vertical
+and hidden slides; duplicate and missing ids; an oversized deck is reported;
+inserting a slide leaves every `slide_id` result unchanged; one malformed deck
+leaves the rest served; the JSON payload is the last block, for Gemini; the
+pptx tests pass untouched.
+*Then:* ask an assistant about ten questions on the fixture through the MCP,
+written by us, and note any that needed a picture. That decides phase 6.
+
+**3. Policy and question links.** Slide-level `tutor`, `data-question` both
+ways, `portal_url`, the build's report.
+*Tests:* a solution slide carries the instruction in all three tools and its
+neighbours do not; a slide in a `private` item stays unreadable; a reference
+with no match is reported and the build succeeds; `get_question` answers at
+once with no mirror and while git hangs.
+
+**4. Figure settings.** The block, `figure` in results, checks on values.
+*Tests:* the fixture's settings; an out-of-range value; a figure in another
+lecture's folder; a path that leaves the repo is refused; a figure with no
+block still gives its link.
+
+**5. Authoring.** `llmgrader_validate` for decks, the skill and template, the
+installer option, a blind skill test.
+*Tests:* the template passes the check with no warnings; each row of the check
+table has a failing example; the shipped-skills tests.
+
+**6. Slide images**, only if phase 2 shows the need.
+
+Phases 1 and 2 are independent. `wireless` can write decks to the conventions
+as soon as this plan is approved; phase 5 only automates checking them.
+
+# Left out, and not blocked
+
+- **The grader inside a slide, with a class code.** The one-question link gives
+  it an address to start from.
+- **A live summary of common mistakes.** It would need a class session on the
+  portal. Nothing here records who opened a link.
+- **Figures inside the chat (MCP Apps).** `figure` already carries the address
+  and settings such an app would need.
+- **Replacing the portal's interface.** Links resolve on the server, so they
+  would survive it.
+
+# Questions for Sundeep
+
+1. **Answering on a phone.** Is the QR code for reading the question, or for
+   answering it? To answer, a student needs a key on the phone, and the work
+   stays there. *Proposed:* reading it now; leave answering for the class-code
+   idea.
+2. **Notes reach the assistant.** Is it right that the spoken explanation is
+   public and quotable? *Proposed:* yes, with the common mistake kept on the
+   solution slide.
+3. **Solutions by not pushing.** Is it workable to push a solution slide after
+   class? *Proposed:* yes. The alternative is to keep solutions in
+   `wireless-soln`, where a push cannot reveal them early.
+4. **The figure description is required** on every slide with a figure, as the
+   substitute for an image. Is that a fair amount of writing? *Proposed:* yes.
+   Claude can draft it, and you correct it.
