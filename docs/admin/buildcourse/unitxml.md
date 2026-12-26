@@ -1,6 +1,6 @@
 ---
-title:  Creating a Unit
-parent: Building a Course Package
+title: Unit XML Format
+parent: Reference
 nav_order: 2
 has_children: false
 ---
@@ -19,8 +19,8 @@ llmgrader/example_repo/unit2/python.xml
 
 This document explains the structure and meaning of each element in the unit XML schema.
 To have an agent write or revise questions, see
-[Authoring with an Agent](./agent.md). Either way, check a unit after each
-edit with `llmgrader_validate <unit file>`.
+[Adding and Revising Units](./agent.md). Either way, check a unit after each
+edit with [`llmgrader_validate <unit file>`](../reference/validate.md).
 
 ---
 
@@ -92,7 +92,7 @@ A question's points are set by its `<parts>`. A question typically contains:
 - `<rubrics>` — optional grading rubrics
 - `<grading_notes>` — instructor notes for the grader
 
-The `rubrics` and `grading_notes` elements are described in the [next section](./rubrics.md).
+The `rubrics` and `grading_notes` elements are described in [Rubrics and Grading Notes](./rubrics.md).
 
 ---
 
@@ -356,4 +356,4 @@ Rules of thumb:
 
 ---
 
-Next: Go to [Uploading a Solution Package](./upload.md) for instructions on packaging and uploading units to the admin interface.
+Next: [Checking a Course](../reference/validate.md).

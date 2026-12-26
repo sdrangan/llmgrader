@@ -1,7 +1,7 @@
 ---
 title: Submission Signing Keys
-parent: Gradescope Integration
-nav_order: 10
+parent: Homework in Gradescope
+nav_order: 3
 has_children: false
 ---
 

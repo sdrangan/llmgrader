@@ -1,7 +1,7 @@
 ---
 title: Building an Autograded Assignment
-parent: Gradescope Integration
-nav_order: 4
+parent: Homework in Gradescope
+nav_order: 1
 has_children: false
 ---
 
@@ -36,7 +36,7 @@ Now go to Gradescope:
    - Select the autograder file, `autograder.zip` created in the previous step
    - Select **Update Autograder**.  
    - The Autograder will now take a minute or two to build
-   - If you have a JSON file submission, you can test it now.  Otherwise, go to the next section to create a JSON file to test the autograder.
+   - If you have a `submission.zip`, you can test it now.  Otherwise, see [Testing the Autograder](#testing-the-autograder) below.
 
 Your assignment is now ready for students to start uploading solutions.
 In general, you want to be able to have the students see the grades as soon as they submit.  To enable this setting:
@@ -51,7 +51,7 @@ no submissions, on the bottom right, select **Publish Grades**.  This way studen
 
 If the unit XML has `<digitalsign>true</digitalsign>`, the portal signs each submission before the student downloads it. The autograder zip built by `build_autograder` contains the corresponding public key and verifies the signature automatically. No extra steps are needed during testing — a signed submission downloaded from the portal will verify correctly.
 
-If you upload a submission that was not signed, or one whose signature does not match, the autograder will reject it and report an error. This prevents students from uploading hand-crafted or altered JSON files.
+If you upload a submission that was not signed, or one whose signature does not match, the autograder will reject it and report an error. This prevents students from uploading hand-crafted or altered files.
 
 See [Submission Signing Keys](../setup/gskeys.md) for how to generate keys and configure the environment.
 
@@ -86,11 +86,11 @@ To test the autograder:
 
 - Go back to the AI grader portal on render
 - Answer some or all of the questions that are required for the unit
-- Go the **Dashboard** and then select **Download sumbission**.  This selection will create a JSON submission
+- Go the **Dashboard** and then select **Download Submission**.  This downloads `submission.zip`
 - Go back to the Assignment in Gradescope
-- Select **Configure Autograder**.  Select **Test autograder**.  Then, upload the JSON submission
+- Select **Configure Autograder**.  Select **Test autograder**.  Then, upload `submission.zip`
 
-If you have already written [grading test cases](../buildcourse/solntest.md) for the unit,
+If you have already written [grading test cases](../buildcourse/gradetests.md) for the unit,
 you do not have to answer the questions in the portal by hand.  `llmgrader_test run --gradescope`
 grades those cases and writes the same submission zip — see
 [Testing the Autograder with a Built Submission](./submissiontest.md).

@@ -371,6 +371,13 @@ change to a CLI step updates its skill phase file and its guide page's
 "Ask the agent" / "Where it stops for you" sections in the same PR, and the
 skill links to the page's manual section rather than copying flags.
 
+**The admin guide is ordered by what an instructor does next**: Getting
+Started, Developing Your Course, Putting It Online, Homework in Gradescope,
+Grading Scanned Exams, Course MCP, Reference. A page's section is its
+`parent` in the front matter, not its folder (`buildcourse/upload.md` is
+under Putting It Online, `buildcourse/pkgconfig.md` under Reference): skills
+and the setup guide cite pages by path, so move a page by its front matter.
+
 **The getting-started guide assumes an agent.**
 `docs/admin/gettingstarted/buildcourse.md` is a sequence of prompts (a
 skeleton course, then a unit from the instructor's homework, then a

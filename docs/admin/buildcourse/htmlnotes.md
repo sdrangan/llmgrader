@@ -1,19 +1,19 @@
 ---
-title:  Creating HTML Files
-parent: Building a Course Package
+title: Creating HTML and PDF Files
+parent: Developing Your Course
 nav_order: 5
 has_children: false
 ---
 
-# Creating HTML and PDF Problems and Solution Files
+# Creating HTML and PDF Files
 
 ## Overview
 
-After you have [created the XML file for a unit](./unitxml.md), you can generate 
-an HTML and PDF versions of the problems and solutions.  
+From a [unit's XML file](./unitxml.md) you can generate
+HTML and PDF versions of the problems and solutions.  
 While the questions will be visible in the LLM grader 
-portal, you may also wish to distribute questions and/or solutions in separte documents.
-Creating these versions will also let you verify the formating of the problems,
+portal, you may also wish to distribute questions and/or solutions in separate documents.
+Creating these versions will also let you verify the formatting of the problems,
 before you upload them to the LLM grader.  
 
 ## 🧾 Command Overview
@@ -80,4 +80,4 @@ input XML file for `llmgrader_config.xml` automatically.
 
 ---
 
-Next:  Go to [uploading the solution package](./upload.md)
+Next: [Printing a Unit as an Exam](./print.md)

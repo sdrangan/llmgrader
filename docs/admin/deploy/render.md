@@ -1,6 +1,6 @@
 ---
 title: Deploying on Render
-parent: Deploying the App
+parent: Putting It Online
 nav_order: 2
 has_children: false
 ---
@@ -42,8 +42,12 @@ A Render deployment consists of:
 Courses never go in the portal repo. They reach the portal as a solution
 package uploaded in **Manage Courses**, and are stored on the disk.
 
-Before starting, create a Render account by linking your GitHub account to
-Render. A disk needs a paid instance type.
+Before starting:
+
+- Create a Render account by linking your GitHub account to Render. A disk
+  needs a paid instance type.
+- [Set up Google OAuth](../setup/oauth.md). Step 2 asks for its client ID and
+  secret, and for the redirect URI, which contains the service's name.
 
 > **Already running a portal?** Do not follow this page: it creates a new
 > service with a new, empty disk. Change the existing service's settings
@@ -59,7 +63,8 @@ Render. A disk needs a paid instance type.
 2. Make it **private**, and name it for your portal, e.g. `my-portal`.
 3. Optionally, edit `render.yaml` and change the service's `name`
    (`llmgrader-portal` by default). It becomes part of the service's URL,
-   `https://<name>.onrender.com`, which you need for the Google redirect URI.
+   `https://<name>.onrender.com`, and must match the redirect URI you gave
+   Google.
 
 ## 2. Create the Service from the Blueprint
 
@@ -137,7 +142,7 @@ missing, with secrets masked.
 
 Open the URL, sign in with the admin email, and
 [upload your first course package](../buildcourse/upload.md) in
-**Manage Courses → Add Course**.
+**Admin → Manage Courses…**.
 
 ## 5. Redeploying and Upgrading
 
@@ -187,8 +192,6 @@ the contents of `/var/data` from the service's **Shell**, or delete and
 recreate the disk. Either erases every submission: back the database up first
 (see [Backing Up the Database](./upgrade.md#backing-up-the-database)).
 
-Next: [Google sign-in and admin access](../setup/oauth.md)
-
 ---
 
 ## Naming your course on an upgrade
@@ -219,3 +222,7 @@ The variable is read only when a course is first registered. Once
 safely leave it set or delete it afterwards. A package that declares its own
 `<course_id>` always wins over it — see
 [the package configuration file](../buildcourse/pkgconfig.md).
+
+---
+
+Next: [Uploading the Package](../buildcourse/upload.md)

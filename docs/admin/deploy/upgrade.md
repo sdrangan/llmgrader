@@ -1,7 +1,7 @@
 ---
 title: Upgrading a Portal
-parent: Deploying the App
-nav_order: 4
+parent: Putting It Online
+nav_order: 5
 has_children: false
 ---
 

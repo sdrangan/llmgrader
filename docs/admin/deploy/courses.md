@@ -1,7 +1,7 @@
 ---
 title: Serving Several Courses
-parent: Deploying the App
-nav_order: 3
+parent: Putting It Online
+nav_order: 4
 has_children: false
 ---
 
@@ -38,7 +38,7 @@ as the words it was derived from.
 ## The Manage Courses Dialog
 
 Navigate to the admin view with **File → Switch View → Admin**, then
-**File → Manage Courses…**. You must be
+**Admin → Manage Courses…**. You must be
 [signed in as an administrator](../setup/oauth.md).
 
 ### Adding a course

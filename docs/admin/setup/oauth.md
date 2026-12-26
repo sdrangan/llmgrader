@@ -1,7 +1,7 @@
 ---
 title: Setting up Google OAuth
-parent: Deploying the App
-nav_order: 2.5
+parent: Putting It Online
+nav_order: 1
 has_children: false
 ---
 
@@ -21,7 +21,7 @@ In practice, this means:
 portal works with no environment variables set, and local admin access can be
 had with the [development bypass](#development-bypass) below.  Google OAuth is
 required when you deploy publicly -- see
-[Deploying on a Local Machine](../deploy/local.md) if you are still authoring.
+[Running the Portal Locally](../deploy/local.md) if you are still authoring.
 
 ## What You Need Before You Start
 
@@ -63,8 +63,11 @@ http://localhost:5000/auth/callback
 For a deployed site, add your production callback URI, for example:
 
 ```text
-https://your-domain.example/auth/callback
+https://<name>.onrender.com/auth/callback
 ```
+
+Here `<name>` is the name you will give the Render service, so choose it now
+([Deploying on Render](../deploy/render.md#1-create-your-portal-repo)).
 
 8. Save the client.
 9. Copy the **Client ID** and **Client secret**.
@@ -248,3 +251,7 @@ For the broader Render deployment checklist, see [Deploying on render](../deploy
 	`LLMGRADER_INITIAL_ADMIN_EMAIL` or has already been added to the admin list.
 - If login sessions reset after restart, verify that `LLMGRADER_SECRET_KEY`
 	remains stable.
+
+---
+
+Next: [Deploying on Render](../deploy/render.md)

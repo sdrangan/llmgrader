@@ -1,7 +1,7 @@
 ---
 title: Printing a Unit as an Exam
-parent: Building a Course Package
-nav_order: 5.2
+parent: Developing Your Course
+nav_order: 6
 has_children: false
 ---
 

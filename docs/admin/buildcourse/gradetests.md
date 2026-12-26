@@ -1,7 +1,7 @@
 ---
-title:  Testing Your Grading
-parent: Building a Course Package
-nav_order: 6
+title: Testing Your Grading
+parent: Developing Your Course
+nav_order: 3
 has_children: false
 ---
 
@@ -25,8 +25,10 @@ This is ordinary software unit testing applied to course content. The point is
 not that any single run is authoritative, but that a change in behavior becomes
 *visible* instead of being discovered by a student in week 10.
 
-Everything on this page is implemented. See `plans/grading_tests.md` in the
-repository for the design and the implementation notes.
+A complete example ships with LLM Grader, at
+[`example_repo/unit1/tests/calculus_tests.xml`](https://github.com/sdrangan/llmgrader/blob/main/example_repo/unit1/tests/calculus_tests.xml).
+It covers both grading modes. To have a model write trial answers for you, see
+[Testing with AI Answers](./aitest.md).
 
 ## What a test case asserts
 
@@ -70,7 +72,7 @@ wholesale.
 ## Anatomy of a test file
 
 ```xml
-<unit_test unit="calculus.xml">
+<unit_test unit="../calculus.xml">
 
   <case id="power_rule_confusion" qtag="Exponential derivative">
     <description>Common misconception: differentiates a^x as if it were x^a.</description>
@@ -89,7 +91,7 @@ wholesale.
 
 | Element | Meaning |
 |---|---|
-| `unit` attribute | The unit XML this file tests, relative to the test file |
+| `unit` attribute | The unit XML this file tests, relative to the test file: from `unit1/tests/`, the unit one level up is `../calculus.xml` |
 | `id` | A name for the case. Appears in the report and selects the case on the command line. Must be unique in the file |
 | `qtag` | The question in the unit this case answers |
 | `<description>` | **Required.** What the case is for. Printed whenever the case fails, so write it for the person reading the failure |
@@ -288,7 +290,7 @@ expectations. It uses your API key and costs money.
 Useful options:
 
 ```bash
-# See how many calls a run would make, without making them
+# See how many calls a run would make, and on which models, without making them
 llmgrader_test run unit1/tests/calculus_tests.xml --dry-run
 
 # Just one question's cases
@@ -331,6 +333,20 @@ llmgrader_test run unit1/tests/calculus_tests.xml --cost
 The dollar figure is derived from the model registry's own rates. Any call
 billed at a long-context rate is priced as a lower bound, and the command says
 so — treat it as an estimate, not an invoice.
+
+The remaining options:
+
+| Option | Meaning |
+|---|---|
+| `--jobs N` | Concurrent grading calls (default 4) |
+| `--timeout SEC` | Per-call timeout (default 90) |
+| `--fail-fast` | Stop at the first failing case |
+| `--out PATH` | Where the JSON report goes (default `local_data/gradetests/report.json`) |
+| `--api-key KEY` | Defaults to the `OPENAI_API_KEY` environment variable |
+| `--gradescope [DIR]` | Also write the submission zip a student would have downloaded, to test an autograder with. See [Testing the Autograder](../gradescope/submissiontest.md) |
+| `--first-case` | For `--gradescope`: when a question has several selected cases, answer it with the first |
+
+`--unit`, `--pkg`, `--qtag`, `--case`, `-v` and `-q` work with both commands.
 
 ## Reading the report
 
@@ -382,7 +398,8 @@ deliberate pin rather than a range, and has no margin to report.
 
 ## A suggested workflow
 
-1. Write the question, solution and rubric as usual.
+1. Write the question, solution and rubric as usual, and check how they look
+   ([HTML preview](./htmlnotes.md)).
 2. Write three or four cases: one correct solution, and one per misconception
    the rubric is meant to catch.
 3. Run `check`. Fix anything it reports — this costs nothing.

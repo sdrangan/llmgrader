@@ -1,15 +1,16 @@
 ---
-title:  Uploading the Package
-parent: Building a Course Package
-nav_order: 8
+title: Uploading the Package
+parent: Putting It Online
+nav_order: 3
 has_children: false
 ---
 
 # Uploading a Solution Package 
 
-If the service is running on Render or on your local machine,
-we next show how to create a solution package ZIP file and upload it to the LLM grader’s admin interface.
-The upload process installs the course configuration and all unit XML files into the grader’s persistent storage.
+Your course reaches students as a **solution package**: one ZIP file with the
+course configuration and every unit, which you upload to the
+[portal](../deploy/). You upload it once to add the course, and again whenever
+you change it. Previewing on your laptop needs no upload.
 
 ## Ask the agent
 
@@ -63,25 +64,33 @@ Before uploading, you may want to inspect the ZIP:
 - Ensure all `<destination>` files listed in the config are present  
 - Ensure filenames match exactly (case‑sensitive on Linux)  
 
-If anything is missing, the admin upload page will reject the package with a clear error message.
+If anything is missing, the portal will reject the package with a clear error message.
 
 ---
 
 ## Upload via the Admin Interface
 
-Navigate to the admin view with **File->Select View->Admin**.  
-You must [login in as an administrator](../setup/oauth.md) for this view to be visible.
+Sign in to the portal [as an administrator](../setup/oauth.md) and open the
+admin view with **File → Switch View → Admin**. An **Admin** menu appears.
 
-Then, select **File->Admin->Load course package...**.
+### The first time: add the course
 
-Steps:
+1. Select **Admin → Manage Courses…**.
+2. Under **Add a course from a package**, choose `soln_package.zip`.
+3. Click **Add Course**.
 
-1. Choose the **course** to load into
-2. Click **Choose File**
-3. Select `soln_package.zip`
-4. Click **Load**
+You don't type a name: the course's name and id are read from the package. The
+course is then served at `https://<portal>/c/<course_id>/`, which is the
+address to give students.
 
-The grader will:
+### After that: update the course
+
+1. Select **Admin → Load Course Package…**.
+2. Choose the **course** to load into.
+3. Choose `soln_package.zip`.
+4. Click **Load**.
+
+For an update, the portal will:
 
 - check that the package is for the course you chose
 - extract the new ZIP to a temporary directory

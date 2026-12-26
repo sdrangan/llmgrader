@@ -69,15 +69,17 @@ reports and waits for you:
   something; a rubric change is shown to you as a diff and applied only when
   you say so.
 
-Every task page in this guide starts with what to **ask the agent** and lists
-**where it stops for you**, and still gives the commands, for when you want to
-run one yourself.
+The pages for tasks a skill covers -- authoring, uploading, scanned exams --
+start with what to **ask the agent** and list **where it stops for you**, and
+still give the commands, for when you want to run one yourself. The other
+pages give the steps and commands; you can point the agent at one of those
+too.
 
 ## LLM Grader's skills
 
 | Skill | For | Guide |
 | --- | --- | --- |
-| `llmgrader-course-authoring` | Starting a course; writing units from your homework; writing and revising questions, rubrics and the course config; checking and building the package | [Start Your Course](./buildcourse.md), [Authoring with an Agent](../buildcourse/agent.md) |
+| `llmgrader-course-authoring` | Starting a course; writing units from your homework; writing and revising questions, rubrics and the course config; checking and building the package | [Start Your Course](./buildcourse.md), [Adding and Revising Units](../buildcourse/agent.md) |
 | `llmgrader-scanned-exams` | Parsing, grading and returning a scanned paper exam | [Grading Scanned Exams](../gsexams/index.md) |
 
 The authoring skill covers everything from an empty folder to the built

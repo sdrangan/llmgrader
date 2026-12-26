@@ -29,7 +29,7 @@ reaches students.
    with the prompt to type at each step. Last, putting it in front of
    students.
 
-After that, [Building a Course Package](../buildcourse/) is the reference for
-the format, rubric design and grading tests. The agent follows that reference
-too. To work without an agent, see
+After that, [Developing Your Course](../buildcourse/) covers the rest of the
+units, rubric design and grading tests, and
+[Putting It Online](../deploy/) covers the portal your students use. To work without an agent, see
 [Writing a Course by Hand](../buildcourse/byhand.md).

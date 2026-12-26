@@ -1,7 +1,7 @@
 ---
-title:  Rubrics and Grading Notes
-parent: Building a Course Package
-nav_order: 4
+title: Rubrics and Grading Notes
+parent: Developing Your Course
+nav_order: 2
 has_children: false
 ---
 
@@ -26,10 +26,8 @@ The rubric structure should be different for the two grading modes:
 - In **binary grading**, rubric items act like gates or warnings.
 - In **partial-credit grading**, rubric items act like score adjustments.
 
-That split is sensible. A binary problem needs decisive pass/fail criteria,
+A binary problem needs decisive pass/fail criteria,
 while a partial-credit problem needs finer-grained scoring guidance.
-
-This page describes the **planned rubric schema** for that design.
 
 ## Rubrics for Binary Grading
 

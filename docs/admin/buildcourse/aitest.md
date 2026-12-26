@@ -1,7 +1,7 @@
 ---
-title:  Testing with AI Answers
-parent: Building a Course Package
-nav_order: 6.5
+title: Testing with AI Answers
+parent: Developing Your Course
+nav_order: 4
 has_children: false
 ---
 

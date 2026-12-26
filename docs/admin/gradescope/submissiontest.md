@@ -1,7 +1,7 @@
 ---
 title: Testing the Autograder
-parent: Gradescope Integration
-nav_order: 5
+parent: Homework in Gradescope
+nav_order: 2
 has_children: false
 ---
 
@@ -17,7 +17,7 @@ submission** button produces. Getting one means opening the portal, answering
 every required question in the unit, waiting for each to grade, and
 downloading.
 
-If you have already written [grading test cases](../buildcourse/solntest.md)
+If you have already written [grading test cases](../buildcourse/gradetests.md)
 for the unit, you have those answers written down. `llmgrader_test run
 --gradescope` grades them the usual way and then writes the same zip the portal
 would have written, so testing the autograder costs one command instead of a
@@ -166,7 +166,7 @@ rather than editing the folder.
 
 ## Options
 
-Everything on [`llmgrader_test run`](../buildcourse/solntest.md) still applies.
+Everything on [`llmgrader_test run`](../buildcourse/gradetests.md) still applies.
 These are the two this page adds:
 
 | Option | Meaning |

@@ -37,7 +37,7 @@ They change on different schedules and belong to different people.
 - **`my-portal/`** appears only when you put a course in front of students. It
   is a tiny repository made from a template that pins an LLM Grader release;
   Render deploys it. One portal serves all your courses. See
-  [Deploying the App](../deploy/).
+  [Putting It Online](../deploy/).
 
 The agent never creates a GitHub repository, or anything else on your
 accounts, without asking first.
