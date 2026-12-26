@@ -230,6 +230,18 @@ lifts the id onto `g` and a `before_request` resolves it to a `Grader`, or 404s.
 An unknown id is never a fall back to the default: serving the wrong course's
 content is a wrong figure or a wrong question, not an error anyone notices.
 
+**One question has an address**, `/c/<id>/q/<unit>/<question>`
+(`plans/html_materials.md`, section 7). `services/question_refs.py` is the only
+resolver of such references (a unit's `<id>` or name slug, a qtag slug) and
+never guesses: an ambiguous or unknown one is an error the page shows. The
+server passes the result in `window.LLMGRADER_OPEN_QUESTION`, and `/unit/<name>`
+returns each question's `links`, so `app.js` builds no address itself.
+`safe_next_path` guards `/auth/login?next=`.
+
+**Tabs share one `localStorage` entry**, saved whole. `getSessionData` first
+takes in what other tabs saved (`refreshSessionState`), so go through it for
+every change and never hold its result across an `await`.
+
 `APIController.grader` is a property returning `g.grader` when a course is bound
 and the registry default otherwise, so admin and analytics routes -- which stay
 global and unprefixed, because the admin list, preferences and database are

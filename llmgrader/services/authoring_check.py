@@ -23,6 +23,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from llmgrader.services.gradetests import find_course_config
+from llmgrader.services.question_refs import slug_clashes, slugify
 from llmgrader.services.unit_parser import UnitParser
 
 _IMG_SRC_RE = re.compile(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\']', re.IGNORECASE)
@@ -140,6 +141,11 @@ def check_unit(unit_path: Path, *, config_path: Path | None = None) -> Report:
             )
 
     root = ET.fromstring(text)
+    for clash in slug_clashes(dict.fromkeys(q.get("qtag") or "" for q in root.findall("question"))):
+        report.warnings.append(
+            f"{label}: questions {', '.join(repr(q) for q in clash)} would share the link name "
+            f"'{slugify(clash[0])}', so a link or slide must write their qtags in full."
+        )
     for question in root.findall("question"):
         qtag = question.get("qtag") or "?"
         for elem_name in ("question_text", "solution"):

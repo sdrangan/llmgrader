@@ -6,6 +6,7 @@
   </course>
   <units>
     <unit>
+      <id>unit2</id>
       <name>Second Unit</name>
       <source>second_unit.xml</source>
       <destination>second_unit.xml</destination>
