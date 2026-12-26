@@ -4,7 +4,7 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
-## Unreleased
+## 0.3.0
 
 - New agent skill `llmgrader-grading-tests`: writing grading tests, running
   them, having a model answer a unit blind, and building a test submission
@@ -32,6 +32,8 @@ version. Read "Upgrading" for every version between yours and the new one.
 - Portals should take this release for the two-tab fix. Courses need no change:
   links work without an `<id>`. A package that uses `<id>` needs a portal on
   this release, and so does a page that shows a question.
+- Nothing changes in the portal's storage or environment variables. A page a
+  student already has open keeps the old code until it is reloaded.
 
 ## 0.2.1
 
