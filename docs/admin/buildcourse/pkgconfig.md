@@ -79,7 +79,7 @@ course folder and then use **File → Add Folder to Workspace...** to add
 `llmgrader` beside it, so both trees are visible at once.  This is worth doing
 even if you never edit the application, because it lets an AI agent read the
 working examples in `example_repo/` and the schemas in `llmgrader/schemas/` while
-drafting your XML.  See [Selecting an IDE](../setup/editor.md) for the details.
+drafting your XML.  See [Your Workspace](../gettingstarted/workspace.md#open-it-in-vs-code) for the details.
 
 If you are setting this up for the first time,
 [Start Your Course](../gettingstarted/buildcourse.md) has an agent create this

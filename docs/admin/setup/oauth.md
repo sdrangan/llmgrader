@@ -1,7 +1,7 @@
 ---
 title: Setting up Google OAuth
-parent: Setting Up LLM Grader
-nav_order: 2
+parent: Deploying the App
+nav_order: 2.5
 has_children: false
 ---
 

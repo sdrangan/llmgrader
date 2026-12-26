@@ -354,7 +354,7 @@ both assignments' URLs and is merged, never rewritten.
 
 ### Agent skills
 
-The admin guide is agent-first (`plans/agent_guides.md`, `docs/admin/agent/`).
+The admin guide is agent-first (`plans/agent_guides.md`, `docs/admin/gettingstarted/`).
 Skills ship in `llmgrader/agent/skills/<name>/` as package data, and
 `llmgrader_agent_setup` (`llmgrader/agent/install.py`), run in a course
 repo, copies them into its `.claude/skills/` to be committed there. That way
@@ -382,7 +382,7 @@ without a banner, so students see a unit once it has a question.
 every course shares; the course itself, whose id is permanent, is the
 skill's `course.md` phase with a stop before anything is written.
 `FREE_COMMANDS` there is the permission list, and a test holds
-`docs/admin/agent/setup.md`'s JSON block to it.
+`docs/admin/gettingstarted/agent.md`'s JSON block to it.
 
 Skills are tested in two halves. `tests/agent/test_shipped_skills.py`
 (free) checks that every command, flag (against the real `--help`), guide

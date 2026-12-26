@@ -93,7 +93,7 @@ that path accordingly.
 > one window.  This is worth doing even though you will only edit the course
 > folder: it lets an AI agent read the working examples in `example_repo/` and the
 > schemas in `llmgrader/schemas/` while it drafts your XML, which makes its output
-> markedly better.  See [Selecting an IDE](../setup/editor.md).
+> markedly better.  See [Your Workspace](../gettingstarted/workspace.md#open-it-in-vs-code).
 
 ## 3. Write the Unit XML
 
@@ -273,7 +273,7 @@ You now have the whole loop.  From here:
 
 - **Add more questions and units** -- repeat steps 3 and 5.  The full XML format
   is documented in [Creating a Unit](./unitxml.md).
-- **Let an agent do the tedious part.**  [Set up an agent](../agent/setup.md)
+- **Let an agent do the tedious part.**  [Set up an agent](../gettingstarted/agent.md)
   and install LLM Grader's skills in your course repository.  The agent can read
   the homework and solutions you already have and draft the unit XML for you,
   which is far faster than writing rubrics by hand.  This is the intended

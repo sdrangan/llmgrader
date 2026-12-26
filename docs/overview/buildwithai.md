@@ -106,10 +106,10 @@ that breaks a grade you meant to keep shows up before a student sees it.
 ## What you need
 
 - **A coding agent.** Claude Code is recommended; the
-  [setup guide](../admin/agent/setup.md) covers it and others.
+  [setup guide](../admin/gettingstarted/agent.md) covers it and others.
 - **LLM Grader's agent skills**, installed into your course repository with
   one command, so everyone who clones the course, including your TAs, has them.
-  [Agent skills](../admin/agent/skills.md)
+  [Agent skills](../admin/gettingstarted/agent.md#llm-graders-skills)
 - **An OpenAI API key** for the paid steps: testing the rubric, and grading.
   Writing and checking content costs nothing.
 

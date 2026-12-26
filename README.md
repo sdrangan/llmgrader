@@ -62,7 +62,7 @@ The same guide is on the docs site:
 - **Privacy by design** — grading records are never linked to student identities,
   and student API keys are never stored on the server
 
-## Quickstart
+## Try the Example Course
 
 Get the example course running locally in about 15 minutes — no Google Cloud
 setup, no deployment:
@@ -78,7 +78,7 @@ python run.py --soln_pkg example_repo/soln_package
 Then open <http://127.0.0.1:5000/>, add your OpenAI key under
 **File → Preferences**, and grade a question.
 
-Full walkthrough: [Quickstart guide](https://sdrangan.github.io/llmgrader/docs/admin/gettingstarted/quickstart.html)
+To build your own course with an agent: [Start Your Course](https://sdrangan.github.io/llmgrader/docs/admin/gettingstarted/buildcourse.html)
 
 ## Documentation
 

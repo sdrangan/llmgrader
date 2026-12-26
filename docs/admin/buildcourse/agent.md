@@ -15,7 +15,7 @@ describes the format and the commands, and that's also what the agent
 follows.
 
 Set up the agent and install the skills first: see
-[Working with an Agent](../agent/index.md).
+[Set Up the Agent](../gettingstarted/agent.md).
 
 ## Ask the agent
 

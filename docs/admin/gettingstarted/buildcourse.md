@@ -1,74 +1,72 @@
 ---
 title: Start Your Course
 parent: Getting Started
-nav_order: 3
+nav_order: 4
 has_children: false
 ---
 
 # Start Your Course with an Agent
 
-This page builds a course of your own with a coding agent: first a skeleton
-with every unit empty, then one unit from homework you already have, then a
-preview on your laptop. You describe what you want, and the agent writes the
-XML, checks it and builds the package. It stops at each decision that's
-yours.
+This page builds a course of your own with a coding agent: the setup, a
+skeleton with every unit empty, one unit from homework you already have,
+and a preview on your laptop. You describe what you want, and the agent
+writes the XML, checks it and builds the package. It stops at each decision
+that's yours.
 
 Each step gives the prompt to type, what the agent comes back with, and what
-you decide. The prompts are examples, so write them in your own words. The
-agent works from LLM Grader's
-[course-authoring skill](../agent/skills.md), which loads when your request
-matches it.
+you decide. The prompts are examples, so write them in your own words.
 
-You need the items in [What You Need](./requirements.md): an OpenAI key only
-for the last step, and an agent. The guide assumes Claude Code in VS Code
-([Setting Up an Agent](../agent/setup.md) covers others). To do all of this
-without an agent, see [Writing a Course by Hand](../buildcourse/byhand.md).
+You need the items in [What You Need](./requirements.md) and an agent
+([Set Up the Agent](./agent.md)). An OpenAI key is needed only for the
+preview, in step 4. To do all of this without an agent, see
+[Writing a Course by Hand](../buildcourse/byhand.md).
 
 ---
 
-## 1. Set Up (Once)
+## 1. Start
 
-These few commands are the only ones you type yourself. If you did the
-[Quickstart](./quickstart.md), you already have the first two.
+Make an empty folder to hold your courses (`repos/`, say), open it in VS Code,
+open Claude Code, and type one sentence:
 
-1. **Install LLM Grader** in a virtual environment. Clone it beside where your
-   course will live:
+> Set up a robotics course using llmgrader (github.com/sdrangan/llmgrader).
 
-   ```bash
-   git clone https://github.com/sdrangan/llmgrader.git
-   cd llmgrader
-   python -m venv .venv
-   source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
-   pip install -e .
-   cd ..
-   ```
+The agent reads LLM Grader's setup guide, then asks before it does anything:
 
-2. **Make the course folder** next to it, as its own git repository, and set
-   it up for the agent:
+- the **course material** you already have -- homework, solutions, slides --
+  and where it is;
+- whether you already have a **course repository** or an LLM Grader
+  **portal** (you don't need a portal to start: everything up to step 4 runs
+  on your laptop);
+- the course **number, title and term**.
 
-   ```bash
-   mkdir robotics && cd robotics
-   git init
-   llmgrader_agent_setup --init
-   ```
+Then it builds [your workspace](./workspace.md): it clones LLM Grader,
+installs it (saying which Python environment first), makes the course
+folder as its own git repository, and installs the skills there. It stops
+before creating anything on GitHub. When it's done, open the course folder in
+VS Code with `llmgrader` beside it ([how](./workspace.md#open-it-in-vs-code)),
+and carry on from there.
 
-   `--init` installs the skills into `.claude/skills/`, adds the build output
-   to `.gitignore`, and lets the agent run the free checking commands without
-   asking you each time (`.claude/settings.json`). Commit all three with the
-   course.
+The agent works from a guide written for it,
+[The Agent's Setup Guide](../agent/start.md), which you can read to see
+exactly what it was told.
 
-3. **Open the course folder in VS Code, with `llmgrader` beside it**: open
-   `robotics`, then **File → Add Folder to Workspace...** and add `llmgrader`.
-   The agent then reads the schemas and working examples there. Make sure
-   VS Code's terminal uses the environment from step 1. Then open Claude Code.
+**Want to see a finished course first?** Ask:
 
-```
-repos/
-├── llmgrader/      ← the application: you pull updates into it, never edit it
-└── robotics/       ← your course: everything below happens here
-```
+> Show me the example course that ships with LLM Grader.
+
+The agent gives you one command that runs the portal on your laptop with the
+example course: three units, including a question with partial credit, a
+figure and feedback-only rubric items. Add your OpenAI key under
+**File → Preferences** and grade an answer or two, then open
+`example_repo/unit1/calculus.xml` in `llmgrader` to see the question,
+solution and rubric you just used. That file is the whole content format.
+You won't usually write it yourself, but reading one makes reviewing the
+agent's easier.
 
 ## 2. Create the Skeleton
+
+If you began with step 1, the agent moves on to this once you've answered its
+questions. In a course folder that is already set up, ask for it directly:
 
 > Create a skeleton LLM Grader course for my undergraduate robotics course,
 > Spring 2027. I'll fill in the units one at a time.
@@ -191,5 +189,21 @@ calls, which it estimates first with a free dry run) and **before anything
 that reaches students** (you upload the package). See
 [Authoring with an Agent](../buildcourse/agent.md#where-it-stops-for-you).
 
-When the course is ready for students, go to [Deploying the App](../deploy/)
-and [Uploading the Package](../buildcourse/upload.md).
+## 6. When You Want Students on It
+
+Up to here, nothing has left your laptop. To put the course in front of
+students you need a portal, a small web service on your own Render account,
+with Google sign-in. Ask:
+
+> I'd like students to use this course. Help me set up a portal.
+
+If you already have a portal, the agent skips to uploading the course. If you
+don't, it creates the portal repository from LLM Grader's template (asking
+first), then walks you through the steps only you can do, one at a time: a
+Render account, a Google OAuth client, and creating the service. Finally you
+upload the course package in the portal's **Manage Courses** -- the agent
+gives you the file, and you upload it, since that puts the course in front
+of students.
+
+The details are in [Deploying the App](../deploy/) and
+[Uploading the Package](../buildcourse/upload.md).

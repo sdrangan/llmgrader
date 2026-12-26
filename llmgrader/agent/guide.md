@@ -130,6 +130,13 @@ no sign-in is needed.
    and the authoring skill changes the rubric. Rebuild the package and
    restart the server to see a change.
 
+**If they ask to see the example course** -- a finished course, before or
+instead of their own -- it is already built in the clone: from the
+`llmgrader` folder, `python run.py --soln_pkg example_repo/soln_package`.
+Give them the command the same way, and point them at
+`example_repo/unit1/calculus.xml` to see the question, solution and rubric
+behind what they graded.
+
 To see the admin pages locally too, they set `LLMGRADER_AUTH_MODE=dev-open`
 before starting it (`docs/admin/deploy/local.md`). Never on a public
 server.
