@@ -12,8 +12,8 @@ This file defines the questions, reference solutions, grading rubrics and notes,
 Two examples available in the repository at:
 
 ```
-llmgrader/example_repo/unit1/unit1_calculus.xml
-llmgrader/example_repo/unit1/unit1_python.xml
+llmgrader/example_repo/unit1/calculus.xml
+llmgrader/example_repo/unit2/python.xml
 
 ```
 

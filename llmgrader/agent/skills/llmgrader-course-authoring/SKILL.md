@@ -68,6 +68,12 @@ Then go to the phase:
 
 - **Edit only the course repository.** LLM Grader's own code, schemas and
   docs are read-only here, even when they are open in the same workspace.
+- **When the course needs something LLM Grader doesn't do** (running code,
+  say), tell the instructor plainly, offer the supported way round it, and
+  offer to draft a feature request for the LLM Grader repository. Don't
+  change LLM Grader from here: a new feature is made in a session working
+  in that repository. Opening the issue publishes it, so that waits for
+  their go-ahead.
 - **Never use student work.** Don't copy a student's answer, submission or
   feedback into a question, a grading note, a test case or this
   conversation. Write test answers and examples yourself.

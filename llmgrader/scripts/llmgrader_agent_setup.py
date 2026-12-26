@@ -7,7 +7,7 @@
     llmgrader_agent_setup --list          # what ships, and what is installed
     llmgrader_agent_setup --target DIR    # another skills directory
 
-See docs/admin/agent/skills.md and plans/agent_guides.md.
+See docs/admin/gettingstarted/agent.md and plans/agent_guides.md.
 """
 
 from __future__ import annotations

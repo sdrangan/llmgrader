@@ -20,7 +20,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 # Build output: rebuilt on every create_soln_pkg, never committed.
-GITIGNORE_LINES = ["soln_package/", "soln_package.zip"]
+# create_qfile --soln writes <unit>_soln.html (and .pdf) beside the unit: a
+# page of solutions that must never be committed to a repository by accident.
+GITIGNORE_LINES = [
+    "soln_package/", "soln_package.zip",
+    "*_soln.html", "*_soln.pdf", "*_soln_duplex.pdf",
+]
 
 # Commands that are free and only read or report. The ones that cost money
 # (llmgrader_test run, llmgrader_answer, llmgrader_exam grade and split

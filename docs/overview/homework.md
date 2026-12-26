@@ -83,5 +83,5 @@ Gradescope assignment, where it becomes their grade.
 
 The demo course is in the repository as
 [`example_repo`](https://github.com/sdrangan/llmgrader/tree/main/example_repo).
-The [quickstart](../admin/gettingstarted/quickstart.md) runs it on your own
+The [example course](../admin/gettingstarted/buildcourse.md#1-start) runs it on your own
 computer in a few minutes; grading uses your own OpenAI API key.

@@ -1,7 +1,7 @@
 ---
 title: Submission Signing Keys
-parent: Setting Up LLM Grader
-nav_order: 5
+parent: Gradescope Integration
+nav_order: 10
 has_children: false
 ---
 

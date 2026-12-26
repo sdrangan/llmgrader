@@ -29,7 +29,7 @@ checks them, and builds the course. It can even have an AI take your exam blind
 before your students do, to find the questions that read ambiguously and the
 rubric items that grade the wrong way.
 [An example dialogue](./overview/buildwithai.md) ·
-[agent skills for instructors](./admin/agent/)
+[agent skills for instructors](./admin/gettingstarted/agent.md)
 
 ### Give homework with instant feedback
 
