@@ -38,6 +38,11 @@ have written -- `llmgrader_agent_setup --init`'s skills and settings, or a
 course that `llmgrader_validate` has not checked -- and don't read LLM
 Grader's source to work around it.
 
+**If the course needs something LLM Grader doesn't do**, say so, offer the
+supported way round it, and offer to draft a feature request for the LLM
+Grader repository. Don't change LLM Grader from the course's session: a new
+feature is made in a session working in that repository.
+
 ## 1. Find out what exists
 
 Ask the instructor, in one message:
