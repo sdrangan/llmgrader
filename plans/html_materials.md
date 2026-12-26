@@ -1,6 +1,9 @@
 # Plan: lectures written as HTML pages
 
-**Status: draft for Sundeep's approval (2026-12-26). Nothing is built.**
+**Status: approved (2026-12-26). Phase 1 is built, on branch
+`claude/elegant-maxwell-l0irdq`; the rest is not.** Departures so far: a unit
+`<id>` is checked against the other units now, and against material units from
+phase 3a, when materials start to use it.
 Written against `b6ef33c`, from the brief and sample deck of the same date,
 then revised the same day: questions shown on the course's own pages, and
 figures shown inside the Claude chat, are now part of it.

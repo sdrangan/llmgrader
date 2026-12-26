@@ -462,6 +462,14 @@ function initializeMenuSystem() {
     var signInLink = document.getElementById('sign-in-link');
     var signOutLink = document.getElementById('sign-out-link');
 
+    // Come back to this page, and this question, after signing in.  Read at
+    // the click: the address follows the question being shown.
+    if (signInLink) {
+        signInLink.addEventListener('click', function () {
+            signInLink.href = '/auth/login?next=' + encodeURIComponent(window.location.pathname);
+        });
+    }
+
     function enableAdminMenuItems() {
         if (adminMenuButton) {
             adminMenuButton.disabled = false;

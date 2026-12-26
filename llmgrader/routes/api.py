@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 from functools import wraps
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from flask import Blueprint, request, jsonify, g, has_request_context
 from flask import render_template, session, Response, send_from_directory, redirect, url_for
 import sqlite3
@@ -24,6 +24,7 @@ from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FAL
 from llmgrader.services.grader import preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
 from llmgrader.services.pkg_assets import is_servable
+from llmgrader.services.question_refs import QuestionRefError, QuestionRefs
 from llmgrader.services.models import (
     DEFAULT_MODEL_COMPLEX,
     DEFAULT_MODEL_SIMPLE,
@@ -46,6 +47,22 @@ def get_default_admin_prefs():
             "period": "hour"
         }
     }
+
+
+def safe_next_path(target: str | None) -> str:
+    """Where to go after sign-in: *target* if it is a path on this portal,
+    else "/".
+
+    It arrives in a link, so anyone can write one.  A browser reads "//host",
+    "/\\host" and either with a tab or newline inside as another site, and a
+    sign-in that ends there is a phishing page's best friend.
+    """
+    target = target or ""
+    if (not target.startswith("/") or target.startswith("//") or "\\" in target
+            or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in target)):
+        return "/"
+    parts = urlsplit(target)
+    return "/" if parts.scheme or parts.netloc else target
 
 
 class APIController:
@@ -637,6 +654,25 @@ class APIController:
         def course_home():
             return render_template("index.html", banner=self.banner_context())
 
+        @course_bp.get("/q/<unit>/<path:question>")
+        def open_question(unit, question):
+            """The portal with one question open: what a slide or a QR code
+            links to (plans/html_materials.md, section 7).
+
+            Resolved here, not in the page, so that every link goes through
+            services/question_refs.py.  A reference that matches nothing still
+            opens the course, with a message: showing some other question
+            would look like the right one.
+            """
+            status = 200
+            try:
+                unit_name, qtag = QuestionRefs.for_grader(self.grader).resolve(unit, question)
+                target = {"unit": unit_name, "qtag": qtag}
+            except QuestionRefError as exc:
+                target, status = {"error": str(exc)}, 404
+            return render_template("index.html", banner=self.banner_context(),
+                                   open_question=target), status
+
         @course_bp.get("/dashboard")
         def course_dashboard():
             return render_template("index.html", banner=self.banner_context())
@@ -674,7 +710,7 @@ class APIController:
 
             state = secrets.token_urlsafe(24)
             session["oauth_state"] = state
-            session["oauth_next"] = "/"
+            session["oauth_next"] = safe_next_path(request.args.get("next"))
             params = {
                 "client_id": cfg["client_id"],
                 "redirect_uri": self.oauth_redirect_uri(),
@@ -816,8 +852,14 @@ class APIController:
             sanitized = {qtag: _for_student(qtag, q) for qtag, q in u.items()}
 
             meta = self.grader.unit_metadata.get(unit_name, {})
+            refs = QuestionRefs.for_grader(self.grader)
+            links = {}
+            for qtag in u:
+                ref_unit, ref_question = refs.parts_for(unit_name, qtag)
+                links[qtag] = url_for("course.open_question", unit=ref_unit, question=ref_question)
             return jsonify({
                 "unit": unit_name,
+                "links": links,
                 "qtags": list(u.keys()),
                 "items": sanitized,
                 "digitalsign": meta.get("digitalsign", False),

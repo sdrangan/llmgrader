@@ -12,12 +12,21 @@ version. Read "Upgrading" for every version between yours and the new one.
 - `llmgrader_agent_setup --init` also pre-allows the free dry runs of
   `llmgrader_test run` and `llmgrader_answer`, and ignores `local_data/`,
   where `llmgrader_test` writes its reports.
+- **A link can open one question**: `/c/<course>/q/<unit>/<question>`, for
+  slides and QR codes. The browser's address follows the question on screen,
+  and signing in returns to it. See `docs/admin/buildcourse/links.md`.
+- A `<unit>` in `llmgrader_config.xml` may have a short `<id>` for those links.
+- **Fixed: two tabs could erase a student's answers.** Each tab saved its own
+  copy of all the course's answers, so an edit in an older tab removed what
+  had been typed in a newer one. Tabs now share changes as they are made.
 
 ### Upgrading
 
 - Run `llmgrader_agent_setup --init` in each course repository to get the new
-  skill, permissions and `.gitignore` line. It adds to what is there. Portals
-  need nothing.
+  skill, permissions and `.gitignore` line. It adds to what is there.
+- Portals should take this release for the two-tab fix. Courses need no change:
+  links work without an `<id>`. A package that uses `<id>` needs a portal on
+  this release.
 
 ## 0.2.1
 

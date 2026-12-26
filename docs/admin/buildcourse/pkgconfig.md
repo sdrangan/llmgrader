@@ -152,6 +152,9 @@ This shows the mapping clearly:
 - `<destination>` is the filename that will appear in the solution package
 - `<assets>` defines additional package files and directories to copy
 
+A unit may also start with an optional `<id>`, such as `<id>unit1</id>`: a short
+name for [links that open one of its questions](./links.md).
+
 Units are loaded and displayed **in the order they are listed here**, so the
 sequence of `<unit>` blocks is what students see in the unit dropdown.
 

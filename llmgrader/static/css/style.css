@@ -1088,6 +1088,21 @@ textarea {
 }
 
 
+.link-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    background: #fff4d6;
+    border-bottom: 1px solid #e0c265;
+    color: #4a3800;
+}
+
+.link-notice.hidden {
+    display: none;
+}
+
 .top-controls {
     display: flex;
     flex-wrap: wrap;
