@@ -68,7 +68,7 @@ def test_existing_files_are_merged_into(tmp_path, monkeypatch):
     )
 
     assert init(tmp_path, monkeypatch) == 0
-    assert (course / ".gitignore").read_text(encoding="utf-8") == "*.pyc\nsoln_package/\nsoln_package.zip\n"
+    assert (course / ".gitignore").read_text(encoding="utf-8") == "*.pyc\n" + "".join(f"{line}\n" for line in GITIGNORE_LINES)
     settings = json.loads((course / ".claude" / "settings.json").read_text(encoding="utf-8"))
     assert settings["model"] == "opus"
     assert settings["permissions"]["deny"] == ["Bash(rm *)"]

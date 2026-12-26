@@ -212,6 +212,13 @@ the asset above at `unit2_assets/number_line.png` is served as:
 /pkg_assets/unit2_assets/number_line.png
 ```
 
+An asset need not be an image. A data file for a question -- a CSV, say --
+is listed the same way and linked from the question text:
+
+```xml
+<a href="/pkg_assets/unit3_assets/sensor_log.csv">sensor_log.csv</a>
+```
+
 The `<destination>` path must be relative to the package root. Absolute paths and
 paths containing `..` are rejected during validation.
 
