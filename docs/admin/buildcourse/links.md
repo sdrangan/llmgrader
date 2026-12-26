@@ -11,7 +11,7 @@ Every question on the portal has its own address, so a slide, an email or a QR
 code can open it directly:
 
 ```text
-https://<portal>/c/wireless/q/unit3/two-path-resolution
+https://<portal>/c/introwireless/q/multipath/two-path-resolution
 ```
 
 The address works on a phone, and it needs no change to your course.
@@ -39,12 +39,15 @@ you mean to link to an `<id>`:
 
 ```xml
 <unit>
-  <id>unit3</id>
+  <id>multipath</id>
   <name>Unit 3:  Multipath and Fading</name>
-  <source>units/unit03/multipath.xml</source>
-  <destination>unit3_multipath.xml</destination>
+  <source>units/multipath/multipath.xml</source>
+  <destination>multipath.xml</destination>
 </unit>
 ```
+
+Name the topic, not the unit's number: an id must never change once a link is
+out, and `unit3` is wrong as soon as you insert a unit before it.
 
 It may hold lower-case letters, digits, hyphens and underscores, and no two
 units may share one. `llmgrader_validate` checks it. Rebuild and upload the
@@ -78,14 +81,14 @@ points come from the portal, so there is one copy to keep right.
 2. In the page's `<head>`, name the portal and course, and load the script:
 
    ```html
-   <meta name="llmgrader:portal" content="https://<portal>/c/wireless">
+   <meta name="llmgrader:portal" content="https://<portal>/c/introwireless">
    <script src="llmgrader-question.js" defer></script>
    ```
 
 3. Where the question goes, put an empty element:
 
    ```html
-   <div data-question="unit3/two-path-resolution"></div>
+   <div data-question="multipath/two-path-resolution"></div>
    ```
 
 The page shows a QR code and an **Answer in LLM Grader** link at once, and the
@@ -98,7 +101,7 @@ the link and a larger code somewhere else, add a second empty element, and the
 question leaves its own out:
 
 ```html
-<div data-question-link="unit3/two-path-resolution"></div>
+<div data-question-link="multipath/two-path-resolution"></div>
 ```
 
 As a rule of thumb, a code scans from about ten times its width on the screen.

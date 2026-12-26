@@ -95,7 +95,7 @@ def test_the_link_does_not_need_the_portal(show, page, live_server, answer):
 def test_mistakes_are_shown_on_the_page(show):
     page = show('<div id="a" data-question="unit2/no-such"></div><div id="b" data-question="s2"></div>')
     expect(page.locator("#a .llmgrader-question-problem")).to_contain_text("no-such", timeout=WAIT)
-    expect(page.locator("#b .llmgrader-question-problem")).to_contain_text("unit3/two-path-resolution")
+    expect(page.locator("#b .llmgrader-question-problem")).to_contain_text("multipath/two-path-resolution")
 
 
 def test_a_page_without_the_portals_address_says_so(show):

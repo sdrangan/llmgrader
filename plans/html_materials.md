@@ -6,12 +6,14 @@ timeout; `data-question-link` places them apart from the question, since the
 sample's question pushed the code off its slide; and a unit `<id>` is checked
 against the other units now, and against material units from phase 3a, when
 materials start to use it.
+The course is now `introwireless`, with decks under `units/<topic>/` and unit
+ids that name topics, not numbers.
 Written against `b6ef33c`, from the brief and sample deck of the same date,
 then revised the same day: questions shown on the course's own pages, and
 figures shown inside the Claude chat, are now part of it.
 
-The spring 2027 wireless course (ECE-GY 6023, planned repo
-`sdrangan/wireless`) teaches from reveal.js decks on GitHub Pages, with
+The spring 2027 wireless course (ECE-GY 6023, public repo
+`sdrangan/introwireless`) teaches from reveal.js decks on GitHub Pages, with
 interactive figures. LLM Grader cannot read them: `.html` is not a servable
 file type, so the only route today is a PDF export, which loses the notes,
 the slide ids, the figure descriptions and the figures themselves.
@@ -25,10 +27,10 @@ course figure in the chat.
 ```
 "I don't get why the gain jumps around."
   search_materials(course_id, "fading")
-    -> unit03  slide 3 "Fading is paths you can't separate"
-  read_material(course_id, "unit03", slide_id="fading-live")
+    -> multipath  slide 3 "Fading is paths you can't separate"
+  read_material(course_id, "multipath", slide_id="fading-live")
     -> text, notes, figure_description
-       view_url  https://sdrangan.github.io/wireless/lectures/unit03/index.html#/fading-live
+       view_url  https://sdrangan.github.io/introwireless/units/multipath/index.html#/fading-live
        figure    .../fig-fading.html?scene=room&bw=20, and what bw accepts
 "Open this, press Sweep, then raise the bandwidth to 400:  ...?scene=room&bw=400"
 ```
@@ -42,7 +44,7 @@ course figure in the chat.
 | 3. Slide images | None in the first version |
 | 4. Permanent ids | `slide_id` beside `page`; `view_url` opens the live slide |
 | 5. Solution slides | `data-kind="solution"` is served as `tutor`; hold one back by not pushing it |
-| 6. Slides and questions | `unit3/two-path-resolution`: a new optional unit `<id>`, and the qtag as a slug |
+| 6. Slides and questions | `multipath/two-path-resolution`: a new optional unit `<id>`, and the qtag as a slug |
 | 7. One-question link | `/c/<course>/q/<unit>/<question>`; ship first, with a fix for two open tabs |
 | 8. Figure settings | A JSON block of settings in the figure's own file, returned with the slide |
 | *Added:* questions on the course's pages | The slide names the question; a small script fetches it from the portal |
@@ -145,6 +147,11 @@ element is needed. `<items>` makes one item per lecture folder.
 - **Unit, title and description come from the deck** (`<meta>` and `<title>`,
   below), so a new lecture needs no config change and no upload. The config
   and `materials.xml` can still override them.
+- **A folder's name is its item's id.** `units/multipath/` is the item
+  `multipath`, and its unit's id is `multipath` too. That is not a clash: a
+  tool takes one or the other, never either.
+- **A folder with no `index.html` yet is skipped, and reported.** Every topic
+  can have its folder from the start.
 - **Links between items keep working.** A slide that links to a lab gives the
   lab its unit, as pptx slides do now. `_slide_refs` reads package decks only
   and has to include mirrored ones.
@@ -184,7 +191,8 @@ is harder for assistants, and the usage log keeps `page` as an integer. The
 log gains a `slide_id` column.
 
 This assumes the published path equals the path in the repo, which is true
-when Pages serves the branch directly.
+when Pages builds the branch from its root, with Jekyll or without. A site built
+from `docs/` would not publish `units/` at all.
 
 ## 5. Solution slides
 
@@ -210,7 +218,7 @@ stripping it from the site in CI, would still leave it one click away.
 
 ## 6. Linking slides and questions
 
-**A reference is `<unit>/<question>`**, such as `unit3/two-path-resolution`.
+**A reference is `<unit>/<question>`**, such as `multipath/two-path-resolution`.
 
 - **Unit:** a new optional `<id>` on `<unit>` in `llmgrader_config.xml`. It
   follows the pattern of the other ids and is unique, including against
@@ -243,7 +251,7 @@ lecture 3. On the portal, an unmatched reference is left out.
 
 ## 7. A link that opens one question
 
-`https://<portal>/c/wireless/q/unit3/two-path-resolution`
+`https://<portal>/c/introwireless/q/multipath/two-path-resolution`
 
 - The server resolves it and serves the normal page with that question
   selected. A reference that matches nothing opens the course with a message
@@ -267,7 +275,7 @@ A question slide holds a reference, not a copy:
 ```html
 <section id="two-path-question" data-kind="question">
   <h1>One wall behind the receiver</h1>
-  <div data-question="unit3/two-path-resolution"></div>
+  <div data-question="multipath/two-path-resolution"></div>
 </section>
 ```
 
@@ -328,8 +336,8 @@ setting is known, and each value is in range.
 
 - `data-figure` is the only copy; the template's script sets the iframe from
   it. For a deck with only an iframe, the iframe's `src` is used.
-- A figure may be in another lecture's folder (`../unit03/fig-fading.html`),
-  since the mirror fetches the whole `lectures` tree.
+- A figure may be in another topic's folder (`../multipath/fig-fading.html`),
+  since the mirror fetches the whole `units` tree.
 - Figure source is not served as a part. It would fill search results with
   drawing code.
 
@@ -414,18 +422,23 @@ HTML.
 
 # Slide conventions
 
-Written to be copied into the `wireless` repo's `CLAUDE.md`.
+Written to be copied into the `introwireless` repo's `CLAUDE.md`.
 
-> **Decks.** One folder per lecture under `lectures/`, holding `index.html`
-> and its figures. The published path is the path in this repo.
+> **Decks.** One folder per topic, `units/<topic>/`, holding `index.html` and
+> its figures. Topics have names, never numbers: `units/multipath/`. The
+> published path is the path in this repo, so a folder is never renamed once
+> students have links to it.
+>
+> **Jekyll copies a deck as it is**, as long as the file has no front matter
+> (no `---` block at the top) and no folder or file name starts with `_`.
 >
 > In `<head>`:
 >
 > ```html
 > <title>Multipath, bandwidth and fading</title>
 > <meta name="description" content="Why bandwidth decides which paths separate.">
-> <meta name="llmgrader:unit" content="unit3">
-> <meta name="llmgrader:portal" content="https://PORTAL/c/wireless">
+> <meta name="llmgrader:unit" content="multipath">
+> <meta name="llmgrader:portal" content="https://PORTAL/c/introwireless">
 > ```
 >
 > Each slide is a `<section>` with:
@@ -435,7 +448,7 @@ Written to be copied into the `wireless` repo's `CLAUDE.md`.
 > | `id` | Required. Lower case with hyphens. Never changed or reused once pushed. |
 > | `data-kind` | Required: `concept`, `figure`, `question` or `solution`. |
 > | `data-describe` | Required if the slide has a figure. Say what it shows and what to notice, for someone who cannot see it. |
-> | `data-question` | On a `question` slide, on an empty `<div>`, which the question fills. On a `solution` slide, or one that teaches the question, on the `<section>`. `unit3/two-path-resolution`: the unit's id, then the qtag in lower case with hyphens. |
+> | `data-question` | On a `question` slide, on an empty `<div>`, which the question fills. On a `solution` slide, or one that teaches the question, on the `<section>`. `multipath/two-path-resolution`: the unit's id, then the qtag in lower case with hyphens. |
 > | `data-question-link` | On another empty `<div>` on a `question` slide: the link and a QR code large enough to scan from the back of the room. |
 > | `data-figure` | The figure file, with the settings it opens with. The only place they are written. |
 > | `<aside class="notes">` | The spoken explanation. |
@@ -451,22 +464,22 @@ Written to be copied into the `wireless` repo's `CLAUDE.md`.
 > - Each figure is a standalone HTML file with a `figure-settings` block, and
 >   every setting works from the query string. Its scripts are files in this
 >   repo, never loaded from another site, so it can be shown in the chat.
-> - Run `llmgrader_validate lectures/<folder>` before pushing.
+> - Run `llmgrader_validate units/<topic>` before pushing.
 
 To follow these, the sample deck needs its `<meta>` tags, settings in slide
 3's `data-figure`, slide 4's question replaced by a reference, a settings block in `fig-fading.html`, a new title on the
 solution slide, and the "common mistake" sentence moved from slide 4 to 5.
 
-# Config for `wireless`
+# Config for `introwireless`
 
-In the private `wireless-soln`, `llmgrader_config.xml` gives each unit an id:
+In the private `introwireless-soln`, `llmgrader_config.xml` gives each unit an id:
 
 ```xml
 <unit>
-  <id>unit3</id>
-  <name>Unit 3: Multipath and Fading</name>
-  <source>units/unit03/multipath.xml</source>
-  <destination>unit3_multipath.xml</destination>
+  <id>multipath</id>
+  <name>Multipath and Fading</name>
+  <source>units/multipath/multipath.xml</source>
+  <destination>multipath.xml</destination>
 </unit>
 ```
 
@@ -475,21 +488,25 @@ and `llmgrader_mcp_config.xml` is, in full:
 ```xml
 <llmgrader_mcp>
   <roots>
-    <root id="pub" path="../wireless"/>
+    <root id="pub" path="../introwireless"/>
   </roots>
-  <code repo="https://github.com/sdrangan/wireless" branch="main" root="pub"
-        site="https://sdrangan.github.io/wireless"/>
+  <code repo="https://github.com/sdrangan/introwireless" branch="main" root="pub"/>
   <materials>
     <kind id="slides" description="Lecture slides, with interactive figures"/>
     <kind id="lab" description="Lab instructions and starting files"/>
-    <items kind="slides" source="mirror" path="lectures/*"/>
+    <items kind="slides" source="mirror" path="units/*"/>
     <items kind="lab" source="mirror" path="labs/*"/>
   </materials>
 </llmgrader_mcp>
 ```
 
-`site` is needed only because this repo has no Jekyll `_config.yml` to read it
-from. Only `<id>` is new in either file.
+Only `<id>` is new in either file. The site's address comes from the public
+repo's `_config.yml`, which must give both parts, or no slide gets a link:
+
+```yaml
+url: "https://sdrangan.github.io"
+baseurl: "/introwireless"
+```
 
 # What changes
 
@@ -563,7 +580,8 @@ figures only, or drop it.
 *Tests:* the view loads nothing from outside; a setting out of range is
 refused; no request stays open; with the variable unset the tool is absent.
 
-**5. Authoring.** `llmgrader_validate` for decks, the skill and template, the
+**5. Authoring.** The template is laid out as a course repo is, with its deck
+in `units/<topic>/`. `llmgrader_validate` for decks, the skill and template, the
 installer option, a blind skill test.
 *Tests:* the template passes the check with no warnings; each row of the check
 table has a failing example; the shipped-skills tests.
@@ -573,14 +591,14 @@ table has a failing example; the shipped-skills tests.
 Phase 2 uses phase 1's references. Phase 3a needs neither, so it can run
 alongside them.
 
-# Where to try it: `wireless` itself
+# Where to try it: `introwireless` itself
 
 No separate trial course. The sample deck, as a test fixture, already covers
 what a throwaway course would, and a real lecture shows what a sample cannot:
 whether the conventions are bearable to write.
 
-1. **Create the course repos now**, public `wireless` and private
-   `wireless-soln`, with a skeleton listing the planned units. The older
+1. **Create the course repos now**, public `introwireless` and private
+   `introwireless-soln`, with a skeleton listing the planned units. The older
    `wirelesscomm` and `wirelesscomm-soln` stay as they are, as sources to
    draw on.
 2. **Write one unit first**, multipath and fading, since the sample is a start
@@ -590,8 +608,8 @@ whether the conventions are bearable to write.
 4. **Write the other lectures after phase 3b**, when the conventions have
    survived one unit. Until then they are free to change.
 
-Two things are permanent from the start: the `<course_id>` (proposed:
-`wireless`), and each slide id once a student has the link. Loading the course
+Two things are permanent from the start: the `<course_id>`,
+`introwireless`, and each slide id once a student has the link. Loading the course
 into the live portal lists it in the course picker that hwdesign students see.
 The in-chat trial needs a portal Claude can reach, so that is the point where
 it has to happen, or a second test portal has to be set up.
@@ -616,7 +634,7 @@ it has to happen, or a second test portal has to be set up.
    solution slide.
 3. **Solutions by not pushing.** Is it workable to push a solution slide after
    class? *Proposed:* yes. The alternative is to keep solutions in
-   `wireless-soln`, where a push cannot reveal them early.
+   `introwireless-soln`, where a push cannot reveal them early.
 4. **The figure description is required** on every slide with a figure, as the
    substitute for an image. Is that a fair amount of writing? *Proposed:* yes.
    Claude can draft it, and you correct it.

@@ -3,7 +3,7 @@
  *   <meta name="llmgrader:portal" content="https://PORTAL/c/COURSE">
  *   <script src="llmgrader-question.js" defer></script>
  *   ...
- *   <div data-question="unit3/two-path-resolution"></div>
+ *   <div data-question="multipath/two-path-resolution"></div>
  *
  * Each empty element with data-question gets the question's text, figures and
  * points from the portal, then a link and a QR code that open it there.  On a
@@ -11,7 +11,7 @@
  * slide is about, and nothing is shown.
  *
  * To put the link and QR code somewhere else, larger, add
- *   <div data-question-link="unit3/two-path-resolution"></div>
+ *   <div data-question-link="multipath/two-path-resolution"></div>
  * and the question leaves them out.
  *
  * The link and QR code are made here and appear at once, so they are there
@@ -59,7 +59,7 @@
             return parts.map(encodeURIComponent).join("/");
         }
         problem(element, `"${reference}" is not a question. Write one unit and question, `
-            + "such as unit3/two-path-resolution.");
+            + "such as multipath/two-path-resolution.");
         return null;
     }
 

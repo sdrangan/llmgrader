@@ -23,8 +23,9 @@ the repository and a `<destination>` in the package. Unit XML then refers to
 it as `/pkg_assets/<destination>/...`. Prefer adding a file to a folder
 that is already mapped over adding a new mapping.
 
-A unit can start with a short `<id>`, such as `unit3`, which links and slides
-use to open its questions (`docs/admin/buildcourse/links.md`). Never change one
+A unit can start with a short `<id>`, which links and slides use to open its
+questions (`docs/admin/buildcourse/links.md`). Name the topic, such as
+`multipath`, not the number, which changes when units move. Never change one
 that exists: it may be printed on slides.
 
 Don't touch `<course_id>`. Changing `<name>` or `<semester>` only changes
