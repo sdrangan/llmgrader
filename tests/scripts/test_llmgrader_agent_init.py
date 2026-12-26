@@ -39,12 +39,11 @@ def test_a_fresh_folder_gets_skills_gitignore_and_permissions(tmp_path, monkeypa
 
 def test_paid_commands_are_never_pre_allowed():
     rules = " ".join(allow_rules())
-    assert "llmgrader_test run" not in rules
-    assert "llmgrader_answer" not in rules
     assert "create_soln_pkg" not in rules  # free, but it replaces soln_package/
     for cmd in FREE_COMMANDS:
-        if cmd.startswith(("llmgrader_exam grade", "llmgrader_exam split")):
-            assert cmd.endswith("--dry-run"), cmd
+        if cmd.startswith(("llmgrader_exam grade", "llmgrader_exam split", "llmgrader_test run", "llmgrader_answer")):
+            assert cmd.endswith(" --dry-run"), cmd
+        assert not cmd.startswith("llmgrader_test *"), cmd
 
 
 def test_rerunning_changes_nothing(tmp_path, monkeypatch, capsys):

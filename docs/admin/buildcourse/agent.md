@@ -53,8 +53,9 @@ and validates after every edit. It doesn't commit or push unless you ask.
    credit in a unit that's already uploaded. It says what changes for
    students who already submitted.
 4. **Before anything that costs money.** Testing a rubric against answers
-   means real grading calls. It stops, gives you the dry-run count and cost,
-   and points you to [Testing Your Grading](./gradetests.md) and
+   means real grading calls. It stops here, and a second skill takes over,
+   which shows you the size of each run before making it: see
+   [Testing Your Grading](./gradetests.md) and
    [Testing with AI Answers](./aitest.md).
 5. **When the package is built.** It gives you the path of
    `soln_package.zip`, lists the units that changed, and gives you a way to

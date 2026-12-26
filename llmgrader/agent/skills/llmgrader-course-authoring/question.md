@@ -145,7 +145,7 @@ you followed, and anything you weren't sure of, such as an item whose
 wording might award the wrong answer or a point split you guessed.
 
 Whether the rubric grades real answers correctly is only known by grading
-some, which costs money (stop 4). If the instructor wants that, point them to
-`docs/admin/buildcourse/gradetests.md` (cases they write) and
-`docs/admin/buildcourse/aitest.md` (a model answers blind). Grading tests use
-answers the instructor or you write, never students'.
+some, which costs money (stop 4). Offer it. If the instructor wants it, the
+`llmgrader-grading-tests` skill takes over
+([SKILL.md](../llmgrader-grading-tests/SKILL.md)): you write test answers and
+the results they should get, or a model answers the unit blind.

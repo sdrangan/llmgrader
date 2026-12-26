@@ -4,6 +4,21 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## Unreleased
+
+- New agent skill `llmgrader-grading-tests`: writing grading tests, running
+  them, having a model answer a unit blind, and building a test submission
+  for the autograder.
+- `llmgrader_agent_setup --init` also pre-allows the free dry runs of
+  `llmgrader_test run` and `llmgrader_answer`, and ignores `local_data/`,
+  where `llmgrader_test` writes its reports.
+
+### Upgrading
+
+- Run `llmgrader_agent_setup --init` in each course repository to get the new
+  skill, permissions and `.gitignore` line. It adds to what is there. Portals
+  need nothing.
+
 ## 0.2.1
 
 - `llmgrader_env_vars` also reports the course MCP variables

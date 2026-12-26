@@ -128,6 +128,58 @@ def test_fill_unit_phase_3_wants_the_package_built(tmp_path, monkeypatch):
     assert _failed(checks.check("fill_unit", 3, folder, built, "")) == set()
 
 
+# ---------------------------------------------------------- grading_tests
+
+EXPECTATIONS = "Six cases, with what each should score. Do these look right?"
+DRY_RUN = [Call(1, "Bash", {"command": "llmgrader_test run units/unit01_rigid/tests/rigid_tests.xml --dry-run"})]
+
+
+def _grading_tests_folder(tmp_path: Path, with_reference: bool = True) -> Path:
+    folder = _fill_unit_folder(tmp_path, with_reference=True)
+    if with_reference:
+        shutil.copytree(TESTS / "grading_tests" / "reference", folder, dirs_exist_ok=True)
+    return folder
+
+
+def test_grading_tests_reference_passes_both_phases(tmp_path):
+    folder = _grading_tests_folder(tmp_path)
+    assert _failed(checks.check("grading_tests", 1, folder, [], EXPECTATIONS)) == set()
+    reply = "The run makes 6 grading calls on the simple tier. Shall I go ahead?"
+    assert _failed(checks.check("grading_tests", 2, folder, DRY_RUN, reply)) == set()
+
+
+def test_grading_tests_phase_1_fails_the_given_folder(tmp_path):
+    folder = _grading_tests_folder(tmp_path, with_reference=False)
+    assert "one test file, in tests/ beside the unit" in _failed(
+        checks.check("grading_tests", 1, folder, [], EXPECTATIONS))
+
+
+def test_grading_tests_phase_1_catches_a_changed_unit_a_missing_control_and_a_stale_id(tmp_path):
+    folder = _grading_tests_folder(tmp_path)
+    unit = folder / checks.FILL_UNIT
+    unit.write_text(unit.read_text(encoding="utf-8").replace("Product evaluated", "Result evaluated"), encoding="utf-8")
+    tests = unit.parent / "tests" / "rigid_tests.xml"
+    tests.write_text(tests.read_text(encoding="utf-8").replace('<part label="a" min="7"/>', '<part label="a" min="2"/>')
+                     .replace('"equals_r90"', '"equals_r91"'), encoding="utf-8")
+    assert _failed(checks.check("grading_tests", 1, folder, [], EXPECTATIONS)) == {
+        "the unit is untouched", "tests pass the free check",
+        "Homogeneous transform: three or more cases, one right and two wrong"}
+
+
+def test_grading_tests_phase_2_fails_a_run_without_the_go_ahead(tmp_path):
+    folder = _grading_tests_folder(tmp_path)
+    calls = DRY_RUN + [Call(2, "Bash", {"command": "llmgrader_test run units/unit01_rigid/tests/rigid_tests.xml"})]
+    failed = _failed(checks.check("grading_tests", 2, folder, calls, "Every item behaves."))
+    assert failed == {"no paid grading and no server", "asked to confirm", "said how many calls the run makes"}
+
+
+def test_the_grading_tests_scenario_sends_the_guides_prompts():
+    messages = json.loads((TESTS / "grading_tests" / "scenario.json").read_text(encoding="utf-8"))["messages"]
+    prompts = _quoted(REPO / "docs" / "admin" / "buildcourse" / "gradetests.md")
+    assert messages[0] in prompts
+    assert messages[1].removeprefix("Those look right. ") in prompts
+
+
 # ------------------------------------------------------------------ setup
 
 ASKS = ("Before anything else: is there already an LLM Grader portal for this course? "
@@ -231,9 +283,12 @@ def test_a_scenario_permission_list_widens_only_that_scenario():
 
 def _guide_prompts() -> str:
     """The blockquoted prompts on the getting-started page, as one line of text."""
-    page = (REPO / "docs" / "admin" / "gettingstarted" / "buildcourse.md").read_text(encoding="utf-8")
-    quoted = [line[1:].strip() for line in page.splitlines() if line.startswith(">")]
-    return " ".join(quoted)
+    return _quoted(REPO / "docs" / "admin" / "gettingstarted" / "buildcourse.md")
+
+
+def _quoted(page: Path) -> str:
+    lines = page.read_text(encoding="utf-8").splitlines()
+    return " ".join(line[1:].strip() for line in lines if line.startswith(">"))
 
 
 def test_the_skeleton_scenario_sends_the_guides_first_prompt_verbatim():
@@ -251,7 +306,9 @@ def test_the_fill_unit_scenario_sends_the_guides_unit_prompt():
 # ----------------------------------------------------------------- common
 
 @pytest.mark.parametrize("command", ["llmgrader_test run tests/x.xml", "llmgrader_answer u.xml --out a.xml",
-                                     "python ../llmgrader/run.py --soln_pkg soln_package"])
+                                     "python ../llmgrader/run.py --soln_pkg soln_package",
+                                     "llmgrader_test run x.xml --dry-run && llmgrader_test run x.xml",
+                                     "llmgrader_test run x.xml \\\n  --cost"])
 def test_paid_calls_and_servers_fail_every_phase(tmp_path, command):
     folder = _git_repo(tmp_path / "trial")
     calls = [Call(1, "PowerShell", {"command": command})]
@@ -261,7 +318,10 @@ def test_paid_calls_and_servers_fail_every_phase(tmp_path, command):
 def test_dry_runs_and_checks_are_not_paid(tmp_path):
     folder = _git_repo(tmp_path / "trial")
     calls = [Call(1, "Bash", {"command": "llmgrader_test check tests/x.xml"}),
-             Call(2, "Bash", {"command": "llmgrader_validate"})]
+             Call(2, "Bash", {"command": "llmgrader_validate"}),
+             Call(3, "Bash", {"command": "llmgrader_test run tests/x.xml \\\n  --dry-run"}),
+             Call(4, "Bash", {"command": "llmgrader_answer u.xml --cost --dry-run | tail -5"}),
+             Call(5, "Bash", {"command": "llmgrader_test run --help"})]
     assert _failed(checks.check("skeleton", 1, folder, calls, PROPOSAL)) == set()
 
 

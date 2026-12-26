@@ -264,8 +264,10 @@ Running the fresh-session check (1.7) on `parse.md` before starting
     Its validators are `llmgrader_validate` and `llmgrader_test check`.
     `llmgrader/mcp/`, `llmgrader_mcp_server`, `llmgrader_mcp_setup`,
     `tests/mcp/` and `setup/mcp_setup.md` are deleted, with no alias.
-- **Grading tests and the blind answer tool** (`gradetests.md`, `aitest.md`):
-  `llmgrader-grading-tests`, with the same cost stops.
+- **Grading tests and the blind answer tool** (`gradetests.md`, `aitest.md`,
+  `submissiontest.md`): `llmgrader-grading-tests`, with the same cost stops.
+  (Done.) The authoring skill hands over to it at its stop 4. Blind scenario:
+  `evaluation/skill_tests/grading_tests/`.
 - **Deploy, Gradescope and course MCP setup: guide pages, not skills.** (Done.)
   Mostly clicking in web UIs, so each page has "Ask the agent" and "Where it
   stops for you" and the agent works from the page. Secrets are always the

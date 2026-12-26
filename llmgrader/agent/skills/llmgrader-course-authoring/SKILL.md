@@ -62,7 +62,7 @@ Then go to the phase:
 | A unit written from their homework and solutions | [question.md](question.md#filling-a-unit-from-existing-material) |
 | A new question, or a change to a question, solution, rubric or grading notes | [question.md](question.md) |
 | A new unit, an image, a config change, a package build, a local preview | [package.md](package.md) |
-| To know how the rubric grades real answers (paid grading calls) | Stop 4 |
+| Grading tests, or to know how a rubric really grades (paid grading calls) | The `llmgrader-grading-tests` skill |
 
 ## Rules
 
@@ -107,9 +107,9 @@ go-ahead. A go-ahead covers what it was given for, and nothing larger.
    credit in a unit that is already in the uploaded package. Say what
    changes for students who already submitted.
 4. **Before anything that costs money.** Paid grading (`llmgrader_test
-   run`, `llmgrader_answer`) is how a rubric is tested against answers. Say
-   so, point to `docs/admin/buildcourse/gradetests.md`, and wait. Run only
-   its `--dry-run` form unless told otherwise, and put `--dry-run` last.
+   run`, `llmgrader_answer`) is how a rubric is tested against answers. The
+   `llmgrader-grading-tests` skill covers it, with a dry run and a stop
+   before each run. Don't start one from here.
 5. **Before anything that reaches students.** Building the package is
    free and local. Uploading it to the portal, or uploading an autograder
    to Gradescope, is the instructor's, in a browser. Stop with the built

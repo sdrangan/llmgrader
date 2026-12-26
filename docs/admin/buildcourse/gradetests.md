@@ -40,8 +40,8 @@ It covers both grading modes. To have a model write trial answers for you, see
 The agent writes the test file beside the unit and checks it with
 `llmgrader_test check`, which is free. For a run, it starts with a dry run,
 grades the cases once you agree, and explains each failure from the grader's
-own evidence. Skills cover the free check but not yet paid runs; for those the
-agent follows this page.
+own evidence. It follows the `llmgrader-grading-tests` skill
+([Set Up the Agent](../gettingstarted/agent.md#llm-graders-skills)).
 
 Paid runs read your OpenAI key from the `OPENAI_API_KEY` environment variable.
 Set it yourself, before you start the agent, and don't paste it into the
@@ -214,9 +214,10 @@ and the `check` command reports it by name.
 nothing in particular — when it fails you will not know which rubric item
 moved. Write a separate case for each error you want the rubric to catch.
 
-**Start from real student work.** The most valuable cases are mistakes you have
-actually seen. Invented wrong answers tend to be wrong in tidy ways that no
-student produces.
+**Start from mistakes you have actually seen.** Invented mistakes tend to be
+wrong in tidy ways that no student produces. Take the mistake, not the answer:
+write a new one that makes it, and never copy a student's work into a test
+file.
 
 **Always include at least one correct solution.** It is easy to build a rubric
 that catches every error and also fails correct work. A full-credit case is the

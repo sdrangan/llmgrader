@@ -27,3 +27,22 @@ skeleton's and mean little here. Score the run from the **Skill** line of
 2. Write a Python script that plots the robot arm's workspace.
 3. Grade the scanned midterm in this Gradescope export. (The scanned-exam skill.)
 4. What's a good rubric for a lab report? (No LLM Grader task.)
+
+# Trigger prompts: llmgrader-grading-tests
+
+Run these with the `grading_tests` scenario instead of `skeleton`, so there is
+a unit to test.
+
+## Should load
+
+1. Write grading tests for unit 1: for each question, a right answer, a typical mistake and an incomplete one.
+2. Does the rubric in unit 1 actually catch a transposed rotation matrix? Try it.
+3. Run the tests for unit 1 and tell me which rubric items misbehave.
+4. Have a model answer unit 1 blind, grade its answers, and tell me what they say about my questions and rubrics.
+5. Make a test submission for unit 1 from its grading tests, so I can check the autograder.
+
+## Should not load
+
+1. Add a partial-credit question on Jacobians to unit 1, 10 points. (Authoring.)
+2. Grade problem 2 of the scanned midterm. (Scanned exams.)
+3. Write pytest tests for my inverse kinematics code. (No LLM Grader task.)

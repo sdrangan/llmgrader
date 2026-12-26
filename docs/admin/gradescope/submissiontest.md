@@ -49,8 +49,9 @@ often 0 — the autograder is not reading the submission, and that is exactly
 what you wanted to find out before the assignment opened.
 
 This makes real grading calls and costs money, the same as any other
-`llmgrader_test run`. It is one call per question, so it is a small run; check
-it first with `--dry-run`.
+`llmgrader_test run`. It grades every case you select, so `--first-case` over a
+whole file pays for all of its cases; naming one case per question with
+`--case` is one call each. Check it first with `--dry-run`.
 
 ## Ask the agent
 
@@ -60,7 +61,7 @@ it first with `--dry-run`.
 The agent picks one test case for each question, grades them, writes
 `submission.zip`, and tells you the score Gradescope should show. The unit
 needs [grading tests](../buildcourse/gradetests.md) first; the agent can write
-them.
+them. It follows the `llmgrader-grading-tests` skill.
 
 ## Where it stops for you
 

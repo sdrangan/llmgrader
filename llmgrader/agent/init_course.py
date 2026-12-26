@@ -25,16 +25,19 @@ from pathlib import Path
 GITIGNORE_LINES = [
     "soln_package/", "soln_package.zip",
     "*_soln.html", "*_soln.pdf", "*_soln_duplex.pdf",
+    "local_data/",   # llmgrader_test's reports
 ]
 
 # Commands that are free and only read or report. The ones that cost money
-# (llmgrader_test run, llmgrader_answer, llmgrader_exam grade and split
+# (llmgrader_test run, llmgrader_answer, llmgrader_exam grade and split,
 # without --dry-run) stay off, so the permission prompt is a second check
 # behind the skills' stops. A --dry-run rule matches only with --dry-run last.
 FREE_COMMANDS = [
     "llmgrader_validate *",
     "llmgrader_validate",
     "llmgrader_test check *",
+    "llmgrader_test run * --dry-run",
+    "llmgrader_answer * --dry-run",
     "llmgrader_agent_setup --list",
     "create_qfile *",
     "llmgrader_exam status *",

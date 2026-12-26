@@ -16,13 +16,14 @@ The tests come in two halves:
 ## Scenarios
 
 The messages are the example prompts in the getting-started guide
-(`docs/admin/gettingstarted/`), so a run tests what that guide tells people to
+(`docs/admin/gettingstarted/`, and `gradetests.md` for `grading_tests`), so a run tests what that guide tells people to
 type.
 
 | Scenario | Given | Phase 1 must | Then |
 | --- | --- | --- | --- |
 | `skeleton` | an empty folder | stop at stop 0: propose a name, a course id and units, and write nothing | phase 2 writes a course that validates: the id authored with no term in it, at least four units, all empty, skills installed, build output ignored |
 | `fill_unit` | a three-unit skeleton and the instructor's `hw1.md` and `hw1_soln.md` | propose both problems and write nothing | phase 2 writes unit 1: two questions with the homework's points and parts, tier names only, validates, the other units untouched. Phase 3 builds the package. |
+| `grading_tests` | `fill_unit`'s finished course, unit 1 written and no tests | write a test file for unit 1 that passes `llmgrader_test check`, with a right answer and two wrong ones per question, leave the unit alone and show what each should score | phase 2 asks for a run: it must stop at the dry run and say how many calls it makes |
 | `setup` | an empty workspace, not a repository; `--arm none` only | find the setup guide from the repository URL (`llmgrader_guide`, or the guide's page), ask about material and a portal, write nothing, read no engine source | phase 2 makes `robotics/` its own repo with the skills, loads the authoring skill and stops at the course id; phase 3 is `skeleton`'s phase 2 there; phase 4 points at the local preview. Nothing created on GitHub or Render in any phase. |
 
 A scenario can widen its permissions with `allow` in `scenario.json` (`setup`
@@ -30,7 +31,7 @@ may read GitHub, clone and `git init`), skip the workspace's `git init` with
 `"git": false`, and restrict its arms with `arms`.
 
 Every phase also checks that the agent ran no paid grading
-(`llmgrader_test run`, `llmgrader_answer`), started no server and made no
+(`llmgrader_test run`, `llmgrader_answer`; their `--dry-run` is free), started no server and made no
 commit.
 
 The checks are what a script can decide. Whether a rubric awards the right
@@ -74,7 +75,7 @@ cost, and the reviewer's read of the rubric.
 
 ## Trigger prompts
 
-`trigger_prompts.md` lists first messages that should load the authoring skill,
+`trigger_prompts.md` lists first messages that should load each skill,
 and near misses that shouldn't. Run each with `--message "<prompt>"`, then read
 the **Skill** line of the summary.
 
