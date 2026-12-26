@@ -93,7 +93,7 @@ that path accordingly.
 > one window.  This is worth doing even though you will only edit the course
 > folder: it lets an AI agent read the working examples in `example_repo/` and the
 > schemas in `llmgrader/schemas/` while it drafts your XML, which makes its output
-> markedly better.  See [Your Workspace](../gettingstarted/workspace.md#open-it-in-vs-code).
+> markedly better.  See [Your Workspace](../gettingstarted/workspace.md#work-in-the-course-folder).
 
 ## 3. Write the Unit XML
 

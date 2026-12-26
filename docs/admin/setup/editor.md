@@ -6,4 +6,4 @@ search_exclude: true
 
 # Selecting an IDE
 
-This page has moved: see [Your Workspace: open it in VS Code](../gettingstarted/workspace.md#open-it-in-vs-code).
+This page has moved: see [Your Workspace](../gettingstarted/workspace.md#work-in-the-course-folder).
