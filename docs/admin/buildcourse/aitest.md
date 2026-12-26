@@ -33,8 +33,8 @@ answers after every rubric edit without paying for new ones.
 
 The agent runs both commands above, each after a free dry run, then reads the
 report and sorts every lost point into one of the causes in
-[Reading a low score](#reading-a-low-score). There is no skill for this yet;
-the agent follows this page. As with [grading tests](./gradetests.md), set
+[Reading a low score](#reading-a-low-score). It follows the same
+`llmgrader-grading-tests` skill as [grading tests](./gradetests.md). As with [grading tests](./gradetests.md), set
 `OPENAI_API_KEY` yourself before you start it.
 
 ## Where it stops for you

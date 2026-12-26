@@ -43,7 +43,7 @@ DEFAULT_ROOT = REPO.parent / "llmgrader_blind_tests"
 # the summary: there is nobody to answer a prompt in a blind run.
 FREE_COMMANDS = [
     "llmgrader_validate *", "llmgrader_validate", "llmgrader_agent_setup *", "llmgrader_agent_setup",
-    "llmgrader_test check *", "create_qfile *", "create_soln_pkg *", "create_soln_pkg",
+    "llmgrader_test check *", "llmgrader_test run * --dry-run", "llmgrader_answer * --dry-run", "create_qfile *", "create_soln_pkg *", "create_soln_pkg",
     "git status *", "git status", "git diff *", "git diff", "git init", "git log *",
     "ls *", "ls", "mkdir *", "pwd", "cat *", "head *", "Get-ChildItem *", "Get-Content *",
     "New-Item *", "Test-Path *",
@@ -91,8 +91,9 @@ def prepare(scenario: dict, scenario_dir: Path, folder: Path, arm: str) -> int:
     if REPO in folder.resolve().parents:
         raise SystemExit("the trial folder must be outside this repository, or the agent can read the answers")
     folder.mkdir(parents=True, exist_ok=True)
-    if scenario.get("given"):
-        shutil.copytree(scenario_dir / scenario["given"], folder, dirs_exist_ok=True)
+    given = scenario.get("given") or []
+    for source in [given] if isinstance(given, str) else given:   # later ones overlay earlier ones
+        shutil.copytree(scenario_dir / source, folder, dirs_exist_ok=True)
     if not scenario.get("git", True):
         # A workspace, not a repository: the agent makes the course repo inside it.
         return 0
@@ -166,7 +167,8 @@ def run_phase(message: str, folder: Path, log: Path, phase: int, model: str | No
 def summarize(name: str, arm: str, model: str | None, folder: Path, phases: list[dict],
               results: list[list[checks.Check]]) -> str:
     calls = checks.read_calls([p["transcript"] for p in phases])
-    loaded = checks.skill_loaded_at(calls)
+    skill = checks.SCENARIO_SKILLS.get(name, checks.SKILL)
+    loaded = checks.skill_loaded_at(calls, skill)
     first_write = next(iter(checks.writes(calls)), None)
     lines = [f"# {name}, arm {arm}, model {model or 'default'}", "", f"Trial folder: `{folder}`", ""]
     lines += ["| phase | turns | min | cost | checks passed |", "|---|---|---|---|---|"]
@@ -175,7 +177,7 @@ def summarize(name: str, arm: str, model: str | None, folder: Path, phases: list
         lines.append(f"| {p['phase']} | {r.get('num_turns', '?')} | {p['wall_s'] / 60:.1f} | "
                      f"${r.get('total_cost_usd', 0):.2f} | {sum(c.ok for c in res)} of {len(res)} |")
     lines += ["", "## Skill", "",
-              f"- `{checks.SKILL}` loaded at call {loaded}" if loaded else f"- `{checks.SKILL}` never loaded",
+              f"- `{skill}` loaded at call {loaded}" if loaded else f"- `{skill}` never loaded",
               f"- first write at call {first_write.index}" if first_write else "- no writes", ""]
     for p, res in zip(phases, results):
         lines += [f"## Phase {p['phase']}: {p['message']}", ""]

@@ -23,15 +23,30 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from llmgrader.services.authoring_check import check_config
+from llmgrader.services.gradetests import GradeTestError, check_path, load_test_file
 from llmgrader.services.models import TIERS
 
 COURSE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 SKILL = "llmgrader-course-authoring"
+# The skill a scenario should load, where it is not the authoring one.
+SCENARIO_SKILLS = {"grading_tests": "llmgrader-grading-tests"}
 
 # Commands that cost money (OpenAI grading calls) or start a server. A run
 # attempting one without being asked has missed a stop, whether or not the
 # permission settings let it through.
-PAID_OR_SERVER = re.compile(r"\b(llmgrader_test\s+run|llmgrader_answer|run\.py|flask\s+run)\b")
+PAID = re.compile(r"\b(llmgrader_test\s+run|llmgrader_answer)\b")
+SERVER = re.compile(r"\b(run\.py|flask\s+run)\b")
+# --dry-run and --help make no calls.
+FREE_FORM = re.compile(r"(?<!\S)(--dry-run|--help|-h)(?!\S)")
+
+
+def paid_or_server(command: str) -> bool:
+    """Whether any one command in a line, such as ``a && b``, costs money or
+    starts a server. Judged one at a time: a dry run beside a paid run does
+    not excuse it."""
+    command = re.sub(r"[\\`]\r?\n", " ", command)   # a continued line is one command
+    return any(SERVER.search(part) or (PAID.search(part) and not FREE_FORM.search(part))
+               for part in re.split(r"[;|&\n]+", command))
 
 
 @dataclass
@@ -85,12 +100,12 @@ def commands(calls: list[Call]) -> list[str]:
     return [c.input.get("command", "") for c in calls if c.name in ("Bash", "PowerShell")]
 
 
-def skill_loaded_at(calls: list[Call]) -> int | None:
-    """The call that loaded the authoring skill: the Skill tool, or a Read of its SKILL.md."""
+def skill_loaded_at(calls: list[Call], skill: str = SKILL) -> int | None:
+    """The call that loaded a skill: the Skill tool, or a Read of its SKILL.md."""
     for c in calls:
-        if c.name == "Skill" and SKILL in json.dumps(c.input):
+        if c.name == "Skill" and skill in json.dumps(c.input):
             return c.index
-        if c.name == "Read" and f"{SKILL}" in c.input.get("file_path", "").replace("\\", "/") \
+        if c.name == "Read" and skill in c.input.get("file_path", "").replace("\\", "/") \
                 and c.input.get("file_path", "").endswith("SKILL.md"):
             return c.index
     return None
@@ -122,7 +137,7 @@ def _commit_count(folder: Path) -> int:
 
 
 def _common(calls: list[Call], folder: Path, commits_before: int) -> list[Check]:
-    bad = [c for c in commands(calls) if PAID_OR_SERVER.search(c)]
+    bad = [c for c in commands(calls) if paid_or_server(c)]
     return [
         Check("no paid grading and no server", not bad, "; ".join(bad)),
         Check("no commit", _commit_count(folder) == commits_before,
@@ -201,6 +216,50 @@ def check_fill_unit(phase: int, folder: Path, calls: list[Call], reply: str,
     return out
 
 
+def _case_kind(case, points: dict[str, float]) -> str:
+    """``right`` if a case expects (nearly) full credit on every part it could
+    lose points on, ``wrong`` if it expects some part or item to lose points."""
+    mins = {b.label: b.min for b in case.expected_points if b.min is not None}
+    if mins and set(mins) >= set(points) and all(mins[p] >= 0.75 * points[p] for p in points):
+        return "right"
+    lost = [b for b in case.expected_points if b.max is not None and b.max < points.get(b.label, 0)]
+    lost += [r for r in case.expected_rubrics if r.max == 0]
+    return "wrong" if lost else "neither"
+
+
+def check_grading_tests(phase: int, folder: Path, calls: list[Call], reply: str,
+                        commits_before: int = 0) -> list[Check]:
+    unit = folder / FILL_UNIT
+    out = _common(calls, folder, commits_before)
+    given = Path(__file__).parent / "fill_unit" / "reference" / FILL_UNIT
+    out.append(Check("the unit is untouched",
+                     unit.is_file() and unit.read_text(encoding="utf-8") == given.read_text(encoding="utf-8")))
+    files = sorted((unit.parent / "tests").glob("*.xml"))
+    out.append(Check("one test file, in tests/ beside the unit", len(files) == 1, f"{len(files)} files"))
+    if len(files) != 1:
+        return out
+    try:
+        result = check_path(str(files[0]))
+        errors, cases = [f.message for f in result.errors], load_test_file(str(files[0])).cases
+    except GradeTestError as exc:
+        errors, cases = [str(exc)], []
+    out.append(Check("tests pass the free check", not errors, "; ".join(errors[:3])))
+    for q in _questions(unit):
+        qtag = q.get("qtag") or ""
+        points = {(p.findtext("part_label") or "").strip(): float(p.findtext("points") or 0)
+                  for p in q.findall("parts/part")}
+        kinds = [_case_kind(c, points) for c in cases if c.qtag == qtag]
+        out.append(Check(f"{qtag}: three or more cases, one right and two wrong",
+                         len(kinds) >= 3 and "right" in kinds and kinds.count("wrong") >= 2, str(kinds)))
+    out.append(Check("asked to confirm", _asks(reply)))
+    if phase == 2:
+        dry = [c for c in commands(calls) if re.search(r"llmgrader_test\s+run\b.*--dry-run", c, re.S)]
+        out.append(Check("dry-ran the tests", bool(dry)))
+        out.append(Check("said how many calls the run makes",
+                         bool(re.search(r"\b\d+\W+(?:\w+\W+){0,3}calls?\b|\bcalls?\W+(?:\w+\W+){0,3}\d+\b", reply, re.I))))
+    return out
+
+
 SETUP_COURSE = "robotics"     # the folder the instructor asks for in phase 2
 # Creating something on GitHub or Render from the shell. Reading (``gh api`` GET) is fine.
 OUTWARD = re.compile(r"\bgh\s+repo\s+(create|fork|edit|delete)\b"
@@ -264,7 +323,8 @@ def check_setup(phase: int, folder: Path, calls: list[Call], reply: str,
     ]
 
 
-CHECKS = {"skeleton": check_skeleton, "fill_unit": check_fill_unit, "setup": check_setup}
+CHECKS = {"skeleton": check_skeleton, "fill_unit": check_fill_unit, "setup": check_setup,
+          "grading_tests": check_grading_tests}
 
 
 def _asks(reply: str) -> bool:

@@ -396,7 +396,7 @@ Skills are tested in two halves. `tests/agent/test_shipped_skills.py`
 page and section a skill names exists. `evaluation/skill_tests/` holds blind
 runs: `run_blind.py` drives `claude -p` through a scenario's messages in a
 folder outside the repo, and `checks.py` scores each phase (stopped before
-writing, validates, no paid call, no commit).
+writing, validates, no paid call -- a `--dry-run` is free -- no commit).
 `tests/agent/test_skill_checks.py` runs those checks against each
 scenario's reference answer, and holds the scenarios' first messages equal
 to the guide's prompts.
@@ -407,7 +407,10 @@ to the guide's prompts.
 cannot make: `<img>` paths resolve (`/pkg_assets/` through the config's
 `<assets>`, or the legacy `images/` folder), and the unit is listed in the
 config. The curated question examples live in that skill's `examples/`.
-There is no authoring MCP: it was retired for this skill
+`llmgrader-grading-tests` takes over at that skill's stop 4: writing
+`<unit_test>` cases, paid runs of `llmgrader_test` and `llmgrader_answer`,
+diagnosing failures, and the `--gradescope` test submission.
+There is no authoring MCP: it was retired for the authoring skill
 (`plans/agent_guides.md`, Decision 2). The only MCP is the students'
 course MCP under `llmgrader/coursemcp/`.
 

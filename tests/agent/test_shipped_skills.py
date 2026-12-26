@@ -62,6 +62,12 @@ def test_the_authoring_skill_triggers_on_starting_a_course():
         assert phrase in desc, phrase
 
 
+def test_the_grading_tests_skill_triggers_on_its_guide_prompts():
+    desc = FRONT.match(_text(SKILLS["llmgrader-grading-tests"] / "SKILL.md")).group(1).lower()
+    for phrase in ("grading tests", "run the tests", "misbehave", "blind", "test submission", "autograder"):
+        assert phrase in desc, phrase
+
+
 # ------------------------------------------------------- links inside skills
 
 @pytest.mark.parametrize("path", SKILL_FILES, ids=_ids(SKILL_FILES))
@@ -184,12 +190,12 @@ def test_every_command_and_flag_a_skill_names_exists(path):
     text = NOT_COMMANDS.sub("", _text(path))
     for command, rest in _invocations(text):
         sub = None
-        if command == "llmgrader_exam":
+        if command in ("llmgrader_exam", "llmgrader_test"):
             m = re.match(r"\s+([a-z]+)\b", rest)
             if m:
                 sub = m.group(1)
                 choices = re.search(r"\{([\w,]+)\}", _help(command)).group(1).split(",")
-                assert sub in choices, f"{path.name}: llmgrader_exam has no subcommand {sub}"
+                assert sub in choices, f"{path.name}: {command} has no subcommand {sub}"
         help_text = _help(command, sub)
         for flag in re.findall(r"(?<![\w-])(--[a-z][\w-]*)", rest):
             assert flag in help_text, f"{path.name}: `{command}{' ' + sub if sub else ''}` has no {flag}"
@@ -198,4 +204,7 @@ def test_every_command_and_flag_a_skill_names_exists(path):
 def test_the_flag_check_would_catch_a_made_up_flag():
     assert "--init" in _help("llmgrader_agent_setup")
     assert "--no-such-flag" not in _help("llmgrader_agent_setup")
+    # Each subcommand is checked against its own help, not its parent's.
+    assert "--max-calls" in _help("llmgrader_test", "run")
+    assert "--max-calls" not in _help("llmgrader_test", "check")
     assert _invocations("run `llmgrader_validate --strict` then") == [("llmgrader_validate", " --strict")]
