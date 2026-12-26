@@ -1,19 +1,22 @@
 ---
-title: Gradescope Integration
+title: Homework in Gradescope
 parent: Administrator Guide
-nav_order: 5
+nav_order: 4
 has_children: true
 ---
 
-# Gradescope Integration
+# Homework in Gradescope
 
-The LLM grader application also provides a simple method to build autograders for Gradesccope.
+LLM Grader builds Gradescope autograders, so the scores students earn on the portal reach your gradebook.
+This needs a [portal](../deploy/) with your course on it.  For paper exams, see
+[Grading Scanned Exams](../gsexams/).
+
 The general flow is:
 
 - Students answer questions on LLM grader portal for a particular unit
 - Students are allowed an infinite number of tries until they get all questions correct
 - Students then go to the Dashboard and then select **Download Submission**.  This
-selection will create a JSON file submission.
+selection downloads a file, `submission.zip`.
 - Students go to Gradescope and upload the submission.
 - The autograder app will verify that the questions are correct.
 

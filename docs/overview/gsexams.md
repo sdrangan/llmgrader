@@ -52,7 +52,7 @@ practice the rest without it counting.
 You build each unit's autograder once, before the unit opens. You can test it
 without answering anything by hand: the grading tests can write the same
 submission file a student would download. The steps are in the administrator
-guide, [Gradescope Integration](../admin/gradescope/index.md).
+guide, [Homework in Gradescope](../admin/gradescope/index.md).
 
 ---
 

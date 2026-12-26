@@ -1,11 +1,11 @@
 ---
-title:  Course Package Configuration
-parent: Building a Course Package
+title: Course Package Configuration
+parent: Reference
 nav_order: 1
 has_children: false
 ---
 
-# Configuring a Course Pacakage
+# Configuring a Course Package
 
 ## Course Package Overview 
 
@@ -21,72 +21,35 @@ The [unit XML file](./unitxml.md) describes the questions in each unit, along wi
 grading notes, point assignments, and other settings.  
 Overall the package is small, predictable, and easy to debug.
 
-## Local Directory Package Structure
+## Your Course Folder
 
-The current flow we support is that the instructor directly writes the configuration and unit XML files
-on a local machine using any editor (e.g., VSCode).
-These files *are not* edited on the LLM grader portal, although we may add that feature in the future.
-The files can be in any directory structure.  This way, the instructor can, for example, create a larger GitHub
-repository or local folder, with course material and include the relevant files anywhere in that file structure.  
-
-### Your Course Is a Separate Repository
-
-Your course content lives in **its own repository, alongside `llmgrader` rather
-than inside it**.  The `llmgrader` repo is application code that you pull updates
-into; the course repo is content you own and may want to keep private.  Mixing
-the two makes updating the application painful.
-
-A typical arrangement looks like this:
+The configuration and unit files live in your course's own repository, beside
+`llmgrader` rather than inside it
+([Your Workspace](../gettingstarted/workspace.md) says why). You or your agent
+edit them there; they are not edited on the portal. A course folder might look
+like this:
 
 ```
-repos/
-├── llmgrader/                     ← the application, cloned from GitHub
-│   ├── run.py
-│   ├── example_repo/
-│   └── ...
-│
-└── hwdesign-soln/                 ← your course content, a separate repo
-    ├── llmgrader_config.xml       ← the configuration file
-    ├── unit1/
-    │   ├── basic_logic.xml
-    │   └── images/
-    │       ├── circuit_diag.jpg
-    │       └── truth_table.png
-    ├── unit2/
-    │   ├── numbers.xml
-    │   └── figures/
-    │       └── number_line.png
-    ├── unit3/
-    │   └── alu.xml
-    └── shared/
-        └── logic_symbols.svg
+hwdesign-soln/
+├── llmgrader_config.xml       ← the configuration file
+├── unit1/
+│   ├── basic_logic.xml
+│   └── images/
+│       ├── circuit_diag.jpg
+│       └── truth_table.png
+├── unit2/
+│   ├── numbers.xml
+│   └── figures/
+│       └── number_line.png
+├── unit3/
+│   └── alu.xml
+└── shared/
+    └── logic_symbols.svg
 ```
 
-In this example:
-
-- Each unit lives in its own directory (`unit1/`, `unit2/`, …)
-- The unit XML file is inside that directory  
-- Supporting assets (images, diagrams, etc.) can live anywhere in the source repository
-- The `<source>` paths in `llmgrader_config.xml` refer to these locations
-
-But again, any directory structure is possible.  The configuration file records
-where everything is, so the layout above is a convention rather than a
-requirement.  The one thing that matters is that the two repositories stay
-separate.
-
-Separate repositories do not mean separate editor windows.  In VS Code, open your
-course folder and then use **File → Add Folder to Workspace...** to add
-`llmgrader` beside it, so both trees are visible at once.  This is worth doing
-even if you never edit the application, because it lets an AI agent read the
-working examples in `example_repo/` and the schemas in `llmgrader/schemas/` while
-drafting your XML.  See [Your Workspace](../gettingstarted/workspace.md#work-in-the-course-folder) for the details.
-
-If you are setting this up for the first time,
-[Start Your Course](../gettingstarted/buildcourse.md) has an agent create this
-structure for you, and [Writing a Course by Hand](./byhand.md) builds it step by
-step without one.
-
-
+One folder per unit is only a convention. The files, and the images and other
+assets they use, can be anywhere in the repository, because the `<source>`
+paths in `llmgrader_config.xml` say where each one is.
 
 ## Directory Structure of a Solution Package
 
@@ -137,9 +100,8 @@ This package will be uploaded to the portal.
 
 ## Configuration File Format
 
-As a first step in building the course, we need to create the configuration file,
-`llmgrader_config.xml` which indicates where to find each unit XML file
-in the local directory structure and their destination path in the package.
+The configuration file, `llmgrader_config.xml`, says where to find each unit
+XML file in the course folder and what to call it in the package.
 The structure is fairly simple.
 A minimal configuration file corresponding to the example above 
 might reference these files like so:
@@ -293,4 +255,4 @@ uploads a package does not have to restart the app to see the new title.
 
 ---
 
-Next:  [Describing the units](./unitxml.md) and examples of unit XML files.
+Next: [Unit XML Format](./unitxml.md).

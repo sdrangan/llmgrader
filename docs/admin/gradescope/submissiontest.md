@@ -1,7 +1,7 @@
 ---
 title: Testing the Autograder
-parent: Gradescope Integration
-nav_order: 5
+parent: Homework in Gradescope
+nav_order: 2
 has_children: false
 ---
 
@@ -17,7 +17,7 @@ submission** button produces. Getting one means opening the portal, answering
 every required question in the unit, waiting for each to grade, and
 downloading.
 
-If you have already written [grading test cases](../buildcourse/solntest.md)
+If you have already written [grading test cases](../buildcourse/gradetests.md)
 for the unit, you have those answers written down. `llmgrader_test run
 --gradescope` grades them the usual way and then writes the same zip the portal
 would have written, so testing the autograder costs one command instead of a
@@ -51,6 +51,23 @@ what you wanted to find out before the assignment opened.
 This makes real grading calls and costs money, the same as any other
 `llmgrader_test run`. It is one call per question, so it is a small run; check
 it first with `--dry-run`.
+
+## Ask the agent
+
+> Make a test submission for unit 1 from its grading tests, so I can check the
+> autograder.
+
+The agent picks one test case for each question, grades them, writes
+`submission.zip`, and tells you the score Gradescope should show. The unit
+needs [grading tests](../buildcourse/gradetests.md) first; the agent can write
+them.
+
+## Where it stops for you
+
+1. **Before grading**: which case answers each question, and the number of
+   grading calls from the dry run -- you decide whether to spend it.
+2. **When the zip is ready**: its path and the expected score -- you upload it
+   under **Test autograder** and compare.
 
 ## Choosing which answer goes in
 
@@ -166,7 +183,7 @@ rather than editing the folder.
 
 ## Options
 
-Everything on [`llmgrader_test run`](../buildcourse/solntest.md) still applies.
+Everything on [`llmgrader_test run`](../buildcourse/gradetests.md) still applies.
 These are the two this page adds:
 
 | Option | Meaning |

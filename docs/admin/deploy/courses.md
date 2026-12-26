@@ -1,7 +1,7 @@
 ---
 title: Serving Several Courses
-parent: Deploying the App
-nav_order: 3
+parent: Putting It Online
+nav_order: 4
 has_children: false
 ---
 
@@ -13,6 +13,20 @@ administrator list, the OpenAI key settings and the Gradescope signing key.
 
 That means one Render service, one disk and one set of credentials per
 *instructor*, rather than per course.
+
+## Ask the agent
+
+> Build the package for my probability course so I can add it to the portal
+> that already runs robotics.
+
+Run it in the new course's folder. The agent checks the course id, builds the
+package and tells you which menu item to use.
+
+## Where it stops for you
+
+1. **When the package is built**: its path and its course id -- you upload it,
+   with **Add Course** for a new course and **Load Course Package** for an
+   existing one. Archiving a course is yours too.
 
 ---
 
@@ -38,7 +52,7 @@ as the words it was derived from.
 ## The Manage Courses Dialog
 
 Navigate to the admin view with **File → Switch View → Admin**, then
-**File → Manage Courses…**. You must be
+**Admin → Manage Courses…**. You must be
 [signed in as an administrator](../setup/oauth.md).
 
 ### Adding a course

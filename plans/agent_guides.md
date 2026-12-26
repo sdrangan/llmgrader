@@ -266,8 +266,10 @@ Running the fresh-session check (1.7) on `parse.md` before starting
     `tests/mcp/` and `setup/mcp_setup.md` are deleted, with no alias.
 - **Grading tests and the blind answer tool** (`gradetests.md`, `aitest.md`):
   `llmgrader-grading-tests`, with the same cost stops.
-- **Deploy and Gradescope setup:** mostly clicking in web UIs; probably a
-  guide page with an "Ask the agent" line, not a skill.
+- **Deploy, Gradescope and course MCP setup: guide pages, not skills.** (Done.)
+  Mostly clicking in web UIs, so each page has "Ask the agent" and "Where it
+  stops for you" and the agent works from the page. Secrets are always the
+  instructor's to generate and enter.
 
 ---
 

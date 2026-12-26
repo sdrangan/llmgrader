@@ -1,7 +1,7 @@
 ---
-title:  Rubrics and Grading Notes
-parent: Building a Course Package
-nav_order: 4
+title: Rubrics and Grading Notes
+parent: Developing Your Course
+nav_order: 2
 has_children: false
 ---
 
@@ -26,10 +26,30 @@ The rubric structure should be different for the two grading modes:
 - In **binary grading**, rubric items act like gates or warnings.
 - In **partial-credit grading**, rubric items act like score adjustments.
 
-That split is sensible. A binary problem needs decisive pass/fail criteria,
+A binary problem needs decisive pass/fail criteria,
 while a partial-credit problem needs finer-grained scoring guidance.
 
-This page describes the **planned rubric schema** for that design.
+## Ask the agent
+
+> In unit 2, the rubric for 3(b) gives credit for the wrong sign. Fix it.
+
+> Review the rubrics in unit 3. Look for items that overlap, and for labels a
+> wrong answer could also earn.
+
+The agent reads the question, the solution and the rubric together, proposes
+the change and validates it. It can tell you that an item is ambiguous. It
+can't tell you how the grader will treat real answers without grading some:
+for that, see [Testing Your Grading](./gradetests.md).
+
+## Where it stops for you
+
+1. **After every rubric change**: the rubric as a diff -- you decide whether
+   each item awards the evidence you mean.
+2. **Before changing what earns credit in a unit students already have**: what
+   changes for those who already submitted -- you decide whether to go ahead.
+
+The rest of this page explains how to write a good rubric, so you can judge
+the ones the agent drafts.
 
 ## Rubrics for Binary Grading
 

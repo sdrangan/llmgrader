@@ -89,7 +89,7 @@ calls a model, so they cost you nothing. See `plans/mcp_grading.md`.
 **Quick check that it is running:** open `https://<portal>/mcp` in a browser.
 *"This is the course MCP server, and it is running."* means the MCP is up; an
 HTML **Not Found** page means it is not mounted. See
-[Checking that it works](./deploy.md#checking-that-it-works) for what to do
+[Checking that it works](./deploy.md#step-4-check-that-it-works) for what to do
 next.
 
 ---

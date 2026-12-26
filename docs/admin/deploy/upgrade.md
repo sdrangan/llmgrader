@@ -1,7 +1,7 @@
 ---
 title: Upgrading a Portal
-parent: Deploying the App
-nav_order: 4
+parent: Putting It Online
+nav_order: 5
 has_children: false
 ---
 
@@ -17,6 +17,23 @@ llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.2.1
 Upgrading is changing that tag. Nothing else in the portal repo changes, and
 nothing upgrades on its own: a new LLM Grader release reaches your students
 only when you bump the pin.
+
+## Ask the agent
+
+In your portal repo:
+
+> Upgrade the portal to the latest LLM Grader release.
+
+The portal repo's `CLAUDE.md` tells the agent the procedure below. It reads the
+Upgrading notes, says what each one requires, and opens the pull request.
+
+## Where it stops for you
+
+1. **Before the pull request**: what the notes ask for -- you make any change
+   in Render, and back up the database if storage changes. The backup is
+   student work, so the agent doesn't open it.
+2. **At the merge**: merging deploys to your students, so you do it, and not
+   the night before a deadline.
 
 ## 1. Read the Upgrading Notes
 
@@ -98,10 +115,3 @@ scp -s -r <service-ssh-address>:/var/data/courses <service-ssh-address>:/var/dat
 in a course repo. It is student work. Render's daily disk snapshots are a
 second line of defence, not the first: Render advises against restoring a
 database from one.
-
-## With an Agent
-
-The portal repo's `CLAUDE.md` tells a coding agent the same procedure: ask it
-to "upgrade the portal to the latest LLM Grader release". It reads the
-Upgrading notes, says what each one requires, opens the pull request, and
-stops for you to merge -- merging deploys, so that step stays yours.
