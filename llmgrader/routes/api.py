@@ -23,6 +23,7 @@ from pathlib import Path
 from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FALLBACK
 from llmgrader.services.grader import preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
+from llmgrader.services.pkg_assets import is_servable
 from llmgrader.services.models import (
     DEFAULT_MODEL_COMPLEX,
     DEFAULT_MODEL_SIMPLE,
@@ -983,15 +984,20 @@ class APIController:
 
         @course_bp.get("/pkg_assets/<path:filename>")
         def pkg_assets(filename):
-            """Serve static assets (e.g. images) from the uploaded solution package.
+            """Serve a declared asset (e.g. a figure) from the solution package.
 
-            Images referenced in unit XML as ``/pkg_assets/<dest_stem>_images/<file>``
-            are resolved here relative to the loaded solution-package directory.
-            ``send_from_directory`` prevents directory-traversal attacks.
+            Only what ``services/pkg_assets.py`` allows: ``<assets>``
+            destinations and ``<stem>_images/`` folders.  The package also
+            holds every unit XML -- solutions, rubrics, grading notes -- and
+            this route is public, like the question text it illustrates, so
+            anything else is a 404 rather than a file.
+            ``send_from_directory`` still guards against traversal.
             """
             soln_pkg = self.grader.soln_pkg
             if not soln_pkg:
                 return jsonify({"error": "No solution package has been loaded"}), 404
+            if not is_servable(soln_pkg, filename):
+                return jsonify({"error": "Not found"}), 404
             return send_from_directory(soln_pkg, filename)
 
         @course_bp.get("/slides/<deck>/<int:number>")
