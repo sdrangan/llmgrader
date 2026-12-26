@@ -64,3 +64,56 @@ the same question.
 Answers are saved in the browser they were typed in. A student who opens a link
 on a phone does not see answers from their laptop, and work done on the phone
 is not in the submission they download on the laptop.
+
+## Showing the question on your own page
+
+A slide or web page on your course's site can show the question itself, not
+only a link to it. The page names the question, and the text, figures and
+points come from the portal, so there is one copy to keep right.
+
+1. Download the script from your portal, at
+   `https://<portal>/static/js/llmgrader-question.js`, and commit it to the
+   course site. Don't edit it, and don't load it from the portal: the link has
+   to appear even when the portal is down.
+2. In the page's `<head>`, name the portal and course, and load the script:
+
+   ```html
+   <meta name="llmgrader:portal" content="https://<portal>/c/wireless">
+   <script src="llmgrader-question.js" defer></script>
+   ```
+
+3. Where the question goes, put an empty element:
+
+   ```html
+   <div data-question="unit3/two-path-resolution"></div>
+   ```
+
+The page shows a QR code and an **Answer in LLM Grader** link at once, and the
+question when it arrives. If the portal does not answer, the link and code
+stay. If the reference is wrong, the page says so in a red box.
+
+**The QR code on a slide.** A question can fill a slide and push the code off
+the bottom, and a small code cannot be scanned from the back of a room. To put
+the link and a larger code somewhere else, add a second empty element, and the
+question leaves its own out:
+
+```html
+<div data-question-link="unit3/two-path-resolution"></div>
+```
+
+As a rule of thumb, a code scans from about ten times its width on the screen.
+Set the size with `.llmgrader-question-qr { width: 12em; }`.
+
+**Equations** are typeset by the page's own MathJax or KaTeX (with its
+auto-render extension). The question takes the page's fonts and colors.
+
+**On a reveal.js `<section>`**, `data-question` shows nothing. It only records
+which question the slide is about.
+
+**A change to a question** reaches the page within five minutes of uploading
+the package. The text is public: anyone with the page can read it, as on the
+portal. Solutions, rubrics and grading notes are never sent.
+
+**Trying it before you upload.** A page opened from a local server can use a
+portal running on the same computer. A published page cannot; the browser
+blocks it.

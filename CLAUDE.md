@@ -238,6 +238,14 @@ server passes the result in `window.LLMGRADER_OPEN_QUESTION`, and `/unit/<name>`
 returns each question's `links`, so `app.js` builds no address itself.
 `safe_next_path` guards `/auth/login?next=`.
 
+**One route is for other sites**: `/c/<id>/api/question/<unit>/<question>`
+(section 8 of the plan), read by `static/js/llmgrader-question.js`, which
+courses copy into their own sites. Its fields are listed one by one, never
+filtered from the question. It is cached and sends CORS `*`, so it must not
+touch the session (`SESSIONLESS_ENDPOINTS`): a cached `Set-Cookie` would hand
+one visitor's session to another. No other route gets CORS headers. The script
+holds a minified QR library (MIT); keep its notice.
+
 **Tabs share one `localStorage` entry**, saved whole. `getSessionData` first
 takes in what other tabs saved (`refreshSessionState`), so go through it for
 every change and never hold its result across an `await`.

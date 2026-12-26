@@ -1,9 +1,11 @@
 # Plan: lectures written as HTML pages
 
-**Status: approved (2026-12-26). Phase 1 is built, on branch
-`claude/elegant-maxwell-l0irdq`; the rest is not.** Departures so far: a unit
-`<id>` is checked against the other units now, and against material units from
-phase 3a, when materials start to use it.
+**Status: approved (2026-12-26). Phases 1 and 2 are built; the rest is not.**
+Departures so far: the link and QR code appear at once instead of after a
+timeout; `data-question-link` places them apart from the question, since the
+sample's question pushed the code off its slide; and a unit `<id>` is checked
+against the other units now, and against material units from phase 3a, when
+materials start to use it.
 Written against `b6ef33c`, from the brief and sample deck of the same date,
 then revised the same day: questions shown on the course's own pages, and
 figures shown inside the Claude chat, are now part of it.
@@ -434,6 +436,7 @@ Written to be copied into the `wireless` repo's `CLAUDE.md`.
 > | `data-kind` | Required: `concept`, `figure`, `question` or `solution`. |
 > | `data-describe` | Required if the slide has a figure. Say what it shows and what to notice, for someone who cannot see it. |
 > | `data-question` | On a `question` slide, on an empty `<div>`, which the question fills. On a `solution` slide, or one that teaches the question, on the `<section>`. `unit3/two-path-resolution`: the unit's id, then the qtag in lower case with hyphens. |
+> | `data-question-link` | On another empty `<div>` on a `question` slide: the link and a QR code large enough to scan from the back of the room. |
 > | `data-figure` | The figure file, with the settings it opens with. The only place they are written. |
 > | `<aside class="notes">` | The spoken explanation. |
 >
