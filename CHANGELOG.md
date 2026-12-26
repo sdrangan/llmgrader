@@ -13,6 +13,24 @@ version. Read "Upgrading" for every version between yours and the new one.
   course up: course repo, a local preview, and only then a portal (from
   `llmgrader-portal-template`) and the first upload. The same text is `docs/admin/agent/start.md`. The README and
   `CLAUDE.md` now point an instructor's agent at it.
+- **Security:** `/c/<course_id>/pkg_assets/` serves only declared assets.
+  Before, it served any file in the course package, with no sign-in. That
+  included every unit XML, with its solutions, rubrics and grading notes,
+  plus `llmgrader_config.xml` and `package_info.json`. The bug has been
+  there since `/pkg_assets` was added on 2026-04-14 (in `0.2.0` too). Now
+  the route serves `<assets>` destinations from `llmgrader_config.xml`
+  (folders or single files, any type) and the `<unit>_images/` folders
+  `create_soln_pkg` writes. Any other path returns 404.
+
+### Upgrading
+
+- Every portal should take this release: before it, anyone who could guess a
+  unit's file name could download its solutions. Courses need no change if
+  their figures live in an `<assets>` destination or a unit's `images/`
+  folder, as `create_soln_pkg` packages them. A file reached through
+  `/pkg_assets/` from anywhere else now returns 404: add an `<assets>` entry
+  for it. `llmgrader_validate` already flags an `<img>` that points at such a
+  file.
 
 ## 0.2.0
 
