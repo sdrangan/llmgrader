@@ -100,8 +100,9 @@ Report:
 - any autograder you rebuilt;
 - the preview command or HTML paths.
 
-Uploading the package, in the portal's admin view under **Load course
-package**, is the instructor's (`upload.md#upload-via-the-admin-interface`).
+Uploading the package is the instructor's, in the portal's admin view: **Admin
+-> Manage Courses** (Add Course) the first time, **Admin -> Load Course
+Package** after that (`upload.md#upload-via-the-admin-interface`).
 The portal checks the package's course id and validates it before replacing
 anything, so a wrong or broken package is refused and the course keeps
 serving what it had.

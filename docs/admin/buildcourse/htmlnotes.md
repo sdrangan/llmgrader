@@ -16,6 +16,19 @@ portal, you may also wish to distribute questions and/or solutions in separate d
 Creating these versions will also let you verify the formatting of the problems,
 before you upload them to the LLM grader.  
 
+## Ask the agent
+
+> Make a PDF of unit 1 to hand out, and a second one with the solutions.
+
+The agent runs `create_qfile` and gives you the paths. It's free, and it
+writes the files beside the unit.
+
+## Where it stops for you
+
+1. **When the files are ready**: their paths -- you open them and check the
+   math and figures, which the agent can't see. Sending them to students is
+   yours; the solutions file ends in `_soln`.
+
 ## 🧾 Command Overview
 
 The HTML and PDF files are generated from the unit XML using the `create_qfile` command:

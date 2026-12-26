@@ -14,6 +14,20 @@ administrator list, the OpenAI key settings and the Gradescope signing key.
 That means one Render service, one disk and one set of credentials per
 *instructor*, rather than per course.
 
+## Ask the agent
+
+> Build the package for my probability course so I can add it to the portal
+> that already runs robotics.
+
+Run it in the new course's folder. The agent checks the course id, builds the
+package and tells you which menu item to use.
+
+## Where it stops for you
+
+1. **When the package is built**: its path and its course id -- you upload it,
+   with **Add Course** for a new course and **Load Course Package** for an
+   existing one. Archiving a course is yours too.
+
 ---
 
 ## How a Course Is Identified

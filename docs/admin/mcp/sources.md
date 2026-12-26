@@ -29,6 +29,24 @@ everything in a public repository is public already, while a private course
 repository also holds exams, keys and solutions that a pattern could sweep
 in.
 
+## Ask the agent
+
+> Serve the demos and labs in our public repository, github.com/me/robotics,
+> through the course MCP. Show me what students would get.
+
+The agent adds the `<code>` and `<items>` elements, runs
+`llmgrader_mcp_build` with `--materials` and `--links` against your local
+checkout, and reports items with no unit and references that lead nowhere.
+
+## Where it stops for you
+
+1. **After the listing**: every item and the unit it was given -- you correct
+   the wrong ones.
+2. **Before changing the public repository**, such as adding `materials.xml`:
+   a push there is public at once, and students see it within ten minutes.
+3. **At the portal**: you set `LLMGRADER_MCP_CODE` in Render and upload the
+   package.
+
 ---
 
 ## What students get

@@ -69,11 +69,15 @@ reports and waits for you:
   something; a rubric change is shown to you as a diff and applied only when
   you say so.
 
-The pages for tasks a skill covers -- authoring, uploading, scanned exams --
-start with what to **ask the agent** and list **where it stops for you**, and
-still give the commands, for when you want to run one yourself. The other
-pages give the steps and commands; you can point the agent at one of those
-too.
+Every task page in this guide has what to **ask the agent** and lists **where
+it stops for you**, and still gives the commands, for when you want to run one
+yourself. Skills cover authoring, building the package and scanned exams. For
+the other tasks the agent works from the page itself: if it doesn't find its
+way, give it the page's address. It then has only the page to tell it where to
+stop, so read what it proposes before you say yes.
+
+**Keep keys and secrets out of the conversation.** Set them in your own
+terminal or type them into the dashboard that needs them.
 
 ## LLM Grader's skills
 
@@ -86,8 +90,8 @@ The authoring skill covers everything from an empty folder to the built
 package, and stops before any paid grading. The scanned-exam skill covers
 every step after printing: parsing the export, grading with rubric tuning,
 and release. A skill for testing a rubric with paid grading calls (grading
-tests and AI answers) comes next; until then, those pages describe the
-manual path.
+tests and AI answers) comes next; until then, the agent works from
+[those](../buildcourse/gradetests.md) [pages](../buildcourse/aitest.md).
 
 ### Where they live
 

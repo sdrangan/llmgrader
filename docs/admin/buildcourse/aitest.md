@@ -26,6 +26,32 @@ rubric and produces a report you can read. The two are deliberately separate:
 once an answer is in the file it is frozen, so you can re-grade the same
 answers after every rubric edit without paying for new ones.
 
+## Ask the agent
+
+> Have a model answer unit 1 blind, grade its answers, and tell me what they
+> say about my questions and rubrics.
+
+The agent runs both commands above, each after a free dry run, then reads the
+report and sorts every lost point into one of the causes in
+[Reading a low score](#reading-a-low-score). There is no skill for this yet;
+the agent follows this page. As with [grading tests](./gradetests.md), set
+`OPENAI_API_KEY` yourself before you start it.
+
+## Where it stops for you
+
+1. **Before the model answers**: the number of calls and the estimated cost
+   (`llmgrader_answer --dry-run --cost`) -- you decide whether to spend it.
+2. **Before the answers are graded**: the number of grading calls -- the
+   same.
+3. **After the report**: which questions look unclear and which rubric items
+   key on wording, with a proposed change as a diff -- you decide what to
+   change.
+
+## What to check yourself
+
+- Read the answers that lost points before you accept a rubric change. The
+  model may simply have been wrong.
+
 ## Uses
 
 Why answer your questions with an independent model at all? There are three

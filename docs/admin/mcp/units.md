@@ -16,6 +16,24 @@ So a unit can be published **to the MCP only**, and every unit can say **what
 kind of unit it is**. Both are optional; a course that uses neither is served
 exactly as before.
 
+## Ask the agent
+
+> Publish exams/midterm_s2026.xml to the course MCP as a past midterm, and
+> describe this term's midterm: pen and paper, 75 minutes, units 0 to 5.
+
+The agent sets the unit's type and semester, lists it in
+`llmgrader_mcp_config.xml`, writes the description and checks the result with
+`llmgrader_mcp_build --dry-run`.
+
+## Where it stops for you
+
+1. **Before publishing an exam**: its solutions and rubric become readable by
+   students' assistants -- you confirm that you won't reuse it and that no
+   make-up exam is still to come.
+2. **The description of an upcoming exam**: students can read it -- you check
+   what it gives away.
+3. **When the package is built**: its path -- you upload it.
+
 ---
 
 ## Step 1: Give the unit a type

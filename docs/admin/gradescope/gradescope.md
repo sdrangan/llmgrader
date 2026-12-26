@@ -7,7 +7,35 @@ has_children: false
 
 # Building the Gradescope Autograder
 
-To build the Gradescope autograder:
+Each unit you want in Gradescope gets one programming assignment, with an
+autograder built from that unit. The autograder only reads the scores in the
+file a student downloads from the portal; it grades nothing itself.
+
+## Ask the agent
+
+> Build the Gradescope autograder for unit 1, and tell me what to enter when I
+> create the assignment.
+
+The agent runs `build_autograder` in the unit's folder with your course id. It
+gives you the path of `autograder.zip` and the unit's total points for
+required questions, which is the assignment's **Autograder Points**.
+
+The autograder holds a copy of the unit, so it goes stale when the unit
+changes. When the agent edits a unit that already has one, it rebuilds it and
+says so.
+
+## Where it stops for you
+
+1. **When the zip is built**: its path -- you create the assignment and upload
+   the zip in Gradescope.
+2. **When it rebuilds one after an edit**: which zip changed -- you upload it
+   again, since Gradescope keeps the old one until you do.
+3. **If the unit is signed and `LLMGRADER_PUBLIC_KEY` isn't set**: you set up
+   [the keys](../setup/gskeys.md) first.
+
+## Building it by hand
+
+To build the autograder:
 
 - Navigate to the location for unit XML file, say `unit1_basic_logic.xml`.
 - Activate the virtual environment with `llmgrader` in a terminal

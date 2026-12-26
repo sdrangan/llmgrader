@@ -16,6 +16,23 @@ The portal and the course MCP ignore `<print>` entirely: students never see
 it, and the grader and their assistants read the questions exactly as if it
 were not there.
 
+## Ask the agent
+
+> Set up the midterm in exams/midterm_f2026.xml to print as an exam: closed
+> book, 75 minutes, two answer pages for problem 2. Then make the PDF and the
+> key.
+
+The agent adds the `<print>` block, validates the unit and runs
+`create_qfile --print`. If you'll scan the papers into Gradescope, say so: it
+then also makes the double-sided template.
+
+## Where it stops for you
+
+1. **After writing the `<print>` block**: the title page's text, the order of
+   the problems and the answer pages for each -- you correct them.
+2. **When the PDF is ready**: its path -- you read it through before it is
+   copied, since the agent can't see the page.
+
 ---
 
 ## A complete exam

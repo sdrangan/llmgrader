@@ -23,6 +23,20 @@ had with the [development bypass](#development-bypass) below.  Google OAuth is
 required when you deploy publicly -- see
 [Running the Portal Locally](../deploy/local.md) if you are still authoring.
 
+## Ask the agent
+
+> Walk me through the Google sign-in setup for my portal, one step at a time.
+
+This happens in Google's console, under your account, so the agent can't do it
+for you. It gives you each step, works out the redirect URI from your
+service's name, and helps when a screen doesn't match these instructions.
+
+## Where it stops for you
+
+1. **At every step**: you do it and say what you see.
+2. **At the client ID and secret**: you copy them into Render yourself. Don't
+   paste the secret into the conversation.
+
 ## What You Need Before You Start
 
 You need:

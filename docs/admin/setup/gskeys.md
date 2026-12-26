@@ -11,6 +11,25 @@ LLM Grader supports optional **digital signing** of student submission files. Wh
 
 Signing is opt-in and disabled by default. You only need to follow these steps if you intend to enable signing for one or more units.
 
+## Ask the agent
+
+> I've set the signing keys. Check that they work, turn on signing for unit 1
+> and rebuild its autograder.
+
+The agent runs `generate_signing_keys --verify`, which checks that the two keys
+match without printing them. It then adds `<digitalsign>` to the unit and
+rebuilds the autograder.
+
+## Where it stops for you
+
+1. **Generating the keys is yours.** The command prints the private key, so
+   run it in your own terminal, not through the agent. Set both keys on your
+   machine before you start the agent, and the private key on Render.
+2. **Before turning signing on for a unit students already have**: a
+   submission downloaded before the change isn't signed, and the new
+   autograder refuses it.
+3. **When it's rebuilt**: you upload the package and the autograder.
+
 ---
 
 ## How It Works

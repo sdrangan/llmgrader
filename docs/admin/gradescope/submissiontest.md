@@ -52,6 +52,23 @@ This makes real grading calls and costs money, the same as any other
 `llmgrader_test run`. It is one call per question, so it is a small run; check
 it first with `--dry-run`.
 
+## Ask the agent
+
+> Make a test submission for unit 1 from its grading tests, so I can check the
+> autograder.
+
+The agent picks one test case for each question, grades them, writes
+`submission.zip`, and tells you the score Gradescope should show. The unit
+needs [grading tests](../buildcourse/gradetests.md) first; the agent can write
+them.
+
+## Where it stops for you
+
+1. **Before grading**: which case answers each question, and the number of
+   grading calls from the dry run -- you decide whether to spend it.
+2. **When the zip is ready**: its path and the expected score -- you upload it
+   under **Test autograder** and compare.
+
 ## Choosing which answer goes in
 
 A test case file holds several cases per question — a correct solution, and one

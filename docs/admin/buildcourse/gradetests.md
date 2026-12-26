@@ -30,6 +30,40 @@ A complete example ships with LLM Grader, at
 It covers both grading modes. To have a model write trial answers for you, see
 [Testing with AI Answers](./aitest.md).
 
+## Ask the agent
+
+> Write grading tests for unit 1: for each question, a right answer, a typical
+> mistake and an incomplete one.
+
+> Run the tests for unit 1 and tell me which rubric items misbehave.
+
+The agent writes the test file beside the unit and checks it with
+`llmgrader_test check`, which is free. For a run, it starts with a dry run,
+grades the cases once you agree, and explains each failure from the grader's
+own evidence. Skills cover the free check but not yet paid runs; for those the
+agent follows this page.
+
+Paid runs read your OpenAI key from the `OPENAI_API_KEY` environment variable.
+Set it yourself, before you start the agent, and don't paste it into the
+conversation.
+
+## Where it stops for you
+
+1. **After writing the cases**: each answer and the result it should get --
+   you decide what each answer is worth.
+2. **Before every paid run**: the number of grading calls and the models they
+   use, from `--dry-run` -- you decide whether to spend it. The dry run gives
+   no dollar figure; a graded question costs a few tenths of a cent on the
+   `simple` tier and more on the others.
+3. **When a case fails**: the grader's evidence, and whether it thinks the
+   rubric or the expectation is wrong -- you decide which one changes. It
+   doesn't loosen an expectation just to make a case pass.
+
+## What to check yourself
+
+- The test answers are made up, never copied from a student.
+- Every question has at least one fully correct answer among its cases.
+
 ## What a test case asserts
 
 Each case makes up to three kinds of claim:

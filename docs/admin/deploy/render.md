@@ -7,6 +7,23 @@ has_children: false
 
 # Deploying the LLM Grader on Render
 
+## Ask the agent
+
+> Google sign-in is set up. Help me create the portal on Render.
+
+The agent creates the portal repo from the template, sets the service's name
+in `render.yaml`, and tells you what to enter at each step in Render's
+dashboard. If a deploy fails, paste it the log.
+
+## Where it stops for you
+
+1. **Before creating the portal repo** on your GitHub account, and before
+   pushing a change to it.
+2. **At a paid choice**: a disk needs a paid instance -- you pick it.
+3. **At the service's settings**: you enter the values, secrets included, in
+   Render yourself.
+4. **If you already have a portal**: it doesn't create a second one.
+
 ## Overview
 
 LLM Grader is generally hosted on [Render](https://render.com/), which builds
