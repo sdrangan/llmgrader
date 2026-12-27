@@ -25,6 +25,9 @@ from llmgrader.services.grader import preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
 from llmgrader.services.pkg_assets import is_servable
 from llmgrader.services.question_refs import QuestionRefError, QuestionRefs
+from llmgrader.services.package_archive import MAX_ARCHIVE_BYTES
+from llmgrader.services.package_info import content_sha256, read_package_info
+from llmgrader.services.upload_tokens import UploadTokens, last_load, record_load, token_matches
 from llmgrader.services.models import (
     DEFAULT_MODEL_COMPLEX,
     DEFAULT_MODEL_SIMPLE,
@@ -1345,8 +1348,124 @@ class APIController:
                 "loaded": bool(getattr(grader, "units", None)) if grader else False,
                 "package_version": getattr(grader, "package_version", None) if grader else None,
                 "submissions": self.registry.storage.count_submissions_for_course(entry.id),
+                "last_load": last_load(self.registry.course_dir(entry.id)),
+                "upload_token": UploadTokens(self.registry.course_dir(entry.id)).status(),
+                "upload_token_available": _can_have_token(entry),
                 **extra,
             }
+
+        # -- Releasing a course with its upload token (plans/portal_repo.md, 5.0)
+
+        def _can_have_token(entry) -> bool:
+            """Not without a registry to keep it in, and not for the placeholder
+            course of an empty portal, whose id is about to change."""
+            return (self.registry.uses_registry_file and not entry.deleted
+                    and entry.id_source != ID_SOURCE_FALLBACK)
+
+        def _log_load(course_id, grader, result, via):
+            if self.registry.uses_registry_file:
+                record_load(self.registry.course_dir(course_id),
+                            version=grader.package_version,
+                            replaced=result.get("replaced_version"), via=via,
+                            sources=read_package_info(grader.soln_pkg).get("sources"))
+
+        @app.post("/api/admin/courses/<course_id>/upload-token")
+        @self.require_admin
+        def admin_create_upload_token(course_id):
+            """Create the course's token, or replace it.  Shown this once."""
+            entry = self.registry.get(course_id)
+            if entry is None:
+                return jsonify({"error": f"no course {course_id!r}"}), 404
+            if not _can_have_token(entry):
+                return jsonify({"error": "This course cannot have an upload token yet. "
+                                         "Add it with Manage Courses first."}), 409
+            tokens = UploadTokens(self.registry.course_dir(course_id))
+            token = tokens.create()
+            response = jsonify({"token": token, "upload_token": tokens.status()})
+            response.headers["Cache-Control"] = "no-store"
+            return response, 201
+
+        @app.delete("/api/admin/courses/<course_id>/upload-token")
+        @self.require_admin
+        def admin_revoke_upload_token(course_id):
+            if self.registry.get(course_id) is None:
+                return jsonify({"error": f"no course {course_id!r}"}), 404
+            revoked = UploadTokens(self.registry.course_dir(course_id)).revoke()
+            return jsonify({"status": "ok", "revoked": revoked, "upload_token": None})
+
+        def _token_course(course_id):
+            """The course the request's token opens, or None.
+
+            The header alone counts: not the session, not the URL, and not
+            dev-open mode.  An unknown course goes through the same steps as a
+            wrong token.
+            """
+            entry = self.registry.get(course_id)
+            if entry is not None and not _can_have_token(entry):
+                entry = None
+            scheme, _, given = request.headers.get("Authorization", "").partition(" ")
+            course_dir = self.registry.course_dir(course_id) if entry is not None else None
+            matches = token_matches(course_dir, given.strip())
+            return entry if matches and scheme.lower() == "bearer" else None
+
+        def _served(course_id, grader) -> dict:
+            info = read_package_info(grader.soln_pkg)
+            return {
+                "course_id": course_id,
+                # What this process serves, not only what is on its disk.
+                "version": grader.package_version,
+                "content_sha256": info.get("content_sha256") or content_sha256(grader.soln_pkg),
+                "units": grader.served_contents(),
+            }
+
+        # On the app, not a blueprint: no before_request starts a session here.
+        @app.route("/api/courses/<course_id>/package", methods=["GET", "PUT"])
+        def course_package(course_id):
+            """What a course serves, and replacing it, for the course's token."""
+            entry = _token_course(course_id)
+            if entry is None:
+                response = jsonify({"error": "The upload token was not accepted for this course."})
+                response.headers["WWW-Authenticate"] = "Bearer"
+                return response, 401
+            UploadTokens(self.registry.course_dir(course_id)).note_use()
+            grader = self.registry.grader_for(course_id)
+            if request.method == "GET":
+                return jsonify(_served(course_id, grader))
+
+            length = request.content_length
+            if length is None:
+                return jsonify({"error": "The request must say the package's size "
+                                         "(Content-Length)."}), 411
+            if length > MAX_ARCHIVE_BYTES:
+                return jsonify({"error": "The package is larger than "
+                                         f"{MAX_ARCHIVE_BYTES // (1024 * 1024)} MB."}), 413
+
+            archive_path = grader.new_archive_path("soln_package.zip")
+            received = 0
+            try:
+                with open(archive_path, "wb") as out:
+                    while chunk := request.stream.read(1 << 20):
+                        received += len(chunk)
+                        out.write(chunk)
+            except BaseException:
+                Path(archive_path).unlink(missing_ok=True)
+                raise
+            if received != length:
+                Path(archive_path).unlink(missing_ok=True)
+                return jsonify({"error": "The package did not arrive whole. "
+                                         "Nothing was changed."}), 400
+
+            result = grader.load_package_archive(
+                archive_path, expected_course_id=course_id,
+                allow_removed=request.args.get("allow_removed") == "1")
+            if isinstance(result, tuple):
+                payload, status_code = result
+                return jsonify(payload), status_code
+            self.registry.refresh_display(course_id)
+            _log_load(course_id, grader, result, "token")
+            return jsonify({**_served(course_id, grader), "status": "ok",
+                            "replaced_version": result["replaced_version"],
+                            "removed": result["removed"]})
 
         @app.get("/api/admin/courses")
         @self.require_admin
@@ -1393,6 +1512,7 @@ class APIController:
             finally:
                 shutil.rmtree(staging_root, ignore_errors=True)
 
+            _log_load(entry.id, self.registry.grader_for(entry.id), {}, "admin")
             return jsonify({"status": "ok", "course": _admin_course_payload(entry)}), 201
 
         @app.delete("/api/admin/courses/<course_id>")
@@ -1470,6 +1590,7 @@ class APIController:
                 # The package may have renamed the course (a new course number,
                 # a new semester); the id is unchanged, only what it is called.
                 self.registry.refresh_display(target_id)
+                _log_load(target_id, grader, result, "admin")
 
             if isinstance(result, dict):
                 result = dict(result)

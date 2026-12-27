@@ -258,4 +258,18 @@ uploads a package does not have to restart the app to see the new title.
 
 ---
 
+## The Portal's Address
+
+The last element of `<course>` may say which portal serves the course:
+
+```xml
+  <portal>https://your-class.onrender.com</portal>
+```
+
+It is optional, and only [`llmgrader_upload`](./release.md) reads it. It is not a
+secret. Give the bare address, with nothing after the host. A portal older than
+LLM Grader 0.4.0 refuses a package that has it.
+
+---
+
 Next: [Unit XML Format](./unitxml.md).

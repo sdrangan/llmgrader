@@ -26,7 +26,8 @@ package and tells you which menu item to use.
 
 1. **When the package is built**: its path and its course id -- you upload it,
    with **Add Course** for a new course and **Load Course Package** for an
-   existing one. Archiving a course is yours too.
+   existing one. Archiving a course is yours too. For an existing course you
+   can also set up [releasing from GitHub](../buildcourse/release.md).
 
 ---
 
@@ -83,6 +84,18 @@ course, or you meant to create a new course rather than update one. The portal
 will not rename a course to match a package: the id is recorded in the
 database and in your students' browsers, and changing it is not something an
 upload should do quietly.
+
+### Upload tokens
+
+**Upload token…** beside a course creates, replaces or revokes the token that
+[releasing from GitHub](../buildcourse/release.md) uses. The token replaces that
+one course's package and reads which version it serves, and nothing else. It is
+shown once, when you create it. The portal keeps only a hash, with the dates it
+was created and last used. It is not the course MCP's `LLMGRADER_MCP_TOKEN`, and
+neither works in place of the other.
+
+Replacing or revoking a token ends the old one at once. Deleting a course ends
+its token too.
 
 ### Deleting a course
 

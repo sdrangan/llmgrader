@@ -12,6 +12,10 @@ course configuration and every unit, which you upload to the
 [portal](../deploy/). You upload it once to add the course, and again whenever
 you change it. Previewing on your laptop needs no upload.
 
+After the first time, you can instead
+[release the course from GitHub](./release.md) by pushing a commit, with no zip
+and no sign-in.
+
 ## Ask the agent
 
 > Check the course and build the package.
@@ -26,7 +30,8 @@ autograder of any unit it edited.
    packages every unit as it is on disk, so it names those files and asks.
 2. **When the package is built.** It gives you the zip's path, lists which
    units changed, and gives you a way to preview them. Uploading is yours:
-   the steps are below.
+   the steps are below. The agent can do it only if you have set up
+   [releasing from GitHub](./release.md), and only when you ask.
 
 ---
 
@@ -97,7 +102,11 @@ For an update, the portal will:
 - load `llmgrader_config.xml`
 - validate and load all units
 - replace the course's previous package, but only once the new one has loaded  
-- display a confirmation message
+- show the new version, and name any question the new package no longer has
+
+If you are looking at that course, the question, solution and rubric on screen
+are redrawn from the new package. Students who already have the page open see
+the old question until they reload it.
 
 If any XML is malformed or missing, the upload will fail with a descriptive error.
 
@@ -130,7 +139,10 @@ target course, or the package belongs to a course that does not exist yet and
 should be created with **Add Course**.
 
 **A validation or extraction error.**  A corrupt ZIP, a missing file listed in
-the configuration, or a unit that fails schema validation. The package is
+the configuration, or a unit that fails schema validation. One invalid unit
+refuses the whole package, rather than loading the course without it. A unit
+with no questions yet is not an error. A package over 200 MB, or 600 MB
+unpacked, is refused too. The package is
 parsed in a temporary directory before anything is replaced, so the error is
 reported and the live course is untouched. Fix the package and upload again.
 

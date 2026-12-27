@@ -42,7 +42,7 @@ The portal repo is tiny and has no code. You create it from the public
 template [`sdrangan/llmgrader-portal-template`](https://github.com/sdrangan/llmgrader-portal-template):
 
 ```
-requirements.txt   llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.3.0
+requirements.txt   llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.4.0
 render.yaml        the Render Blueprint: web service, disk, environment variables
 .python-version    the Python version Render builds with
 README.md, CLAUDE.md
@@ -128,6 +128,10 @@ feature. A declared but empty variable looks configured and is not.
 | `LLMGRADER_MCP_CODE` | serving a public code repo through the course MCP; see [Sources](../mcp/sources.md) |
 | `PYTHON_VERSION` | overrides `.python-version`, e.g. `3.12.3` |
 | `LLMGRADER_MIGRATE_COURSE_ID` | naming the course on the first boot after upgrading a portal older than 0.2; see [below](#naming-your-course-on-an-upgrade) |
+
+`LLMGRADER_UPLOAD_TOKEN` does not belong here. It is set where a course is
+uploaded *from*, usually as a GitHub secret, and the portal keeps only a hash of
+it in its own storage: see [Releasing from GitHub](../buildcourse/release.md).
 
 Notes:
 

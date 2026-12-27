@@ -2,8 +2,8 @@
 
 The goal is a course config that lists every unit and image, a package
 built from it, and a way for the instructor to see the content before
-students do. Everything here is free and local. Uploading is the
-instructor's (stop 5).
+students do. Everything here is free and local. Getting it to students is
+stop 5.
 
 The manual is `docs/admin/buildcourse/pkgconfig.md` (the config),
 `docs/admin/buildcourse/upload.md` (build and upload),
@@ -138,7 +138,10 @@ Report:
 - any autograder you rebuilt;
 - the preview command or HTML paths.
 
-Uploading the package is the instructor's, in the portal's admin view: **Admin
+If the course has `.github/workflows/release-to-portal.yml`, the instructor can
+ask you to release it: [release.md](release.md). Don't release unless they ask.
+
+Otherwise uploading is the instructor's, in the portal's admin view: **Admin
 -> Manage Courses** (Add Course) the first time, **Admin -> Load Course
 Package** after that (`upload.md#upload-via-the-admin-interface`).
 The portal checks the package's course id and validates it before replacing
