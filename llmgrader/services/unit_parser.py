@@ -705,7 +705,7 @@ class UnitParser:
         if not root.exists():
             return warnings
 
-        for elem_name in ["question_text", "solution"]:
+        for elem_name in ["question_text", "solution", "slide_question", "slide_solution"]:
             elem = question.find(elem_name)
             text = ET.tostring(elem, encoding="unicode") if elem is not None else ""
             if "/pkg_assets/" in text:

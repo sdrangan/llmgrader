@@ -84,6 +84,7 @@ A question's points are set by its `<parts>`. A question typically contains:
 
 - `<question_text>` — the question prompt (HTML allowed)
 - `<solution>` — the reference solution (HTML allowed)
+- `<slide_question>`, `<slide_solution>` — optional shorter versions for a slide
 - `<partial_credit>` — `true` for points per rubric item, `false` for pass/fail grading
 - `<parts>` — required: the parts and their points
 - `<required>` — optional flag controlling whether the question is required in normal grading/export flows
@@ -173,6 +174,14 @@ next to a unit XML file and copies it to `<destination-stem>_images/`, unless an
 
 Contains the reference solution.  Also supports HTML and CDATA.
 This is what the grader uses to evaluate student responses.
+
+### Slide Versions
+
+`<slide_question>` and `<slide_solution>` are optional HTML, in CDATA, that
+`llmgrader_fill_questions` puts on a slide in place of `<question_text>` and
+`<solution>`. Use them when the full text is too long for a slide. The portal,
+the course MCP and the grader ignore both. See
+[Questions on Your Slides](./slides.md).
 
 ---
 

@@ -10,6 +10,10 @@
  * <section> (a reveal.js slide), data-question only records which question the
  * slide is about, and nothing is shown.
  *
+ * An element that already holds the question, written there by
+ * llmgrader_fill_questions, keeps it: nothing is fetched, and only the link and
+ * QR code are added.
+ *
  * To put the link and QR code somewhere else, larger, add
  *   <div data-question-link="multipath/two-path-resolution"></div>
  * and the question leaves them out.
@@ -102,8 +106,8 @@
         else window.addEventListener("load", resolve, { once: true });
     });
 
-    // The QR code and link; returns the column of text beside the code.
-    function showLink(element, portal, path) {
+    // The QR code and link, and the column of text beside the code.
+    function makeLink(portal, path) {
         const open = make("div", "open");
         const text = document.createElement("div");
         const link = make("a", "link", "Answer in LLM Grader");
@@ -112,6 +116,11 @@
         link.rel = "noopener";
         text.append(link);
         open.append(qrCode(link.href), text);
+        return { open, text };
+    }
+
+    function showLink(element, portal, path) {
+        const { open, text } = makeLink(portal, path);
         element.replaceChildren(open);
         return text;
     }
@@ -164,7 +173,12 @@
                 && !element.textContent.trim());
         const questions = empty("data-question");
         const links = empty("data-question-link");
-        if (!questions.length && !links.length) return;
+        // Written by llmgrader_fill_questions.  Anything else an author put
+        // in the element is theirs, and gets nothing.
+        const filled = [...document.querySelectorAll("[data-question]")].filter(
+            (element) => element.tagName !== "SECTION"
+                && element.querySelector(":scope > .llmgrader-question-body"));
+        if (!questions.length && !links.length && !filled.length) return;
 
         const style = document.createElement("style");
         style.textContent = STYLE;
@@ -177,6 +191,7 @@
                 problem(element, 'This page needs <meta name="llmgrader:portal" '
                     + 'content="https://PORTAL/c/COURSE"> in its head.');
             }
+            if (filled.length) console.warn("llmgrader-question: no llmgrader:portal address, so no links.");
             return;
         }
         const linkedPaths = new Set();
@@ -185,6 +200,14 @@
             if (!path) continue;
             showLink(element, portal, path);
             linkedPaths.add(path);
+        }
+        for (const element of filled) {
+            element.classList.add("llmgrader-question");
+            const parts = element.dataset.question.trim().split("/");
+            const path = parts.map(encodeURIComponent).join("/");
+            if (parts.length === 2 && !linkedPaths.has(path)) {
+                element.append(makeLink(portal, path).open);
+            }
         }
         for (const element of questions) {
             fill(element, portal, linkedPaths).catch((error) =>

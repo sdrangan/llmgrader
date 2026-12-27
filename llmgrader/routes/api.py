@@ -890,8 +890,9 @@ class APIController:
 
         # variation_guidance is for an AI generating practice variants, served
         # by the course MCP; the portal page has no use for it.
-        STUDENT_EXCLUDED_FIELDS = {"solution", "solution_images", "grading_notes",
-                                   "variation_guidance"}
+        # UnitParser never loads slide_solution; it is here in case it ever does.
+        STUDENT_EXCLUDED_FIELDS = {"solution", "solution_images", "slide_solution",
+                                   "grading_notes", "variation_guidance"}
 
         def _strip_solution_fields(question: dict) -> dict:
             return {k: v for k, v in question.items() if k not in STUDENT_EXCLUDED_FIELDS}

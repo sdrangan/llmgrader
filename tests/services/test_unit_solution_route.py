@@ -20,6 +20,7 @@ FAKE_UNITS = {
             "question_text": "<p>What is 2+2?</p>",
             "solution": "<p>The answer is 4.</p>",
             "solution_images": ["data:image/png;base64,abc123"],
+            "slide_solution": "<p>4, on a slide.</p>",
             "grading_notes": "Award full credit for 4.",
             "parts": [],
             "required": True,
@@ -62,6 +63,7 @@ def test_unit_endpoint_strips_solution_fields(app_with_units):
         assert "solution" not in q
         assert "solution_images" not in q
         assert "grading_notes" not in q
+        assert "slide_solution" not in data["items"]["q1"]
 
 
 def test_unit_endpoint_preserves_non_sensitive_fields(app_with_units):

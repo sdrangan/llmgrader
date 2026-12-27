@@ -55,6 +55,9 @@ llmgrader_exam upload --work W --assignment <url> --dry-run   # Playwright; you 
 llmgrader_exam download --work W --exam xed18e3   # a scan the export printed blank: Download Original, then strip
 pytest tests/exams        # synthetic scans; no model calls
 
+# Write questions from the unit XML into a course's HTML slides (free; run in the solutions repo)
+llmgrader_fill_questions --check     # or: <deck> --solution <unit>/<question>, --dry-run
+
 # Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
 llmgrader_validate units/unit02_fsm/prob/fsm.xml
 
@@ -433,6 +436,24 @@ diagnosing failures, and the `--gradescope` test submission.
 There is no authoring MCP: it was retired for the authoring skill
 (`plans/agent_guides.md`, Decision 2). The only MCP is the students'
 course MCP under `llmgrader/coursemcp/`.
+
+### Questions on HTML slides
+
+`services/fill_questions.py` + `llmgrader_fill_questions` copy a question from
+the unit XML into the public repo's reveal.js decks, between two comment
+markers (`plans/html_materials.md`, section 8). `services/deck_html.py` finds
+things in a deck and returns **offsets**: a deck is edited as text, never
+written back from a parsed tree, so everything outside the markers keeps its
+bytes, line endings included. The opening marker's hash is of the text written,
+which tells a hand edit (refused without `--force`) from an out-of-date copy.
+
+**Never publish more than was asked.** Only `question_text`, `solution` and
+their `slide_` versions are read, comments are stripped, and a solution is added
+only by `--solution`, never for a required question (a missing `<required>` is
+required, as on the portal). `<slide_question>` and `<slide_solution>` are
+deliberately **not loaded by `UnitParser`**, so no route, tool or prompt can
+carry them; `tests/coursemcp/test_slide_versions.py` looks for both in each.
+Both package builds call `stale_copies` and only warn.
 
 ### Package versions and MCP usage
 

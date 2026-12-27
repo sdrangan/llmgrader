@@ -4,6 +4,28 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## Unreleased
+
+- **Questions and solutions as static text on HTML slides**: the new
+  `llmgrader_fill_questions`, run from the solutions repo, copies a question
+  from the unit XML into a course's reveal.js decks, so a lecture does not
+  depend on the portal. `--solution` adds one named solution on its own slide,
+  `--remove-solution` takes it out, and `--check` fails when a slide is out of
+  date. See `docs/admin/buildcourse/slides.md`.
+- `<question>` may have `<slide_question>` and `<slide_solution>`, shorter
+  versions for a slide. The portal, the MCP and the grader never load them.
+- `create_soln_pkg` and `llmgrader_mcp_build` warn about slides that are out of
+  date.
+- `llmgrader-question.js` keeps a question already written into the page, and
+  adds only its link and QR code.
+
+### Upgrading
+
+- A portal on an earlier release refuses a unit that uses `<slide_question>` or
+  `<slide_solution>`. Upgrade the portal before uploading one.
+- A course page that has a copy of `llmgrader-question.js` needs the new one
+  only if it shows filled questions with no `data-question-link` element.
+
 ## 0.3.0
 
 - New agent skill `llmgrader-grading-tests`: writing grading tests, running

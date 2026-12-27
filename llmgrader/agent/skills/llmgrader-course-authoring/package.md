@@ -81,6 +81,39 @@ it also builds the course MCP's materials, and can stop on a problem there.
 That is a separate configuration (`docs/admin/mcp/`): report the problem,
 and don't change the MCP config unless asked.
 
+## Questions on HTML slides
+
+A course with reveal.js decks in a public repository can carry its questions
+as text on the slides. The manual is `docs/admin/buildcourse/slides.md`. Run
+this from the solutions repository, and give the deck's folder name to do
+only one:
+
+```
+llmgrader_fill_questions --dry-run
+llmgrader_fill_questions
+```
+
+Never copy a question or solution into a slide by hand, or edit between the
+`llmgrader:` comments. Change the unit XML and run the command again. If it
+says the text was edited by hand, show the instructor that edit before using
+`--force`, which discards it.
+
+**Stop before adding a solution.** Only when the instructor names the question,
+and after saying that it becomes public on the next push and stays in the git
+history:
+
+```
+llmgrader_fill_questions <deck> --solution <unit>/<question>
+```
+
+A required question is refused. Don't pass `--allow-required` unless the
+instructor says to. If a solution is too long for a slide, draft a
+`<slide_solution>` in the unit XML and show it (stop 2). Pushing the public
+repository is the instructor's.
+
+After editing a question that is on a slide, run
+`llmgrader_fill_questions --check`, and say if the slides need a refill.
+
 ## Gradescope autograders
 
 A problem graded through Gradescope has an `autograder/` folder beside its

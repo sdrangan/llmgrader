@@ -70,9 +70,11 @@ is not in the submission they download on the laptop.
 
 ## Showing the question on your own page
 
-A slide or web page on your course's site can show the question itself, not
-only a link to it. The page names the question, and the text, figures and
-points come from the portal, so there is one copy to keep right.
+A web page on your course's site can show the question itself, not only a link
+to it. The page names the question, and the text, figures and points come from
+the portal. For lecture slides, [write the text into the slide](./slides.md)
+instead, so a lecture does not depend on the portal; the script below then adds
+only the link and QR code.
 
 1. Download the script from your portal, at
    `https://<portal>/static/js/llmgrader-question.js`, and commit it to the

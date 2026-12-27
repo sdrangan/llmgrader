@@ -6,6 +6,9 @@ timeout; `data-question-link` places them apart from the question, since the
 sample's question pushed the code off its slide; and a unit `<id>` is checked
 against the other units now, and against material units from phase 3a, when
 materials start to use it.
+**Revised and approved 2026-12-27; phase 2b is built:** a question's text, and its solution
+when asked for, are written into the deck by a command (section 8, phase 2b).
+This reverses the decision to keep no copy in the public repo.
 The course is now `introwireless`, with decks under `units/<topic>/` and unit
 ids that name topics, not numbers.
 Written against `b6ef33c`, from the brief and sample deck of the same date,
@@ -21,7 +24,8 @@ the slide ids, the figure descriptions and the figures themselves.
 This plan makes an HTML deck one more file read in the existing `slides`
 format. The material tools stay the same four, pptx decks keep working, and a
 slide and a portal question can each name the other. It then goes two steps
-further: a slide **shows** a portal question in place, and Claude **shows** a
+further: a slide **shows** a portal question in place, as text a command
+writes into the deck, and Claude **shows** a
 course figure in the chat.
 
 ```
@@ -43,11 +47,12 @@ course figure in the chat.
 | 2. Mirror or package | Mirror only |
 | 3. Slide images | None in the first version |
 | 4. Permanent ids | `slide_id` beside `page`; `view_url` opens the live slide |
-| 5. Solution slides | `data-kind="solution"` is served as `tutor`; hold one back by not pushing it |
+| 5. Solution slides | `data-kind="solution"` is served as `tutor`; hold one back by not adding it to the deck |
 | 6. Slides and questions | `multipath/two-path-resolution`: a new optional unit `<id>`, and the qtag as a slug |
 | 7. One-question link | `/c/<course>/q/<unit>/<question>`; ship first, with a fix for two open tabs |
 | 8. Figure settings | A JSON block of settings in the figure's own file, returned with the slide |
-| *Added:* questions on the course's pages | The slide names the question; a small script fetches it from the portal |
+| *Added:* questions on the course's pages | The slide names the question; `llmgrader_fill_questions` writes its text in. A script fetches it only where nothing was written |
+| *Added:* solutions on slides | The same command, one named question at a time; the source is the unit XML |
 | *Added:* figures in the Claude chat | An MCP App, after a trial with one figure; the live link stays the fallback |
 | 9. Authoring | A new skill with a template and a free check; the look belongs to the course |
 
@@ -211,8 +216,9 @@ so that would promise something false.
 is a question posed in class and which slide has the solution. The assistant
 then knows not to work it through unasked.
 
-**Holding a solution back belongs in the course repo, by not pushing the slide
-until after class.** *Rejected:* a release date in LLM Grader. The mirror and
+**Holding a solution back means not adding the slide until after class.** It
+waits in the private unit XML, and `--solution` (section 8) writes it into the
+deck. *Rejected:* a release date in LLM Grader. The mirror and
 every student can read the public branch, so hiding the slide in the MCP, or
 stripping it from the site in CI, would still leave it one click away.
 
@@ -268,46 +274,175 @@ lecture 3. On the portal, an unmatched reference is left out.
 Every course gets this with no change. *Rejected:* `?unit=&question=`. It is
 longer in a QR code and makes the page's JavaScript do the resolving.
 
-## 8. A question shown on the course's own page
+## 8. Questions and solutions on the course's own pages
 
-A question slide holds a reference, not a copy:
+A question slide holds a reference, and a command writes the text in:
 
 ```html
-<section id="two-path-question" data-kind="question">
-  <h1>One wall behind the receiver</h1>
-  <div data-question="multipath/two-path-resolution"></div>
+<section id="two-port-power-question" data-kind="question">
+  <h1>Question: power through a two-port</h1>
+  <div data-question="free-space/two-port-power"><!-- llmgrader:question free-space/two-port-power 5c1e0b7a94d2 (generated: edit the unit XML) -->
+  ...the question and its points...
+<!-- /llmgrader:question --></div>
+  <div data-question-link="free-space/two-port-power"></div>
 </section>
 ```
 
-A script, `llmgrader-question.js`, fills the empty element with the question's
-text, figures and parts, then a link and QR code that open it in the portal.
-The question is written once, in LLM Grader, so the slide and the portal
-cannot disagree. On the `<section>` itself, `data-question` only links the
-two and shows nothing.
+**Decision, 2026-12-27: static text is the normal way.** The first version of
+this plan rejected question HTML in the public repo, because it is a second
+copy to keep up to date. That is reversed:
+
+- **A lecture must not depend on the portal.** If it is down today, the slide
+  shows a link and no question.
+- **Solutions belong on slides too**, and the portal can never serve those.
+- **The tutor and search then read what the student sees**, from the deck.
+
+The objection still holds, and this is the answer to it: nobody writes the copy
+by hand, each copy records what was written, and `--check` fails when one no
+longer matches the unit XML. What `--check` cannot do is run itself, so
+`create_soln_pkg` and `llmgrader_mcp_build` also print a warning for each copy
+out of date. It is a warning, since a stale slide should not block an upload.
+
+`--check` compares the deck with the local XML, not with the portal. After an
+edit, the slide changes on a push and the portal on an upload, so do both.
+
+### The command
+
+`llmgrader_fill_questions` runs in the private repo, like `create_soln_pkg`.
+
+```
+llmgrader_fill_questions                  # questions in every deck
+llmgrader_fill_questions free-space       # one deck, by its folder's name
+llmgrader_fill_questions free-space --solution free-space/two-port-power
+llmgrader_fill_questions free-space --remove-solution free-space/two-port-power
+llmgrader_fill_questions --check          # writes nothing, fails if out of date
+llmgrader_fill_questions --dry-run        # says what would change
+```
+
+- **It finds everything in the two configs.** `llmgrader_config.xml` maps units
+  to XML; in `llmgrader_mcp_config.xml`, the mirror `<items>` patterns and the
+  `<code>` root give the deck folders. `--config` and `--root ID=PATH` work as
+  in `llmgrader_mcp_build`. With no config in the current directory, it stops
+  and says to run from the solutions repo. It does not search parent folders,
+  and the public repo never names the private one.
+- A deck is recognised by its contents (section 1), and a reference is resolved
+  by `question_refs.py` (section 6).
+- It calls no model, uses no network, and never commits or pushes.
+
+**A question.** Every `data-question` `<div>` on a `data-kind="question"` slide
+gets the question text and the points line, with the class names the script
+uses, so one set of CSS rules serves both. It must name exactly one question.
+
+**A solution** is written only by `--solution`, which names one question and may
+be repeated. With no solution slide for that question in the deck, one is
+inserted directly after the question slide, with `data-kind="solution"`,
+`data-question` on the `<section>`, and a heading made from the question
+slide's ("Question: X" becomes "Solution: X"). Otherwise the part between the
+markers is refreshed.
+
+- **The slide's id** is the question slide's, with a final `-question` replaced
+  by `-solution`: `two-port-power-question` gives `two-port-power-solution`. An
+  id without that ending gets `-solution` added. An existing solution slide is
+  found by `data-kind` and `data-question`, never by id.
+- **A solution slide with no markers was written by hand.** The command leaves
+  it alone, says so, and never adds a second one.
+- A plain run refreshes a solution already in the deck. It never adds one.
+- **A required question is refused**, unless `--allow-required` is given. No
+  `<required>` element counts as required, as it does on the portal. If a
+  question becomes required while its solution is in a deck, a plain run and
+  `--check` report it and do not refresh it.
+- Adding one prints that it becomes public on the next push, and stays in the
+  git history.
+- `--remove-solution` deletes the slide and the figures only it used. It prints
+  that earlier commits still hold it. If the slide has hand-written notes or
+  other changes outside the markers, it refuses without `--force`.
+
+**What is never written, in any mode:** rubric and grading-note text, and HTML
+comments found in the XML, which may be notes to the author.
+
+### Keeping the rest of the deck intact
+
+- **Everything outside the markers stays byte for byte the same**, line endings
+  included. The parser only finds positions; the file is edited as text and
+  never written back from a parsed tree.
+- **The opening marker holds a short hash of the text between the markers**,
+  with line endings normalised, since git changes them on Windows. A hash that
+  does not match means a hand edit, and the deck is left alone without
+  `--force`. A hash that matches different XML means out of date. The hash
+  covers only text that is already public.
+- **A deck is written whole or not at all.** Other decks still are, and the exit
+  code is 1 if anything was refused.
+- **An unknown reference** is reported with the deck, the slide id and the
+  question. The rest of the deck is filled: a draft slide may come before its
+  question.
+- **LaTeX is made safe for HTML.** Inside `\(..\)`, `\[..\]` and `$$..$$`, a bare
+  `&`, `<` or `>` is written as an entity, which the browser turns back before
+  KaTeX sees it. Without this, `a<b` starts a tag. Outside equations the HTML is
+  copied as written, and is refused if its tags do not balance or it has a
+  `<section>` or `<script>`, any of which would break the deck.
+
+**Figures.** Each `/pkg_assets/` image in the written text is found through
+`<assets>`, copied to `question-figures/` in the deck's folder, and named by a
+relative address. The command owns that subfolder, so it can replace and
+remove files there without touching a figure drawn for the deck. It deletes only
+a figure it had written into the deck and no page uses any more. An image used
+only by a solution is not copied until that solution is written. A copy is named
+by its whole packaged path (`free_space_images-two_port.png`), so two units'
+images never clash; a leading `_` is dropped, for Jekyll.
+`--check` compares the images too.
+
+### Slide versions in the XML
+
+A full solution is usually too long for a slide. `<question>` gains two optional
+elements, each HTML in CDATA:
+
+| Element | Used in place of |
+|---|---|
+| `<slide_question>` | `<question_text>` |
+| `<slide_solution>` | `<solution>` |
+
+Without one, the full text is used. They hold content, with no layout options;
+layout is the deck's CSS. `<slide_solution>` may hold an
+`<aside class="notes">`, which reveal.js finds at any depth, so the spoken
+explanation stays in the private repo with the solution and returns next
+semester.
+
+**They are never loaded into a served question.** Only this command and the
+validator read them, so neither can reach the student API, the public
+question address, `get_question` or a prompt. `slide_solution` also goes in
+`STUDENT_EXCLUDED_FIELDS`, in case someone loads it later, and a test puts
+sentinel text in both and looks for it in each of those places.
+
+This replaces `held/` in `introwireless-soln`.
+
+### The script, where nothing was written
+
+`llmgrader-question.js` still fills an empty `data-question` element from the
+portal: a deck before its first fill, or a docs page, which the command does
+not touch. It already skips an element with content. It gains the link and QR
+code for a filled question with no `data-question-link` on the page.
 
 - **The portal's side** is `GET /c/<course>/api/question/<unit>/<question>`,
   returning the unit, qtag, question HTML, parts with points, and the portal
   link. Fields are listed one by one, not filtered from the full question, so
   a solution, rubric or grading note added later cannot leak. Asset addresses
   are made absolute. It is readable from any site, without cookies, since
-  everything in it is already public.
-- **Load.** A class opening a deck at once is one short request each, cached
-  for a few minutes. It reads memory and waits on nothing, which matters with
-  one worker.
+  everything in it is already public. It returns `<question_text>`, never the
+  slide version.
+- **Load.** One short request each, cached for a few minutes. It reads memory
+  and waits on nothing, which matters with one worker.
 - **If the portal does not answer** within a few seconds, the slide shows the
   link alone.
 - **The script is copied into the course repo** from the template, so the link
-  still appears when the portal is down. The question inherits the deck's
-  fonts, and the script signals the deck to typeset its equations.
-- **The tutor reads the question too.** The source has only a reference, so
-  the server fills in the text from the package when it serves or searches
-  the slide.
+  still appears when the portal is down.
+- **The tutor reads the question too.** If the slide has static text, that is
+  what it reads, and nothing is added. For an empty element the server fills in
+  the text from the package when it serves or searches the slide.
 
 *Rejected:* an iframe of a portal page, which cannot take the deck's style or
-fit its height to a slide, and exporting question HTML into the public repo,
-which is a second copy to keep up to date.
-
-It works on any HTML page, including a docs page, with no reveal.js.
+fit its height to a slide; a build step in the public repo's CI, which would
+need access to the private one; and a separate config for this command, since
+the two there are already say everything.
 
 **An answer box in the slide** is not part of this. It raises whose key pays
 and how the work reaches a submission.
@@ -448,26 +583,29 @@ Written to be copied into the `introwireless` repo's `CLAUDE.md`.
 > | `id` | Required. Lower case with hyphens. Never changed or reused once pushed. |
 > | `data-kind` | Required: `concept`, `figure`, `question` or `solution`. |
 > | `data-describe` | Required if the slide has a figure. Say what it shows and what to notice, for someone who cannot see it. |
-> | `data-question` | On a `question` slide, on an empty `<div>`, which the question fills. On a `solution` slide, or one that teaches the question, on the `<section>`. `multipath/two-path-resolution`: the unit's id, then the qtag in lower case with hyphens. |
+> | `data-question` | On a `question` slide, on a `<div>` that `llmgrader_fill_questions` fills. On a `solution` slide, or one that teaches the question, on the `<section>`. `multipath/two-path-resolution`: the unit's id, then the qtag in lower case with hyphens. |
 > | `data-question-link` | On another empty `<div>` on a `question` slide: the link and a QR code large enough to scan from the back of the room. |
 > | `data-figure` | The figure file, with the settings it opens with. The only place they are written. |
 > | `<aside class="notes">` | The spoken explanation. |
 >
 > - One heading per slide, the first thing in it.
 > - Put text and equations in the HTML, not in JavaScript. Only what is in the
->   source reaches the tutor. A question is the exception: name it, never copy
->   it.
+>   source reaches the tutor.
+> - Never copy a question or solution into a slide by hand, or edit between the
+>   `llmgrader:` markers. Change the unit XML in the private repo, then run
+>   `llmgrader_fill_questions` there.
 > - Notes are public, and students' assistants read them. On a question slide,
 >   keep the common mistake out of the notes and put it on the solution slide.
 > - A solution slide's title does not state the answer.
-> - Do not push a solution slide until the class has seen the question.
+> - Do not add a solution slide until the class has seen the question. Then run
+>   `llmgrader_fill_questions <topic> --solution <topic>/<question>`.
 > - Each figure is a standalone HTML file with a `figure-settings` block, and
 >   every setting works from the query string. Its scripts are files in this
 >   repo, never loaded from another site, so it can be shown in the chat.
 > - Run `llmgrader_validate units/<topic>` before pushing.
 
 To follow these, the sample deck needs its `<meta>` tags, settings in slide
-3's `data-figure`, slide 4's question replaced by a reference, a settings block in `fig-fading.html`, a new title on the
+3's `data-figure`, slide 4's question replaced by a reference and filled, a settings block in `fig-fading.html`, a new title on the
 solution slide, and the "common mistake" sentence moved from slide 4 to 5.
 
 # Config for `introwireless`
@@ -512,13 +650,18 @@ baseurl: "/introwireless"
 
 | Where | Change |
 |---|---|
-| `coursemcp/html_deck.py` (new) | The parser and the deck check: text in, slides and problems out |
+| `services/deck_html.py` (built in 2b) | Finds a deck's slides and elements, as offsets into its text |
+| `coursemcp/html_deck.py` (new) | On top of it, the text, notes and problems of each slide, and the deck check |
 | `coursemcp/code.py` | A snapshot also holds decks and figure settings; the live-slide link |
 | `coursemcp/catalog.py` | Mirrored decks as `slides` parts; slide policy; question links; slide links from mirrored decks |
 | `coursemcp/server.py` | `slide_id`, `questions`, `figure`, `slides`, `portal_url`; tool descriptions, which now say "look at the image" |
 | `coursemcp/usage.py`, `services/mcp_usage.py` | `slide_id` as an argument and a column |
 | `services/` (new module) | The reference resolver, used by the portal, the MCP and the build |
-| `routes/api.py` | The public one-question address |
+| `routes/api.py` | The public one-question address; `slide_solution` in `STUDENT_EXCLUDED_FIELDS` |
+| `services/fill_questions.py`, `scripts/llmgrader_fill_questions.py` (new) | Filling, checking and removing questions and solutions in decks |
+| `unit.xsd`, `services/authoring_check.py` | `<slide_question>`, `<slide_solution>`: images resolve, tags balance |
+| `create_soln_pkg`, `llmgrader_mcp_build` | A warning for each static copy out of date |
+| `static/js/llmgrader-question.js` | The link and QR code for a filled question |
 | `coursemcp/` (trial) | `show_figure` and its view, behind an environment variable |
 | `routes/api.py`, `static/js/app.js`, `menu.js` | The question link, `next`, the two-tab fix |
 | `llmgrader_config.xsd` | Optional `<id>` on `<unit>` |
@@ -549,6 +692,23 @@ solution, rubric and grading notes never appearing; figure addresses are
 absolute; another origin can read it, and no other route; an unknown question;
 the script falls back to the link when the portal is down or slow.
 
+**2b. Static questions and solutions.** `llmgrader_fill_questions`, the two XML
+elements, the script's change, the warning in the two builds; the docs, the
+slide conventions and the `llmgrader-course-authoring` skill. It needs only
+phases 1 and 2, and it writes the deck finder that phase 3a then uses. The
+MCP's half of section 8 comes with 3a and 3b, since nothing reads a deck yet.
+*Tests*, on a made-up solutions repo and public repo side by side: a question is
+filled, and a second run changes nothing; the rest of the deck is byte for byte
+the same, with LF and with CRLF; a plain run writes no solution text and copies
+no solution-only image; no mode writes rubric, grading-note or comment text;
+the sentinel test above; a required question's solution is refused, and so is
+one with no `<required>`; `--check` fails after the XML or a figure is edited
+and passes after a refill; a hand edit is kept; a hand-written solution slide is
+kept and not doubled; a 2 by 2 matrix and `a<b` survive, read back through an
+HTML parser; an unknown reference names the deck, slide and question; add then
+remove gives back the original file.
+*First use:* `free-space/two-port-power`.
+
 **3a. Reading decks.** The parser, mirrored decks, `slide_id`, live links, the
 usage column. The sample deck becomes `tests/fixtures/html_deck/`, revised to
 the conventions.
@@ -562,7 +722,8 @@ written by us, and note any that needed a picture. That decides phase 6.
 
 **3b. Policy and question links.** Slide-level `tutor`, `data-question` both
 ways, `portal_url`, the build's report.
-*Tests:* a slide that shows a question returns the question's text; a solution
+*Tests:* a slide with static text returns it once, and one with an empty
+element returns the package's; a solution
 slide carries the instruction in all three tools and its
 neighbours do not; a slide in a `private` item stays unreadable; a reference
 with no match is reported and the build succeeds; `get_question` answers at
@@ -632,9 +793,8 @@ it has to happen, or a second test portal has to be set up.
 2. **Notes reach the assistant.** Is it right that the spoken explanation is
    public and quotable? *Proposed:* yes, with the common mistake kept on the
    solution slide.
-3. **Solutions by not pushing.** Is it workable to push a solution slide after
-   class? *Proposed:* yes. The alternative is to keep solutions in
-   `introwireless-soln`, where a push cannot reveal them early.
+3. **Solutions by not pushing.** *Settled 2026-12-27:* solutions stay in
+   `introwireless-soln`, and `--solution` adds one after class.
 4. **The figure description is required** on every slide with a figure, as the
    substitute for an image. Is that a fair amount of writing? *Proposed:* yes.
    Claude can draft it, and you correct it.
