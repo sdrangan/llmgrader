@@ -75,7 +75,7 @@ def unreadable_solution_images(output_dir: Path, unit_files: list[str]) -> list[
     return warnings
 
 
-def main():
+def main(argv=None):
     # Parse command-line arguments
     parser = argparse.ArgumentParser(
         description='Build a solution package for LLM Grader'
@@ -85,7 +85,7 @@ def main():
         default='llmgrader_config.xml',
         help='Path to the llmgrader_config.xml file'
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     config_path = Path(args.config)
     

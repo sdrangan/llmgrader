@@ -1,0 +1,74 @@
+# Releases this course to its LLM Grader portal: whatever is on the branch
+# `portal` is what students get.
+#
+# Written by `llmgrader_agent_setup --init --release-workflow`.  Setup, once:
+#   1. Manage Courses on the portal -> Upload token... -> Create.
+#   2. This repository -> Settings -> Secrets and variables -> Actions ->
+#      New repository secret, named LLMGRADER_UPLOAD_TOKEN.
+#   3. Push a commit to the branch `portal`.
+#
+# Anyone who can push to this repository can release the course, so give push
+# access as you would give admin access to the portal.
+name: Release to the portal
+
+on:
+  push:
+    branches: [portal]
+  workflow_dispatch:      # by hand: choose the branch `portal`
+    inputs:
+      allow_removed:
+        description: Dropping or renaming a unit or question is intended
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped half way.
+concurrency:
+  group: release-to-portal
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/portal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # To approve each release yourself: create an environment with this name
+    # (Settings -> Environments), limit it to the branch `portal`, add yourself
+    # as a required reviewer, and keep the secret there instead.  GitHub offers
+    # required reviewers on private repositories only on some plans.
+    # environment: portal
+
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: "@@COURSE_DIR@@"
+          persist-credentials: false
+@@BESIDE@@
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # The version that wrote this file.  Keep it at or below the portal's.
+      - name: Install LLM Grader
+        run: pip install "llmgrader[mcp-build] @ git+https://github.com/sdrangan/llmgrader@v@@VERSION@@"
+
+      - name: Validate
+        working-directory: "@@COURSE_DIR@@"
+        run: llmgrader_validate
+
+      # The summary names the version and the changed units and questions.  The
+      # package holds every solution, so it is never kept as an artifact.
+      - name: Build, upload and check what is served
+        working-directory: "@@COURSE_DIR@@"
+        env:
+          LLMGRADER_UPLOAD_TOKEN: ${{ secrets.LLMGRADER_UPLOAD_TOKEN }}
+          ALLOW_REMOVED: ${{ inputs.allow_removed }}
+        run: |
+          if [ "$ALLOW_REMOVED" = "true" ]; then
+            llmgrader_upload --summary "$GITHUB_STEP_SUMMARY" --allow-removed
+          else
+            llmgrader_upload --summary "$GITHUB_STEP_SUMMARY"
+          fi

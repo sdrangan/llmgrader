@@ -59,7 +59,8 @@ and validates after every edit. It doesn't commit or push unless you ask.
    [Testing with AI Answers](./aitest.md).
 5. **When the package is built.** It gives you the path of
    `soln_package.zip`, lists the units that changed, and gives you a way to
-   preview them. You upload it.
+   preview them. You upload it, or ask for a release if you have set up
+   [releasing from GitHub](./release.md).
 
 ## What to check yourself
 

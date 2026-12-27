@@ -59,8 +59,8 @@ reports and waits for you:
 - **Before anything that costs money.** It runs the free `--dry-run` first,
   shows you the number of model calls and the estimated cost, and waits for
   you to agree.
-- **Before anything that reaches students.** Uploading a package, releasing
-  feedback.
+- **Before anything that reaches students.** Uploading or
+  [releasing](../buildcourse/release.md) a package, releasing feedback.
 - **Before anything on your accounts.** Creating a GitHub repository, a
   Render service.
 - **At every decision that is yours.** The course's permanent id, what a

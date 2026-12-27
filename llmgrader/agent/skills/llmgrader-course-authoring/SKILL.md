@@ -1,6 +1,6 @@
 ---
 name: llmgrader-course-authoring
-description: Start an LLM Grader course and write its content -- the course skeleton and llmgrader_config.xml, unit XML questions, solutions, rubrics and grading notes -- then validate, build the solution package and preview it. Use when the instructor asks to create, start or set up a new LLM Grader course or a skeleton of one; to write a unit from their homework and solutions; to write, draft, add, fix or revise a question, part, rubric item or grading note; to add a unit or image to the course; to check or validate unit XML; or to build, rebuild or preview the course package.
+description: Start an LLM Grader course and write its content -- the course skeleton and llmgrader_config.xml, unit XML questions, solutions, rubrics and grading notes -- then validate, build the solution package and preview it. Use when the instructor asks to create, start or set up a new LLM Grader course or a skeleton of one; to write a unit from their homework and solutions; to write, draft, add, fix or revise a question, part, rubric item or grading note; to add a unit or image to the course; to check or validate unit XML; to build, rebuild or preview the course package; or to release, publish or upload the course to the portal.
 ---
 
 # Authoring LLM Grader course content
@@ -9,7 +9,8 @@ A course is a repository holding `llmgrader_config.xml` and the unit XML
 files it lists. Each unit holds questions, and each question holds its text,
 a reference solution, optional parts, a rubric and grading notes. The portal
 grades a student's answer against the solution and rubric with a model.
-`create_soln_pkg` builds the package, and the instructor uploads it.
+`create_soln_pkg` builds the package. The instructor uploads it, or asks you to
+release it, if the course is set up for that.
 
 You draft, edit, validate and build. The instructor decides what a question
 asks, what earns credit, and when content goes to students.
@@ -112,9 +113,11 @@ go-ahead. A go-ahead covers what it was given for, and nothing larger.
    `llmgrader-grading-tests` skill covers it, with a dry run and a stop
    before each run. Don't start one from here.
 5. **Before anything that reaches students.** Building the package is
-   free and local. Uploading it to the portal, or uploading an autograder
-   to Gradescope, is the instructor's, in a browser. Stop with the built
-   file's path. Adding a solution to the public slides counts too: it stays
+   free and local, so stop with the built file's path. In a course set up
+   for it, you may release to the portal, but only when the instructor asks
+   for a release ([release.md](release.md)). Otherwise uploading is theirs,
+   in a browser, and so is uploading an autograder to Gradescope. Never ask
+   for the portal's upload token. Adding a solution to the public slides counts too: it stays
    in that repository's git history.
 
 Every stop is one of three kinds: before money is spent, before students

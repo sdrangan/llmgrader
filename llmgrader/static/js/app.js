@@ -2011,6 +2011,36 @@ async function reloadUnitData() {
 
 //
 // ---------------------------
+//  AFTER A PACKAGE LOAD
+// ---------------------------
+// Redraws the view on screen from the package an admin just loaded.  Load
+// Course Package is in the Admin view, which has its own unit and question
+// menus: loadUnits() fills the Grade view's, and fails where they are absent.
+// Typed answers are in the session state and are not touched.
+async function refreshAfterPackageLoad() {
+    if (currentActiveView === "grade") {
+        const qtag = currentQtagName;
+        const unit = currentUnitName;
+        await loadUnits();
+        if (unit === currentUnitName) await loadUnit(unit, qtag);
+        return true;
+    }
+
+    const payload = await fetch(courseUrl("/units")).then(r => r.json());
+    const items = Array.isArray(payload) ? payload : (payload.items || []);
+    maybeShowValidationAlert(payload.validation_alert);
+    updateBanner(payload.course);
+    const unitNames = items.filter(i => i.type === "unit").map(i => i.name);
+    if (unitNames.length > 0 && !unitNames.includes(currentUnitName)) {
+        currentUnitName = unitNames[0];       // the one on screen is gone
+    }
+    if (currentActiveView !== "analytics") await loadView(currentActiveView);
+    return true;
+}
+
+
+//
+// ---------------------------
 //  SAVE/LOAD RESULTS
 // ---------------------------
 function saveResultsForUnit() {

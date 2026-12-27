@@ -4,8 +4,26 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
-## Unreleased
+## 0.4.0
 
+- **Release a course by pushing a commit**: an admin creates an upload token for
+  one course in Manage Courses, and the new `llmgrader_upload` validates,
+  builds, uploads and checks what the portal serves.
+  `llmgrader_agent_setup --init --release-workflow` writes a GitHub workflow
+  that runs it on a push to the branch `portal`. The token replaces that
+  course's package and reads its version, and nothing else. See
+  `docs/admin/buildcourse/release.md`.
+- `<course>` may end with `<portal>`, the address `llmgrader_upload` uses.
+- **A package with an invalid unit is now refused.** It used to load without
+  that unit, which disappeared from the course.
+- After Load Course Package, the question, solution and rubric on screen are
+  redrawn, with a notice of the version loaded and of any question the new
+  package drops. Before, the dialog closed and the old ones stayed.
+- Every upload checks the archive's paths, links and unpacked size before
+  extracting. The limits are 200 MB, or 600 MB unpacked. A load that fails after
+  the swap puts the old package back, and a refused archive no longer pushes a
+  good one out of the three that are kept.
+- Manage Courses says when each package was loaded, from which commit and how.
 - **Questions and solutions as static text on HTML slides**: the new
   `llmgrader_fill_questions`, run from the solutions repo, copies a question
   from the unit XML into a course's reveal.js decks, so a lecture does not
@@ -21,6 +39,12 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ### Upgrading
 
+- Nothing to change on the portal, and no database change.
+- If a course has a unit that fails validation, its next upload is refused until
+  the unit is fixed. Run `llmgrader_validate` in the course's folder first.
+- A portal on an earlier release refuses a package whose config has `<portal>`.
+- To use the release workflow: upgrade the portal, reinstall `llmgrader` where
+  you author the course, then follow `docs/admin/buildcourse/release.md`.
 - A portal on an earlier release refuses a unit that uses `<slide_question>` or
   `<slide_solution>`. Upgrade the portal before uploading one.
 - A course page that has a copy of `llmgrader-question.js` needs the new one

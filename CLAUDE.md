@@ -61,12 +61,17 @@ llmgrader_fill_questions --check     # or: <deck> --solution <unit>/<question>, 
 # Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
 llmgrader_validate units/unit02_fsm/prob/fsm.xml
 
+# Validate, build and upload a course to its portal, and read the version back
+# (run in the solutions repo; the token comes from LLMGRADER_UPLOAD_TOKEN only)
+llmgrader_upload --dry-run
+
 # Print the setup guide an instructor's agent follows (llmgrader/agent/guide.md = docs/admin/agent/start.md)
 llmgrader_guide
 
 # Install the agent skills into a course repo's .claude/skills (run there; --list changes nothing)
 llmgrader_agent_setup
 llmgrader_agent_setup --init    # also .gitignore and .claude/settings.json permissions: a new course
+llmgrader_agent_setup --init --release-workflow   # and the workflow that releases on a push to `portal`
 
 # Blind skill tests: a fresh Claude Code session on the guide's prompts (Claude usage, no OpenAI)
 python evaluation/skill_tests/run_blind.py skeleton --arm skill --model sonnet
@@ -216,6 +221,11 @@ staging directory and parses it there, then renames the live package aside and
 moves the new one in. A corrupt archive, or one that unzips but will not parse,
 leaves the course serving what it was already serving.
 
+A unit that fails validation refuses the whole package (the parser alone would
+skip it, and the unit would vanish); an empty unit does not. A load that fails
+after the swap puts the old package back. Every route that takes an archive
+unpacks it with `package_archive.extract_package`, never `extractall`.
+
 **A placeholder course adopts its first package's id.** A portal that boots
 empty registers a course with id `default` and `id_source="fallback"` so an
 upload has somewhere to land. Since ids are never re-derived, that placeholder
@@ -223,6 +233,26 @@ would otherwise be permanent. `CourseRegistry.adopt_authored_id` re-registers it
 under the package's own id and moves the directory -- safe because a portal with
 no package cannot have graded anything, which is checked against
 `count_submissions_for_course` rather than assumed.
+
+### Releasing a course with its upload token
+
+`plans/portal_repo.md`, 5.0. `GET`/`PUT /api/courses/<id>/package` is the one
+address a course's upload token opens, and a token is the one thing that opens
+it: not the session, not `dev-open`, not the MCP token. It is registered on the
+app rather than a blueprint, so no `before_request` starts a session. Every
+refusal is the same 401, an unknown course's included, and comes before the body
+is read. Only a hash is stored (`services/upload_tokens.py`), and the last use
+goes in its own file, so that noting one can never write back a token revoked
+meanwhile. `package_log.jsonl` beside it records every load, by token or admin.
+
+`services/package_contents.py` works out what a package changes, for both the
+portal and `scripts/llmgrader_upload.py`: a question is its unit's name and
+qtag, since saved answers are kept under both, so a renamed unit counts as
+dropped. The command follows no redirect, sends the package once and settles a
+lost answer by reading the version back; its exit codes are a contract with
+workflows. The workflow template is `llmgrader/agent/workflows/`, filled in by
+`agent/release_workflow.py`, which pins the installed version and refuses one
+older than 0.4.0 -- an editable install reports the version it was made with.
 
 ### Course URLs
 

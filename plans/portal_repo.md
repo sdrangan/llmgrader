@@ -374,7 +374,7 @@ work:
    OAuth credentials. The Google step is the hardest; the guide links a
    click-by-click page for it (`docs/admin/setup/` has the material).
 4. **Load the course into the portal** -- today, the instructor uploads
-   `soln_package.zip` in Manage Courses; after Part 5, a commit.
+   `soln_package.zip` in Manage Courses. After 5.0, only the first time.
 5. **Hand off:** the portal URL, the course URL `/c/<course_id>/`, and how
    students connect the course MCP.
 
@@ -446,7 +446,183 @@ dialog, `docs/admin/deploy/courses.md`). It is the one step in the agent
 flow that the agent can't do, and the one where the wrong-file hazard in
 `plans/multicourse.md` decision 3 lives.
 
-### 5.1 Declarative courses in the portal repo (first)
+**Decision, 2026-12-27: push before pull.** 5.0 comes first: a token that can
+replace one course's package, a command, and a workflow in the course's own
+repo. 5.1 stays as later work. It would give the portal credentials for every
+private course repo and rebuild packages at boot. With 5.0 the portal reads no
+private repo, a boot builds nothing, and the build runs where its errors can be
+read. If 5.1 is ever built, its *managed* courses refuse a token upload as they
+refuse an admin's.
+
+### 5.0 Release a course from a commit (first)
+
+An agent commits an edit to `main` in the course's solutions repo, and the
+portal does not change. When the instructor says to release, that commit goes to
+the branch `portal`. A workflow there validates, builds and uploads the package,
+and reports the version now served. The agent needs to reach GitHub only, and is
+never given the token.
+
+**Adding a course stays an admin's upload.** A token belongs to a course that
+exists, so the first package goes through **Add Course** as now.
+
+#### The token
+
+- Created, replaced or revoked per course in Manage Courses, and shown once.
+  It is `llmgup_` and 32 random bytes. The prefix makes a misplaced one easy to
+  recognise.
+- Stored as a SHA-256 hash with its creation time, in
+  `courses/<id>/upload_token.json`. The last use goes in a file of its own, so
+  that noting one can never write back a token revoked meanwhile. Not in `courses.json`, which every use would
+  rewrite, and which the course list is built from. A slow password hash adds
+  nothing to 32 random bytes.
+- It opens the one address below and nothing else. Archiving a course stops its
+  token. `LLMGRADER_MCP_TOKEN` and this never stand in for each other.
+- Not offered under `run.py --soln_pkg`, which has no registry, or for the
+  placeholder course of an empty portal.
+
+**What the token is worth.** It cannot read grades, users or keys. But a package
+holds HTML that the portal shows to everyone, admins included, and a script in it
+would run with the reader's sign-in. So whoever holds the token, or can push to
+`portal`, must be trusted like an admin. This is already true of whoever writes
+the package an admin uploads. The docs say so plainly, and the token is treated
+as a production secret.
+
+#### The address
+
+`PUT /api/courses/<course_id>/package`, the zip as the body, and `GET` for what
+is served, both with `Authorization: Bearer <token>`.
+
+- **Refused before the body is read:** no token, a wrong or revoked one, an
+  unknown or archived course. All get the same 401, after a constant-time
+  comparison in every case. Header only, no session read or set, and required in
+  `dev-open` too.
+- **Limits:** 200 MB zipped, 600 MB unpacked, 10,000 files, and a declared
+  length. (hwdesign's package is 40 MB, 54 MB unpacked.) Paths and sizes are
+  checked before extracting: no absolute path, `..`, drive letter or link. The
+  size is counted again while unpacking, since a zip can misstate it. `Add
+  Course` and `/admin/upload` get the same check.
+- **`GET` returns** the version, the content hash, and the units with their
+  questions, each with a hash. That is slightly more than the version alone, and
+  it is what lets `--dry-run` and the run summary name what changed. The names
+  are already public, and a hash says only whether a question differs.
+- **One loader for both routes**, `Grader.save_uploaded_file`, with two fixes:
+  - **An invalid unit now refuses the package.** Today the upload is accepted and
+    the unit silently disappears from the course, though `upload.md` says it is
+    refused (checked 2026-12-27: two units, one invalid, answered 200 and left
+    one). Merely being empty is still allowed, for a skeleton.
+  - **A failure after the swap puts the old package back.** Today it does not.
+- **Removed questions are refused**, with their names, unless the request says it
+  is intended. A question is its unit's name and its `qtag`, because saved
+  answers are kept under both. So renaming a unit counts, even when its `<id>`
+  keeps its links working, and the message says it looks like a rename. The
+  admin page does not refuse, but its message names what was dropped.
+- **A refused archive is not kept** in `uploads/`. It keeps the newest three, so
+  three bad tries would push out every good one.
+- **Each load is recorded** in `courses/<id>/package_log.jsonl`: time, version,
+  the version it replaced, the source commit, and `token` or `admin`. Manage
+  Courses shows the latest.
+- Nothing logs a request header. The portal has one worker, so an upload holds up
+  everyone while it arrives, as an admin's does now. An unchanged package is not
+  sent at all.
+
+#### The command
+
+```
+llmgrader_upload                  # validate, build, upload, read back
+llmgrader_upload --dry-run        # says what would change, sends nothing
+llmgrader_upload --allow-removed  # dropping a unit or question is intended
+llmgrader_upload --allow-dirty    # upload what no commit records
+```
+
+- It runs in the solutions repo and takes the course id from
+  `llmgrader_config.xml`, which must have a `<course_id>`.
+- **The portal's address is `<portal>` in that file's `<course>`**, optional, and
+  `--portal` wins over it. The file already says which course this is, so it can
+  say where the course lives. *Rejected:* a new file for one line, and
+  `llmgrader_mcp_config.xml`, which many courses do not have.
+- The token comes from `LLMGRADER_UPLOAD_TOKEN` only. `llmgrader_env_vars`
+  lists it as sensitive, though it is set where a course is uploaded from, never
+  on the portal.
+- `https` only, except for localhost. **No redirect is followed**, to any host.
+  That is simpler than judging which are safe, and the portal's address has none.
+- **Dirty means the package's inputs**, in every repo it was built from, as
+  `package_info.json` already records them. A stray note in the repo does not
+  stop a release, and an uncommitted slide in the public repo does. A build from
+  outside git counts as dirty.
+- **Waiting and retrying is for `GET` only.** The first one wakes a sleeping
+  service (up to 3 minutes) and checks the token before anything is built. The
+  package is sent once. If the answer is lost, reading back the version decides.
+  Success is reported only when the version served is the one built, or when the
+  portal already had the same content.
+- **Exit codes:** 0 the portal serves this content; 1 the course has a problem
+  (invalid, does not build, uncommitted); 2 wrong usage or settings; 3 the token
+  was refused; 4 the portal refused the package, removed questions included;
+  5 the portal could not be reached, or what it serves could not be confirmed.
+  `--dry-run` returns what it can tell without sending.
+
+#### The workflow
+
+`llmgrader_agent_setup --init --release-workflow` writes
+`.github/workflows/release-to-portal.yml`. Plain `--init` only mentions it.
+
+- It runs on a push to `portal`, and by hand with a box for "dropping a unit or
+  question is intended", since a push has nowhere to say so. By hand GitHub lets
+  you pick any branch, so the job itself refuses all but `portal`.
+- `contents: read`, one run at a time, never cancelled half way, actions pinned
+  by commit, and `llmgrader[mcp-build]` pinned to the version that wrote the file.
+  An install older than 0.4.0 is refused, since that tag has no
+  `llmgrader_upload`. An editable install reports the version it was made with.
+- It checks out the solutions repo and, when `llmgrader_mcp_config.xml` names
+  one, the public repo beside it, so that `../introwireless` resolves. A root it
+  cannot work out is reported when the file is written.
+- The summary gives the version, the commit, and the changed units and questions
+  by name. Validation errors give the file, line and reason, not the text around
+  them, which could be a solution. No artifact is kept.
+- **A pull request from `main` to `portal` works too**, since merging it is a push.
+  That suits an agent that may only push its own branch, and makes the release
+  one click by the instructor.
+
+**What this does not enforce.** "Only when the instructor asks" is a rule in the
+skill. Anyone who can push to the solutions repo can push to `portal`, or change a
+workflow so that it reads the secret. Where the GitHub plan allows it, the secret
+can go in an *environment* limited to the `portal` branch, with the instructor as
+required reviewer. The template has a commented line for it.
+
+#### The admin page
+
+After **Load Course Package** into the course on screen, the question, its
+solution and its rubric are redrawn, what is typed is kept, and a notice gives
+the version loaded. Students who already have the page open see the old question
+until they reload. That is so after any upload, and is not changed here.
+
+#### Tests
+
+- The right token updates its course, and the version read back matches.
+- No token, a wrong, revoked or archived-course one, another course's, the MCP
+  token, and a signed-in admin with no token: the same 401, the body unread, and
+  nothing changed. In `dev-open` too.
+- The upload token is refused by every other admin address, taken from the app's
+  own route list so that a new one is covered.
+- A bad zip, a wrong id, an invalid unit, an unsafe path, a zip that misstates its
+  size, and a failure after the swap each leave the old package served and the
+  kept archives alone.
+- Dropping a question or renaming a unit is refused by name, and works when
+  allowed.
+- The token is in no log line, output or error, checked with a known one.
+- Uncommitted inputs, plain `http` and any redirect are refused. A lost answer is
+  settled by reading back. Each exit code.
+- The workflow parses, has the triggers and permissions above, and is not
+  written unless asked for.
+- UI: the new question shows after a load, without a reload.
+
+#### Release
+
+`0.4.0`, together with `llmgrader_fill_questions`: both add to the course file
+format, which before 1.0 is a minor version. In order: tag it, bump the pin in the
+portal repo, create the token, save it as the GitHub secret, then add the
+workflow, which installs that tag.
+
+### 5.1 Declarative courses in the portal repo (later)
 
 The portal repo lists its courses:
 
@@ -533,7 +709,8 @@ what the setup skill (3.4) needs beyond the guide.
 | 3.1-3.3 CLAUDE.md line, README section, `llmgrader_guide` | 2.1 | small | done (README says clone, not tag install; see 3.2) |
 | 4 first fresh-agent run | 3.3 | ongoing | started: `setup` blind scenario, two runs (`evaluation/skill_tests/results/setup_2026-12-25.md`); README and guide fixed from them; hand run to do |
 | 3.4 setup skill | 4 shows what it needs | medium | to do |
-| 5.1 declarative courses | 2.1 | medium | to do |
+| 5.0 release from a commit: token, `llmgrader_upload`, workflow | 2.1 | medium | built 2026-12-27, for `v0.4.0`; a run of the workflow on GitHub to do after the tag |
+| 5.1 declarative courses | 5.0 in use | medium | later |
 | 1.3 `llmgrader_serve` | -- | small | to do |
 | 3.5 llms.txt, 3.6 plugin, 5.2 admin MCP | later | -- | to do |
 
