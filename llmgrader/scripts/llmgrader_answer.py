@@ -27,7 +27,6 @@ already exists.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 
 from llmgrader.services.answers import (
@@ -52,7 +51,7 @@ def _caller_factory():
 
     Returning ``None`` hands :func:`run_answers` back to its own per-model
     provider dispatch, which is what a real run wants; a test monkeypatches
-    this to a fake and never reaches OpenAI.
+    this to a fake and never reaches a provider.
     """
     return None
 
@@ -146,7 +145,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--api-key", default=None, metavar="KEY",
-        help="API key to answer with (default: the OPENAI_API_KEY environment variable).",
+        help="API key to answer with (default: OPENAI_API_KEY, or ANTHROPIC_API_KEY for "
+        "a Claude model). Only for a run whose models share one provider.",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="Per-question detail.")
     parser.add_argument("-q", "--quiet", action="store_true", help="Summary line and exit code only.")
@@ -158,7 +158,7 @@ def _options(args) -> AnswerOptions:
         pkg=args.pkg,
         model=args.model,
         timeout=args.timeout,
-        api_key=args.api_key or os.environ.get("OPENAI_API_KEY"),
+        api_key=args.api_key,
         repeat=args.repeat,
         jobs=args.jobs,
         qtags=args.qtag,
@@ -363,14 +363,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if options.jobs < 1:
         print("error: --jobs must be at least 1.", file=sys.stderr)
-        return EXIT_USAGE
-
-    if not options.dry_run and not options.api_key:
-        print(
-            "error: no API key. Pass --api-key or set OPENAI_API_KEY. "
-            "Use --dry-run to see what a run would cost first.",
-            file=sys.stderr,
-        )
         return EXIT_USAGE
 
     progress = _AnswerPrinter() if (args.verbose and not args.quiet) else None

@@ -1840,6 +1840,8 @@ class _PlannedCase:
     unit_name: str
     model: str
     file_path: str
+    #: The key of the model's own provider, set just before the first call.
+    api_key: str | None = field(default=None, repr=False)
 
 
 def submission_usage(db_path: str, session_id: str) -> dict:
@@ -2034,7 +2036,7 @@ def _grade_attempt(item: _PlannedCase, repeat_index: int, options: RunOptions, e
             unit_name=item.unit_name,
             qtag=item.case.qtag,
             model=item.model,
-            api_key=options.api_key,
+            api_key=item.api_key,
             timeout=options.timeout,
             solution_images=images or None,
             session_id=session_id,
@@ -2660,11 +2662,14 @@ def run_test_files(
             )
 
         if not options.dry_run:
-            from llmgrader.services.models import default_provider_only
+            from llmgrader.services.models import ApiKeyError, api_keys_for, provider_for
 
-            problem = default_provider_only(breakdown, "llmgrader_test run")
-            if problem:
-                raise GradeTestError(problem)
+            try:
+                keys = api_keys_for(breakdown, options.api_key)
+            except ApiKeyError as exc:
+                raise GradeTestError(str(exc)) from exc
+            for item in planned:
+                item.api_key = keys[provider_for(item.model)]
             if on_plan is not None:
                 on_plan(planned)
             _execute_run(planned, options, env, progress)

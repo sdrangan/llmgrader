@@ -140,6 +140,8 @@ class PlannedQuestion:
     #: Non-zero means the model is being asked to solve a problem it cannot
     #: see, and the score means nothing.
     missing_images: int = 0
+    #: The key of the model's own provider, set just before the first call.
+    api_key: str | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -823,12 +825,45 @@ def make_openai_answer_caller(*, model: str, api_key: str | None, prompt: str, t
     return call_openai
 
 
+def make_anthropic_answer_caller(*, model: str, api_key: str | None, prompt: str, timeout: float, images):
+    """Build the callable that answers one question through Claude's Messages API.
+
+    The free-form sibling of :func:`llmgrader.services.grader._make_anthropic_caller`,
+    with the reply schema left out.  Returns a callable yielding
+    ``(text, tokens_in, tokens_out)``.
+    """
+    import anthropic
+
+    from llmgrader.services.grader import CLAUDE_MAX_TOKENS, claude_content, claude_text
+    from llmgrader.services.models import get_spec
+
+    client = anthropic.Anthropic(api_key=api_key)
+    request = {
+        "model": model,
+        "max_tokens": CLAUDE_MAX_TOKENS,
+        "messages": [{"role": "user", "content": claude_content(prompt, images or [])}],
+        "timeout": timeout,
+    }
+    spec = get_spec(model)
+    if spec is not None and spec.effort is not None:
+        request["output_config"] = {"effort": spec.effort}
+
+    def call_claude() -> tuple[str, int, int]:
+        resp = client.messages.create(**request)
+        # An empty reply is a result, as for OpenAI.  A reply that was blocked
+        # or cut off is not the model's answer, so it is a failed call.
+        if resp.stop_reason != "end_turn":
+            raise ValueError(f"Claude stopped before finishing its answer ({resp.stop_reason}).")
+        return claude_text(resp), resp.usage.input_tokens, resp.usage.output_tokens
+
+    return call_claude
+
+
 #: Provider dispatch, keyed by ``ModelSpec.provider`` the way
-#: ``grader.PROVIDER_CALLERS`` is.  One entry, because there is one provider;
-#: generalizing ahead of the second would be inventing a shape for a caller
-#: nobody has written yet.
+#: ``grader.PROVIDER_CALLERS`` is.
 PROVIDER_CALLERS = {
     "openai": make_openai_answer_caller,
+    "anthropic": make_anthropic_answer_caller,
 }
 
 
@@ -855,7 +890,7 @@ def _answer_one(
     try:
         call = caller_factory(
             model=planned.model,
-            api_key=options.api_key,
+            api_key=planned.api_key,
             prompt=planned.prompt,
             timeout=options.timeout,
             images=planned.images,
@@ -1016,12 +1051,15 @@ def run_answers(
             report.elapsed_seconds = time.time() - started
             return report
 
-        if caller_factory is None:
-            from llmgrader.services.models import default_provider_only
+        from llmgrader.services.models import ApiKeyError, api_keys_for, provider_for
 
-            problem = default_provider_only(breakdown, "llmgrader_answer")
-            if problem:
-                raise AnswerError(problem)
+        try:
+            keys = api_keys_for(breakdown, options.api_key)
+        except ApiKeyError as exc:
+            raise AnswerError(str(exc)) from exc
+        for unit in units:
+            for planned in unit.planned:
+                planned.api_key = keys[provider_for(planned.model)]
 
         if on_plan is not None:
             on_plan(units)

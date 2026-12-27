@@ -229,3 +229,36 @@ def test_a_repeated_rubric_id_fails_the_grade() -> None:
 
 def test_the_schema_covers_every_field_the_grader_reads() -> None:
     assert set(CLAUDE_REPLY_SCHEMA["properties"]) == set(GraderRawResult.model_fields)
+
+
+# -- answering a unit blind (llmgrader_answer) -----------------------------
+
+
+def answer(images=None):
+    from llmgrader.services.answers import make_anthropic_answer_caller
+
+    return make_anthropic_answer_caller(
+        model=HAIKU, api_key="k", prompt="What is 2 + 2?", timeout=10, images=images
+    )()
+
+
+def test_an_answer_is_free_text_with_no_schema(claude) -> None:
+    claude.text = "It is 4."
+
+    assert answer([PNG]) == ("It is 4.", 100, 40)
+    _, body = claude.requests[0]
+    assert body["output_config"] == {"effort": "medium"}
+    assert [part["type"] for part in body["messages"][0]["content"]] == ["text", "image"]
+    assert "timeout" not in body
+
+
+def test_an_empty_answer_is_a_result(claude) -> None:
+    claude.text = ""
+    assert answer()[0] == ""
+
+
+@pytest.mark.parametrize("reason", ["refusal", "max_tokens"])
+def test_an_unfinished_answer_is_a_failed_call(claude, reason) -> None:
+    claude.stop_reason = reason
+    with pytest.raises(ValueError, match=reason):
+        answer()

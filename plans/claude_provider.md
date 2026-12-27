@@ -1,7 +1,8 @@
 # Plan: Claude models as a grading option
 
 Status: **steps 1 (the probe, §12), 2 (keys on the server), 3 (the call and
-the models) and 4 (the browser) are done.**
+the models), 4 (the browser) and 5 (the command line) are done.** No real
+Claude call has gone through this code yet: that is step 6.
 Date: 2026-12-27
 Scope: the grader calls Claude through Anthropic's API, beside OpenAI. A
 student or an admin supplies an Anthropic API key, picks a Claude model from
@@ -310,7 +311,7 @@ ship without it, because they are opt-in and not on the shared key.
 | 2 | **Done.** Server: provider from the model, keys per provider, missing-key check for all | No |
 | 3 | **Done.** `_make_anthropic_caller`, defaults per provider, the three registry entries | No |
 | 4 | **Done.** Browser: Preferences, Admin Preferences, menu, wizard | No |
-| 5 | Command line | No |
+| 5 | **Done.** Command line | No |
 | 6 | Live suite and the §8 comparison | Yes |
 | 7 | Docs, changelog, release tag | No |
 | 8 | Repository questions: list the linked folder's files, add `web_fetch`, lift the refusal | Yes, small |
@@ -320,12 +321,9 @@ gap before a second provider exists. Steps 3 and 4 should reach the portal in
 the same release, or the menu offers models that have nowhere to enter a key.
 Students see nothing until `rangan-portal` moves to the new tag.
 
-Step 3 left two guards for later steps to remove:
-
-- **Step 5:** `default_provider_only` in `gradetests.py`, `answers.py` and
-  `exams/grade.py`. It stays in the tools §4 keeps on OpenAI, and in
-  `tools/replay_submissions.py`.
-- **Step 6:** `MODEL_IDS` in `tests/live/test_models_live.py` is OpenAI only.
+`default_provider_only` stays in the tools §4 keeps on OpenAI, and in
+`tools/replay_submissions.py`. One guard is left for step 6 to remove:
+`MODEL_IDS` in `tests/live/test_models_live.py` is OpenAI only.
 
 Format C (§4) is not built: only web-search questions need it, and those are
 refused until step 8.

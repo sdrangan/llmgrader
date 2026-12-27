@@ -55,9 +55,12 @@ Claude support is partly built (`plans/claude_provider.md`):
   `/api/models` sends and the question's `preferred_tier`. A new provider also
   needs an entry in `LLM_PROVIDERS` there, key fields in `index.html` and
   wizard steps in `admin.js`.
-- The command-line tools hold one key, OpenAI's, and refuse a Claude model
-  (`default_provider_only`) rather than send it that key. The live suite
-  covers OpenAI models only.
+- `llmgrader_test run`, `llmgrader_answer` and `llmgrader_exam grade` take
+  either provider. `api_keys_for` finds each key before the first call.
+- The tools that call only OpenAI (`llmgrader_exam split`,
+  `llmgrader_mcp_build --describe`, `create_grading_json`,
+  `replay_submissions`) refuse a Claude model with `default_provider_only`.
+- The live suite covers OpenAI models only.
 - Claude models set `supports_web_search=False`, so `Grader.grade` refuses a
   question with that tool before any call. The browser keeps OpenAI's default
   for such a question when the course names a tier.

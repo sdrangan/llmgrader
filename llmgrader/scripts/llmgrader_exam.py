@@ -324,7 +324,7 @@ def cmd_grade(args) -> int:
 
         from llmgrader.exams.grade import ExamGradeError
         try:
-            execute(run, exam.work, unit, api_key=args.api_key or os.environ.get("OPENAI_API_KEY"),
+            execute(run, exam.work, unit, api_key=args.api_key,
                     timeout=args.timeout, jobs=args.jobs, progress=progress)
         except ExamGradeError as exc:
             sys.exit(str(exc))
@@ -598,7 +598,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model", default=None, help="default: each question's preferred_model")
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--timeout", type=float, default=120.0)
-    p.add_argument("--api-key", default=None, help="default: $OPENAI_API_KEY")
+    p.add_argument("--api-key", default=None, help="default: $OPENAI_API_KEY, or $ANTHROPIC_API_KEY for a Claude model")
     p.add_argument("--dry-run", action="store_true", help="count the calls and estimate the cost")
     p.add_argument("--cost", action="store_true", help="print the estimate before grading")
     p.add_argument("--max-calls", type=int, default=None, help="refuse a run with more calls")

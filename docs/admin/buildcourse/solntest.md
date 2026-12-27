@@ -305,7 +305,7 @@ llmgrader_test run example_repo/unit1/tests/calculus_tests.xml
 | `--cost` | Add a dollar estimate to the summary (token counts are always reported) |
 | `--timeout SEC` | Per-call timeout (default 90) |
 | `--fail-fast` | Stop at the first failing case |
-| `--api-key KEY` | Defaults to the `OPENAI_API_KEY` environment variable |
+| `--api-key KEY` | Key to grade with. Default: the `OPENAI_API_KEY` environment variable, or `ANTHROPIC_API_KEY` for a Claude model. A run that uses both kinds of model needs both variables, and `--api-key` left out. |
 | `--gradescope [DIR]` | Also write a Gradescope submission from the graded cases — the folder `DIR` and `DIR.zip` beside it, the same zip the portal's **Download submission** produces. Defaults to `./submission`. See [Testing the Autograder](../gradescope/submissiontest.md) |
 | `--first-case` | For `--gradescope`: when a question has several selected cases, answer it with the first in document order |
 

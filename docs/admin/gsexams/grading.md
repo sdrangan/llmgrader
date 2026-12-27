@@ -117,7 +117,10 @@ paid for. Useful options:
 | `--regrade` | Grade again everything selected, changed or not. |
 | `--jobs <n>` | Calls run in parallel (default 4). |
 
-The API key comes from `OPENAI_API_KEY`, or from `--api-key`.
+The API key comes from `OPENAI_API_KEY`, or from `ANTHROPIC_API_KEY` for a
+question graded by a Claude model. If a key is missing, the run stops before
+its first call. `--api-key` works for a run whose models share one provider.
+`split` uses OpenAI only.
 
 At the end of a run, `Spent:` gives the calls' token counts and what they
 actually cost. Each grade also keeps its own call's `tokens_in` and

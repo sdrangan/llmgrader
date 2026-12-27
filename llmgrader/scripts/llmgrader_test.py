@@ -181,7 +181,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--api-key", default=None, metavar="KEY",
-        help="API key to grade with (default: the OPENAI_API_KEY environment variable).",
+        help="API key to grade with (default: OPENAI_API_KEY, or ANTHROPIC_API_KEY for "
+        "a Claude model). Only for a run whose models share one provider.",
     )
     run_parser.add_argument(
         "--keep-db", action="store_true",
@@ -372,7 +373,7 @@ def _run_options(args) -> RunOptions:
         pkg=args.pkg,
         model=args.model,
         timeout=args.timeout,
-        api_key=args.api_key or os.environ.get("OPENAI_API_KEY"),
+        api_key=args.api_key,
         repeat=args.repeat,
         jobs=args.jobs,
         keep_db=args.keep_db,
@@ -404,14 +405,6 @@ def command_run(args) -> int:
         print(
             "error: --first-case only means something with --gradescope; it chooses which "
             "case answers a question that has several.",
-            file=sys.stderr,
-        )
-        return EXIT_USAGE
-
-    if not options.dry_run and not options.api_key:
-        print(
-            "error: no API key. Pass --api-key or set OPENAI_API_KEY. "
-            "Use --dry-run to see what a run would cost first.",
             file=sys.stderr,
         )
         return EXIT_USAGE

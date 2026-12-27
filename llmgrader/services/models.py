@@ -14,6 +14,7 @@ matters: the GPT-5.6 family rejects the parameter outright with
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
@@ -581,9 +582,9 @@ def provider_for(model_id: str | None) -> str:
 def default_provider_only(model_ids, tool: str) -> str | None:
     """Why ``tool`` cannot use one of ``model_ids``, or None when it can.
 
-    The command-line tools hold one key, DEFAULT_PROVIDER's.  Without this
-    check, naming another provider's model would send that key to a company it
-    does not belong to.
+    For the tools that call only DEFAULT_PROVIDER.  Without this check, naming
+    another provider's model would send it that provider's key, or send stored
+    student answers to a company they were not submitted to.
     """
     for model_id in model_ids:
         provider = provider_for(model_id)
@@ -594,6 +595,44 @@ def default_provider_only(model_ids, tool: str) -> str | None:
                 "No call was made."
             )
     return None
+
+
+class ApiKeyError(ValueError):
+    """A run cannot start with the API keys it was given."""
+
+
+def api_keys_for(model_ids, api_key: str | None = None) -> dict[str, str]:
+    """The key for each provider that serves one of ``model_ids``.
+
+    For the command-line tools, before their first call.  Each key comes from
+    its provider's own environment variable (:data:`PROVIDER_KEYS`), so one
+    provider is never sent another's.  ``api_key`` is one the user gave
+    explicitly, which can serve a single provider only.
+
+    Raises :class:`ApiKeyError`, naming every variable that is missing.
+    """
+    models: dict[str, str] = {}
+    for model_id in model_ids:
+        models.setdefault(provider_for(model_id), model_id)
+
+    if api_key and api_key.strip():
+        if len(models) > 1:
+            raise ApiKeyError(
+                "--api-key holds one key, but this run uses models from "
+                f"{' and '.join(PROVIDER_KEYS[p].label for p in models)}. Leave it out and "
+                f"set {' and '.join(PROVIDER_KEYS[p].env for p in models)}."
+            )
+        return {provider: api_key.strip() for provider in models}
+
+    keys = {provider: os.environ.get(PROVIDER_KEYS[provider].env, "").strip() for provider in models}
+    missing = [provider for provider, key in keys.items() if not key]
+    if missing:
+        needed = "; ".join(f"set {PROVIDER_KEYS[p].env} for {models[p]}" for p in missing)
+        raise ApiKeyError(
+            f"no API key: {needed}, or pass --api-key. No call was made. "
+            "Use --dry-run to see what a run would cost first."
+        )
+    return keys
 
 
 def default_for_tier(tier: str, provider: str = DEFAULT_PROVIDER) -> ModelSpec:

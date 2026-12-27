@@ -257,7 +257,7 @@ courses.
 
 Tiers (`simple`, `standard`, `complex`) name the **difficulty of the graded problem**, not the price of the model. `DEFAULT_MODEL_SIMPLE` / `_STANDARD` / `_COMPLEX` are derived from the `tier_default` flags; never hard-code a model id elsewhere. Course XML selects a model with `preferred_model`, which accepts a tier name (preferred, survives a slate refresh) or a concrete id.
 
-The model decides its provider (`provider_for`), never the caller, and each provider has its own key (`PROVIDER_KEYS`) and its own default per tier. A tool that holds only one key must call `default_provider_only` before its first call, or it sends an OpenAI key to Anthropic. The browser resolves a tier to the student's own provider (`modelForQuestion` in `app.js`); a course-named model id is never swapped. The CLIs do not take Claude models yet (`plans/claude_provider.md`).
+The model decides its provider (`provider_for`), never the caller, and each provider has its own key (`PROVIDER_KEYS`) and its own default per tier. A CLI that grades or answers gets its keys from `api_keys_for` before its first call, one per provider in the run; a tool that calls OpenAI only must call `default_provider_only` instead, or it sends an OpenAI key to Anthropic. The browser resolves a tier to the student's own provider (`modelForQuestion` in `app.js`); a course-named model id is never swapped. What is left to do is in `plans/claude_provider.md`.
 
 `GradeResult` is the canonical output: `points`, `max_points`, `feedback`, `full_explanation`, and per-rubric-item `rubric_eval` (evidence, point_awarded, result).
 

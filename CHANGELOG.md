@@ -18,9 +18,11 @@ version. Read "Upgrading" for every version between yours and the new one.
   Preferences. A course that names a tier (`simple`, `standard`, `complex`)
   follows the student's provider; one that names a model id always gets that
   model. The shared key offers no Claude model until an admin saves a Claude
-  key and allows one. Claude can't grade questions with `web_search` yet, and
-  the command-line tools still use OpenAI only. Adds the `anthropic` package
-  as a dependency.
+  key and allows one. Claude can't grade questions with `web_search` yet. Adds
+  the `anthropic` package as a dependency.
+- `llmgrader_test run`, `llmgrader_answer` and `llmgrader_exam grade` take
+  Claude models, with the key in `ANTHROPIC_API_KEY`. A run that uses both
+  providers needs both variables; a missing one stops it before any call.
 - Opening Preferences no longer changes the current question's model, and a
   question with no `preferred_model` no longer keeps the previous question's.
 - On a new portal, Admin Preferences shows the token limit's period as

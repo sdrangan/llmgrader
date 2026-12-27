@@ -564,6 +564,24 @@ def fold_claude_reply(reply: dict, rubric_ids) -> dict:
     return folded
 
 
+def claude_content(text: str, image_uris) -> list[dict]:
+    """A Messages API user turn: the text, then each data URI as an image."""
+    content = [{"type": "text", "text": text}]
+    for data_uri in image_uris:
+        header, data = data_uri.split(",", 1)
+        content.append({"type": "image", "source": {
+            "type": "base64",
+            "media_type": header.removeprefix("data:").split(";")[0],
+            "data": data,
+        }})
+    return content
+
+
+def claude_text(resp) -> str:
+    """The reply's text.  Its first block can be thinking."""
+    return "".join(block.text for block in resp.content if block.type == "text")
+
+
 def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
                            student_images, supported_tools, rubric_ids=()):
     """Build the callable that grades one request through Claude's Messages API."""
@@ -580,15 +598,7 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
     # timeouts, and would keep making paid calls after grade() has given up.
     client = anthropic.Anthropic(api_key=api_key, max_retries=1)
 
-    text, image_uris = _build_message_content(task, ref_images, student_images)
-    content = [{"type": "text", "text": text}]
-    for data_uri in image_uris:
-        header, data = data_uri.split(",", 1)
-        content.append({"type": "image", "source": {
-            "type": "base64",
-            "media_type": header.removeprefix("data:").split(";")[0],
-            "data": data,
-        }})
+    content = claude_content(*_build_message_content(task, ref_images, student_images))
 
     output_config = {"format": {"type": "json_schema", "schema": CLAUDE_REPLY_SCHEMA}}
     spec = get_spec(model)
@@ -615,11 +625,9 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
                 resp.stop_reason, f"Claude stopped early ({resp.stop_reason}). Try again."
             ))
 
-        # The first block can be thinking.
-        reply_text = "".join(block.text for block in resp.content if block.type == "text")
         try:
             parsed = GraderRawResult.model_validate(
-                fold_claude_reply(json.loads(reply_text), rubric_ids)
+                fold_claude_reply(json.loads(claude_text(resp)), rubric_ids)
             )
         except (json.JSONDecodeError, ValidationError) as exc:
             raise ValueError(f"Failed to parse Claude JSON response: {exc}") from exc
