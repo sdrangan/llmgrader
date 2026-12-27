@@ -310,3 +310,46 @@ def test_portal_wide_routes_stay_unprefixed(client, path) -> None:
 @pytest.mark.parametrize("path", ["/c/alpha/admin", "/c/alpha/api/models"])
 def test_portal_wide_routes_are_not_also_mounted_under_a_course(client, path) -> None:
     assert client.get(path).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# A grade is filed under the course it was asked for
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("course_id", ["alpha", "beta"])
+def test_a_grade_is_filed_under_its_own_course(two_course_app, client, monkeypatch, course_id) -> None:
+    """Grading runs on a thread with no request, where ``self.grader`` is the
+    default course's.  Every other course's grades were filed under it."""
+    import sqlite3
+    import time
+
+    from llmgrader.services import grader as grader_module
+
+    def factory(**kwargs):
+        reply = grader_module.GraderRawResult(result="pass", full_explanation="ok", feedback="ok")
+        return lambda: (reply, 1, 1, "")
+
+    monkeypatch.setitem(grader_module.PROVIDER_CALLERS, "openai", factory)
+
+    unit = next(i for i in client.get(f"/c/{course_id}/units").get_json()["items"] if i["type"] == "unit")
+    qtag = next(iter(client.get(f"/c/{course_id}/unit/{unit['name']}").get_json()["items"]))
+    started = client.post(f"/c/{course_id}/grade", json={
+        "unit": unit["name"], "qtag": qtag, "student_solution": "4", "api_key": "test-key",
+    })
+    assert started.status_code == 202
+    status_url = f"/c/{course_id}/grade/jobs/{started.get_json()['job_id']}"
+    deadline = time.time() + 10
+    while (job := client.get(status_url).get_json())["status"] in ("queued", "running"):
+        assert time.time() < deadline
+        time.sleep(0.02)
+    assert job["status"] == "done", job
+
+    registry = two_course_app.registry
+    with sqlite3.connect(registry.storage.db_path) as conn:
+        rows = conn.execute("SELECT course_id, package_version FROM submissions").fetchall()
+    assert rows == [(course_id, registry.grader_for(course_id).package_version)]
+    # The debug copies go to that course's own scratch directory too.
+    others = {"alpha", "beta"} - {course_id}
+    assert list(Path(registry.grader_for(course_id).scratch_dir).glob("grade_input_*"))
+    assert not list(Path(registry.grader_for(others.pop()).scratch_dir).glob("grade_input_*"))

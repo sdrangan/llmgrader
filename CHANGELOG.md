@@ -4,6 +4,18 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## 0.5.1
+
+- **Fixed: grades were filed under the default course.** On a portal with
+  several courses, every submission was recorded with the default course's id
+  and package version, so Analytics showed it under the wrong course. The
+  question, rubric and grade were always the right course's.
+
+### Upgrading
+
+- Nothing to change on the portal. Submissions already recorded keep the wrong
+  `course_id`; the unit name shows which course they belong to.
+
 ## 0.5.0
 
 - Students can grade with Claude models, using their own Claude API key from
