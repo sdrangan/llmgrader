@@ -424,12 +424,12 @@ class APIController:
             timeout_value = 20.0
         return max(1.0, timeout_value)
 
-    def write_grade_input_debug(self, *, unit: str, qtag: str, question_dict: dict, student_soln: str,
+    def write_grade_input_debug(self, *, scratch_dir: str, unit: str, qtag: str, question_dict: dict, student_soln: str,
                                 part_label: str, model: str, tools: list, solution_images: list) -> None:
         safe_unit = self.sanitize_filename_component(unit)
         safe_qtag = self.sanitize_filename_component(qtag)
         fn = os.path.join(
-            self.grader.scratch_dir,
+            scratch_dir,
             f"grade_input_{safe_unit}_{safe_qtag}.txt"
         )
 
@@ -539,8 +539,12 @@ class APIController:
             job["started_at"] = self.utc_now()
             job["started_at_ts"] = time.time()
 
+        # Not self.grader: this thread has no request, so that would be the
+        # default course's, and the grade would be filed under it.
+        grader = job["grader"]
         try:
             self.write_grade_input_debug(
+                scratch_dir=grader.scratch_dir,
                 unit=job["unit"],
                 qtag=job["qtag"],
                 question_dict=job["question_dict"],
@@ -551,7 +555,7 @@ class APIController:
                 solution_images=job["solution_images"],
             )
 
-            grade_result = self.grader.grade(
+            grade_result = grader.grade(
                 question_dict=job["question_dict"],
                 student_soln=job["student_soln"],
                 part_label=job["part_label"],
@@ -1051,6 +1055,7 @@ class APIController:
                     "deadline_ts": now_ts + timeout_seconds + self.GRADE_JOB_TIMEOUT_GRACE_SECONDS,
                     "error": None,
                     "result": None,
+                    "grader": self.grader,
                     "unit": unit,
                     "qtag": qtag,
                     "part_label": part_label,

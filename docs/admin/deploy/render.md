@@ -42,7 +42,7 @@ The portal repo is tiny and has no code. You create it from the public
 template [`sdrangan/llmgrader-portal-template`](https://github.com/sdrangan/llmgrader-portal-template):
 
 ```
-requirements.txt   llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.5.0
+requirements.txt   llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.5.1
 render.yaml        the Render Blueprint: web service, disk, environment variables
 .python-version    the Python version Render builds with
 README.md, CLAUDE.md
