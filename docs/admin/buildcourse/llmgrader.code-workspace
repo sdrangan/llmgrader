@@ -1,0 +1,20 @@
+{
+	"folders": [
+		{
+			"path": "../../.."
+		},
+		{
+			"path": "../../../../hwdesign-soln"
+		},
+		{
+			"path": "../../../../hwdesign"
+		},
+		{
+			"path": "../../../../hwdesign-work-test"
+		},
+		{
+			"path": "../../../../rangan-portal"
+		}
+	],
+	"settings": {}
+}
