@@ -23,8 +23,9 @@ the repository and a `<destination>` in the package. Unit XML then refers to
 it as `/pkg_assets/<destination>/...`. Prefer adding a file to a folder
 that is already mapped over adding a new mapping.
 
-A unit can start with a short `<id>`, such as `unit3`, which links and slides
-use to open its questions (`docs/admin/buildcourse/links.md`). Never change one
+A unit can start with a short `<id>`, which links and slides use to open its
+questions (`docs/admin/buildcourse/links.md`). Name the topic, such as
+`multipath`, not the number, which changes when units move. Never change one
 that exists: it may be printed on slides.
 
 Don't touch `<course_id>`. Changing `<name>` or `<semester>` only changes
@@ -79,6 +80,39 @@ writes `soln_package.zip`. If the course has an `llmgrader_mcp_config.xml`,
 it also builds the course MCP's materials, and can stop on a problem there.
 That is a separate configuration (`docs/admin/mcp/`): report the problem,
 and don't change the MCP config unless asked.
+
+## Questions on HTML slides
+
+A course with reveal.js decks in a public repository can carry its questions
+as text on the slides. The manual is `docs/admin/buildcourse/slides.md`. Run
+this from the solutions repository, and give the deck's folder name to do
+only one:
+
+```
+llmgrader_fill_questions --dry-run
+llmgrader_fill_questions
+```
+
+Never copy a question or solution into a slide by hand, or edit between the
+`llmgrader:` comments. Change the unit XML and run the command again. If it
+says the text was edited by hand, show the instructor that edit before using
+`--force`, which discards it.
+
+**Stop before adding a solution.** Only when the instructor names the question,
+and after saying that it becomes public on the next push and stays in the git
+history:
+
+```
+llmgrader_fill_questions <deck> --solution <unit>/<question>
+```
+
+A required question is refused. Don't pass `--allow-required` unless the
+instructor says to. If a solution is too long for a slide, draft a
+`<slide_solution>` in the unit XML and show it (stop 2). Pushing the public
+repository is the instructor's.
+
+After editing a question that is on a slide, run
+`llmgrader_fill_questions --check`, and say if the slides need a refill.
 
 ## Gradescope autograders
 

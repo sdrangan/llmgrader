@@ -170,6 +170,11 @@ def check_materials(config, roots: dict, spec, code, package_dir, *, log=print,
             log(f"  {line}")
     if problems and strict:
         raise MaterialsError("; ".join(problems))
+    if strict and local_root is not None and local_root.is_dir():
+        from llmgrader.services.fill_questions import stale_copies
+        # A warning: a slide that is out of date must not block an upload.
+        for line in stale_copies(config, roots, spec=spec, code=code):
+            log(f"  Warning: slides: {line}")
     return catalog, problems
 
 

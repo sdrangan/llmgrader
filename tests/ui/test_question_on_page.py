@@ -95,7 +95,7 @@ def test_the_link_does_not_need_the_portal(show, page, live_server, answer):
 def test_mistakes_are_shown_on_the_page(show):
     page = show('<div id="a" data-question="unit2/no-such"></div><div id="b" data-question="s2"></div>')
     expect(page.locator("#a .llmgrader-question-problem")).to_contain_text("no-such", timeout=WAIT)
-    expect(page.locator("#b .llmgrader-question-problem")).to_contain_text("unit3/two-path-resolution")
+    expect(page.locator("#b .llmgrader-question-problem")).to_contain_text("multipath/two-path-resolution")
 
 
 def test_a_page_without_the_portals_address_says_so(show):
@@ -117,3 +117,32 @@ def test_a_page_can_typeset_for_itself(show):
     page = show('<div id="q" data-question="unit2/s2"></div>', head=KATEX + own)
     page.wait_for_function("window.got === 's2'", timeout=WAIT)
     assert page.evaluate("done.length") == 0
+
+
+FILLED = """<div id="q" data-question="unit2/s2"><!-- llmgrader:question unit2/s2 0 (x) -->
+<div class="llmgrader-question-body"><p>Written here</p></div>
+<div class="llmgrader-question-points">3 points</div><!-- /llmgrader:question --></div>"""
+
+
+def test_a_filled_question_is_kept_and_gets_its_link(show, page, live_server):
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "/api/question/" in r.url else None)
+    show(FILLED)
+    expect(page.locator("#q a")).to_have_attribute("href", f"{live_server}/c/course2/q/unit2/s2", timeout=WAIT)
+    expect(page.locator("#q .llmgrader-question-qr svg")).to_be_visible()
+    expect(page.locator("#q .llmgrader-question-body")).to_have_text("Written here")
+    expect(page.locator("#q .llmgrader-question-points")).to_have_text("3 points")
+    page.wait_for_load_state("networkidle")
+    assert asked == []
+
+
+def test_a_filled_question_with_its_link_elsewhere(show):
+    page = show(FILLED + '<div id="link" data-question-link="unit2/s2"></div>')
+    expect(page.locator("#link svg")).to_be_visible(timeout=WAIT)
+    expect(page.locator("#q a, #q svg")).to_have_count(0)
+
+
+def test_a_filled_question_survives_a_missing_address(show):
+    page = show(FILLED + '<div id="other" data-question="unit2/s1"></div>', portal=None)
+    expect(page.locator("#other .llmgrader-question-problem")).to_be_visible(timeout=WAIT)
+    expect(page.locator("#q")).to_contain_text("Written here")

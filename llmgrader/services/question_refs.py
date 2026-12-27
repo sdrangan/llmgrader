@@ -1,4 +1,4 @@
-"""References to one question: ``unit3/two-path-resolution``.
+"""References to one question: ``multipath/two-path-resolution``.
 
 One way to name a question from outside its unit file, used by the portal's
 ``/c/<course>/q/<unit>/<question>`` links (``plans/html_materials.md``,

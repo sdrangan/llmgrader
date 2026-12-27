@@ -62,6 +62,7 @@ Then go to the phase:
 | A unit written from their homework and solutions | [question.md](question.md#filling-a-unit-from-existing-material) |
 | A new question, or a change to a question, solution, rubric or grading notes | [question.md](question.md) |
 | A new unit, an image, a config change, a package build, a local preview | [package.md](package.md) |
+| A question or its solution on the course's HTML slides | [package.md](package.md#questions-on-html-slides) |
 | Grading tests, or to know how a rubric really grades (paid grading calls) | The `llmgrader-grading-tests` skill |
 
 ## Rules
@@ -113,7 +114,8 @@ go-ahead. A go-ahead covers what it was given for, and nothing larger.
 5. **Before anything that reaches students.** Building the package is
    free and local. Uploading it to the portal, or uploading an autograder
    to Gradescope, is the instructor's, in a browser. Stop with the built
-   file's path.
+   file's path. Adding a solution to the public slides counts too: it stays
+   in that repository's git history.
 
 Every stop is one of three kinds: before money is spent, before students
 see something, or at a judgment that's the instructor's. If you reach such a
