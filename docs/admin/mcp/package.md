@@ -26,6 +26,25 @@ straight from it, without rebuilding the package for every fix; see
 
 If you only want to publish questions, skip to [Deploying](./deploy.md).
 
+## Ask the agent
+
+> Publish my lecture slides to the course MCP: the decks are in ../slides, one
+> per unit. Show me the list before you build anything.
+
+The agent writes `llmgrader_mcp_config.xml`, matches each file to a unit, and
+runs the free `--dry-run` and `--materials` listings. The authoring skill
+builds the package but doesn't cover this file, so the agent follows this page.
+Exporting each deck to PDF is yours.
+
+## Where it stops for you
+
+1. **After writing the config**: every item, its unit and its policy -- you
+   check that nothing listed is an exam in use, a key or a student's work.
+   Students' assistants can read whatever isn't `private`.
+2. **Before describing figures**: the number of slides and the estimated cost
+   -- you decide whether to spend it.
+3. **When the package is built**: its path -- you upload it.
+
 ---
 
 ## The model

@@ -1,15 +1,16 @@
 ---
-title: Deploying on a Local Machine
-parent: Deploying the App
-nav_order: 1
+title: Running the Portal Locally
+parent: Reference
+nav_order: 5
 has_children: false
 ---
 
-# Deploying the App on a Local Machine
+# Running the Portal Locally
 
-Before deploying the app on a public portal, you should test it on your own
-machine.  Running locally needs far less setup than a Render deployment -- in
-particular, **you do not need Google OAuth credentials to run locally**.
+The portal runs on your own machine as well as on Render.
+[Start Your Course](../gettingstarted/buildcourse.md#4-preview-and-grade-it-yourself)
+uses it to preview a course.  This page has the details, including how to see
+the admin pages.  **You do not need Google OAuth credentials to run locally**.
 
 ## Running the Student Portal
 
@@ -62,6 +63,3 @@ If you want to exercise the real sign-in flow locally, follow the
 `http://127.0.0.1:5000/auth/callback` as an authorized redirect URI.  This is
 required for Render, but optional for local testing.
 
----
-
-Next: [Deploying on Render](./render.md)

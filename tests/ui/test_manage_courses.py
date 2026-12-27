@@ -276,3 +276,95 @@ def test_update_now_shows_the_stages_then_the_new_commit(demo_code) -> None:
     cell = demo_cell(page, COURSE1_ID)
     assert cell.locator(".demo-code-sha").inner_text() == NEWER[:12]
     assert cell.locator(".demo-code-status").inner_text() == "Up to date"
+
+
+# ---------------------------------------------------------------------------
+# After a load, the page shows the new package (plans/portal_repo.md, 5.0)
+# ---------------------------------------------------------------------------
+
+import io  # noqa: E402
+import zipfile  # noqa: E402
+
+from conftest import FIXTURE_DIR  # noqa: E402
+
+
+def course_zip(edit=lambda text: text) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("llmgrader_config.xml",
+                         (FIXTURE_DIR / "llmgrader_config.xml").read_text(encoding="utf-8"))
+        archive.writestr("test_unit.xml", edit(
+            (FIXTURE_DIR / "test_unit.xml").read_text(encoding="utf-8")))
+    return buffer.getvalue()
+
+
+def edited(text: str) -> str:
+    """Every question, solution and grading note says NEW."""
+    for tag in ("question_text", "solution", "grading_notes"):
+        text = text.replace(f"<{tag}><![CDATA[", f"<{tag}><![CDATA[NEW-{tag} ")
+    return text
+
+
+def test_a_load_redraws_the_question_solution_and_rubric(load_course) -> None:
+    page = load_course
+    page.wait_for_function(
+        "document.getElementById('admin-solution-text').textContent.trim().length > 0")
+    question = page.locator("#admin-question-select").input_value()
+    try:
+        page.set_input_files("#course-package-file", {
+            "name": "soln_package.zip", "mimeType": "application/zip", "buffer": course_zip(edited)})
+        page.click("#load-course-btn")
+
+        page.wait_for_selector("#load-course-modal", state="hidden", timeout=8_000)
+        page.wait_for_function(
+            "document.getElementById('admin-question-text').textContent.includes('NEW-question_text')",
+            timeout=8_000)
+        page.wait_for_function(
+            "document.getElementById('admin-solution-text').textContent.includes('NEW-solution')")
+        page.wait_for_function(
+            "document.getElementById('admin-grading-notes').textContent.includes('NEW-grading_notes')")
+        assert page.locator("#admin-question-select").input_value() == question
+
+        version = page.evaluate("fetch('/api/admin/courses').then(r => r.json())"
+                                ".then(d => d.courses[0].package_version)")
+        notice = page.locator("#link-notice")
+        notice.wait_for(state="visible")
+        assert version in notice.inner_text()
+        assert not page.locator("#load-course-error").is_visible()
+    finally:
+        # The live server is shared with every other UI test.
+        restored = page.request.post(f"{page.url.split('/c/')[0]}/admin/upload", multipart={
+            "course_id": COURSE1_ID,
+            "file": {"name": "p.zip", "mimeType": "application/zip", "buffer": course_zip()}})
+        assert restored.ok
+
+
+# ---------------------------------------------------------------------------
+# Upload token
+# ---------------------------------------------------------------------------
+
+
+def test_the_token_is_shown_once(manage_courses) -> None:
+    page = manage_courses
+    page.on("dialog", lambda dialog: dialog.accept())
+    open_token = f"button[data-upload-token-course-id='{COURSE2_ID}']"
+
+    page.click(open_token)
+    assert "no upload token" in page.locator("#upload-token-status").inner_text()
+    assert not page.locator("#upload-token-value").is_visible()
+    page.click("#upload-token-create-btn")
+    page.wait_for_selector("#upload-token-value", state="visible")
+    token = page.locator("#upload-token-value").input_value()
+    assert token.startswith("llmgup_")
+
+    page.click("#upload-token-close-btn")
+    page.wait_for_function(f"document.querySelector(\"{open_token}\") !== null")
+    assert token not in page.content()
+    page.click(open_token)
+    assert "Not used yet" in page.locator("#upload-token-status").inner_text()
+    assert not page.locator("#upload-token-value").is_visible()
+    assert page.locator("#upload-token-value").input_value() == ""
+
+    page.click("#upload-token-revoke-btn")
+    page.wait_for_function("document.getElementById('upload-token-status')"
+                           ".textContent.includes('no upload token')")

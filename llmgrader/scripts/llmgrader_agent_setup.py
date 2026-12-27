@@ -4,6 +4,7 @@
     cd <course repo>
     llmgrader_agent_setup                 # into ./.claude/skills; commit it with the course
     llmgrader_agent_setup --init          # the same, plus .gitignore and agent permissions
+    llmgrader_agent_setup --init --release-workflow   # and the workflow that releases to the portal
     llmgrader_agent_setup --list          # what ships, and what is installed
     llmgrader_agent_setup --target DIR    # another skills directory
 
@@ -28,6 +29,7 @@ from llmgrader.agent.install import (
     read_manifest,
     shipped_skills_dir,
 )
+from llmgrader.agent.release_workflow import WORKFLOW_PATH
 
 ACTION = {
     "new": "install",
@@ -63,11 +65,19 @@ def build_parser() -> argparse.ArgumentParser:
              "output to .gitignore and let the agent run the free commands without asking "
              "(.claude/settings.json). Safe to re-run; existing files are merged into.",
     )
+    parser.add_argument(
+        "--release-workflow",
+        action="store_true",
+        help="With --init: also write .github/workflows/release-to-portal.yml, which releases "
+             "the course to its portal on a push to the branch `portal`. Only when the "
+             "instructor asks for it.",
+    )
     parser.add_argument("--list", action="store_true", help="Show what would change; write nothing.")
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Replace or remove skills that were edited in place or not installed by llmgrader.",
+        help="Replace or remove skills that were edited in place or not installed by llmgrader, "
+             "and replace a release workflow that differs.",
     )
     return parser
 
@@ -84,7 +94,10 @@ def _inside_git(path: Path) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.release_workflow and not args.init:
+        parser.error("--release-workflow goes with --init")
     source = (args.source or shipped_skills_dir()).resolve()
     target = (args.target or default_target()).expanduser().resolve()
 
@@ -109,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     course_root = Path.cwd().resolve()
     try:
         if args.init:
-            check_init(course_root)   # before the skills, so a refusal changes nothing
+            check_init(course_root, release_workflow=args.release_workflow, force=args.force)   # before the skills, so a refusal changes nothing
         apply_plan(plan, force=args.force)
     except (RefusedError, InitError) as exc:
         print(exc, file=sys.stderr)
@@ -117,10 +130,15 @@ def main(argv: list[str] | None = None) -> int:
 
     changed = sum(1 for s in plan.states if s.status != CURRENT)
     if args.init:
-        result = init_course(course_root)
+        result = init_course(course_root, release_workflow=args.release_workflow, force=args.force)
         for rel, status in result.files.items():
             print(f"  {rel:32s} {status}")
         changed += sum(1 for status in result.files.values() if status != "unchanged")
+        for note in result.notes:
+            print(f"Note: {note}")
+        if not args.release_workflow and not (course_root / WORKFLOW_PATH).is_file():
+            print("To release the course by pushing to a branch, see "
+                  "docs/admin/buildcourse/release.md (--release-workflow).")
     print(
         f"Done: {changed} changed. Claude Code picks the skills up in open sessions; "
         "if one doesn't appear, run /reload-skills."

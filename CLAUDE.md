@@ -55,8 +55,15 @@ llmgrader_exam upload --work W --assignment <url> --dry-run   # Playwright; you 
 llmgrader_exam download --work W --exam xed18e3   # a scan the export printed blank: Download Original, then strip
 pytest tests/exams        # synthetic scans; no model calls
 
+# Write questions from the unit XML into a course's HTML slides (free; run in the solutions repo)
+llmgrader_fill_questions --check     # or: <deck> --solution <unit>/<question>, --dry-run
+
 # Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
 llmgrader_validate units/unit02_fsm/prob/fsm.xml
+
+# Validate, build and upload a course to its portal, and read the version back
+# (run in the solutions repo; the token comes from LLMGRADER_UPLOAD_TOKEN only)
+llmgrader_upload --dry-run
 
 # Print the setup guide an instructor's agent follows (llmgrader/agent/guide.md = docs/admin/agent/start.md)
 llmgrader_guide
@@ -64,6 +71,7 @@ llmgrader_guide
 # Install the agent skills into a course repo's .claude/skills (run there; --list changes nothing)
 llmgrader_agent_setup
 llmgrader_agent_setup --init    # also .gitignore and .claude/settings.json permissions: a new course
+llmgrader_agent_setup --init --release-workflow   # and the workflow that releases on a push to `portal`
 
 # Blind skill tests: a fresh Claude Code session on the guide's prompts (Claude usage, no OpenAI)
 python evaluation/skill_tests/run_blind.py skeleton --arm skill --model sonnet
@@ -213,6 +221,11 @@ staging directory and parses it there, then renames the live package aside and
 moves the new one in. A corrupt archive, or one that unzips but will not parse,
 leaves the course serving what it was already serving.
 
+A unit that fails validation refuses the whole package (the parser alone would
+skip it, and the unit would vanish); an empty unit does not. A load that fails
+after the swap puts the old package back. Every route that takes an archive
+unpacks it with `package_archive.extract_package`, never `extractall`.
+
 **A placeholder course adopts its first package's id.** A portal that boots
 empty registers a course with id `default` and `id_source="fallback"` so an
 upload has somewhere to land. Since ids are never re-derived, that placeholder
@@ -220,6 +233,26 @@ would otherwise be permanent. `CourseRegistry.adopt_authored_id` re-registers it
 under the package's own id and moves the directory -- safe because a portal with
 no package cannot have graded anything, which is checked against
 `count_submissions_for_course` rather than assumed.
+
+### Releasing a course with its upload token
+
+`plans/portal_repo.md`, 5.0. `GET`/`PUT /api/courses/<id>/package` is the one
+address a course's upload token opens, and a token is the one thing that opens
+it: not the session, not `dev-open`, not the MCP token. It is registered on the
+app rather than a blueprint, so no `before_request` starts a session. Every
+refusal is the same 401, an unknown course's included, and comes before the body
+is read. Only a hash is stored (`services/upload_tokens.py`), and the last use
+goes in its own file, so that noting one can never write back a token revoked
+meanwhile. `package_log.jsonl` beside it records every load, by token or admin.
+
+`services/package_contents.py` works out what a package changes, for both the
+portal and `scripts/llmgrader_upload.py`: a question is its unit's name and
+qtag, since saved answers are kept under both, so a renamed unit counts as
+dropped. The command follows no redirect, sends the package once and settles a
+lost answer by reading the version back; its exit codes are a contract with
+workflows. The workflow template is `llmgrader/agent/workflows/`, filled in by
+`agent/release_workflow.py`, which pins the installed version and refuses one
+older than 0.4.0 -- an editable install reports the version it was made with.
 
 ### Course URLs
 
@@ -229,6 +262,26 @@ live on the `course` blueprint in `routes/api.py`; a `url_value_preprocessor`
 lifts the id onto `g` and a `before_request` resolves it to a `Grader`, or 404s.
 An unknown id is never a fall back to the default: serving the wrong course's
 content is a wrong figure or a wrong question, not an error anyone notices.
+
+**One question has an address**, `/c/<id>/q/<unit>/<question>`
+(`plans/html_materials.md`, section 7). `services/question_refs.py` is the only
+resolver of such references (a unit's `<id>` or name slug, a qtag slug) and
+never guesses: an ambiguous or unknown one is an error the page shows. The
+server passes the result in `window.LLMGRADER_OPEN_QUESTION`, and `/unit/<name>`
+returns each question's `links`, so `app.js` builds no address itself.
+`safe_next_path` guards `/auth/login?next=`.
+
+**One route is for other sites**: `/c/<id>/api/question/<unit>/<question>`
+(section 8 of the plan), read by `static/js/llmgrader-question.js`, which
+courses copy into their own sites. Its fields are listed one by one, never
+filtered from the question. It is cached and sends CORS `*`, so it must not
+touch the session (`SESSIONLESS_ENDPOINTS`): a cached `Set-Cookie` would hand
+one visitor's session to another. No other route gets CORS headers. The script
+holds a minified QR library (MIT); keep its notice.
+
+**Tabs share one `localStorage` entry**, saved whole. `getSessionData` first
+takes in what other tabs saved (`refreshSessionState`), so go through it for
+every change and never hold its result across an `await`.
 
 `APIController.grader` is a property returning `g.grader` when a course is bound
 and the registry default otherwise, so admin and analytics routes -- which stay
@@ -373,6 +426,13 @@ change to a CLI step updates its skill phase file and its guide page's
 "Ask the agent" / "Where it stops for you" sections in the same PR, and the
 skill links to the page's manual section rather than copying flags.
 
+**The admin guide is ordered by what an instructor does next**: Getting
+Started, Developing Your Course, Putting It Online, Homework in Gradescope,
+Grading Scanned Exams, Course MCP, Reference. A page's section is its
+`parent` in the front matter, not its folder (`buildcourse/upload.md` is
+under Putting It Online, `buildcourse/pkgconfig.md` under Reference): skills
+and the setup guide cite pages by path, so move a page by its front matter.
+
 **The getting-started guide assumes an agent.**
 `docs/admin/gettingstarted/buildcourse.md` is a sequence of prompts (a
 skeleton course, then a unit from the instructor's homework, then a
@@ -391,7 +451,7 @@ Skills are tested in two halves. `tests/agent/test_shipped_skills.py`
 page and section a skill names exists. `evaluation/skill_tests/` holds blind
 runs: `run_blind.py` drives `claude -p` through a scenario's messages in a
 folder outside the repo, and `checks.py` scores each phase (stopped before
-writing, validates, no paid call, no commit).
+writing, validates, no paid call -- a `--dry-run` is free -- no commit).
 `tests/agent/test_skill_checks.py` runs those checks against each
 scenario's reference answer, and holds the scenarios' first messages equal
 to the guide's prompts.
@@ -402,9 +462,30 @@ to the guide's prompts.
 cannot make: `<img>` paths resolve (`/pkg_assets/` through the config's
 `<assets>`, or the legacy `images/` folder), and the unit is listed in the
 config. The curated question examples live in that skill's `examples/`.
-There is no authoring MCP: it was retired for this skill
+`llmgrader-grading-tests` takes over at that skill's stop 4: writing
+`<unit_test>` cases, paid runs of `llmgrader_test` and `llmgrader_answer`,
+diagnosing failures, and the `--gradescope` test submission.
+There is no authoring MCP: it was retired for the authoring skill
 (`plans/agent_guides.md`, Decision 2). The only MCP is the students'
 course MCP under `llmgrader/coursemcp/`.
+
+### Questions on HTML slides
+
+`services/fill_questions.py` + `llmgrader_fill_questions` copy a question from
+the unit XML into the public repo's reveal.js decks, between two comment
+markers (`plans/html_materials.md`, section 8). `services/deck_html.py` finds
+things in a deck and returns **offsets**: a deck is edited as text, never
+written back from a parsed tree, so everything outside the markers keeps its
+bytes, line endings included. The opening marker's hash is of the text written,
+which tells a hand edit (refused without `--force`) from an out-of-date copy.
+
+**Never publish more than was asked.** Only `question_text`, `solution` and
+their `slide_` versions are read, comments are stripped, and a solution is added
+only by `--solution`, never for a required question (a missing `<required>` is
+required, as on the portal). `<slide_question>` and `<slide_solution>` are
+deliberately **not loaded by `UnitParser`**, so no route, tool or prompt can
+carry them; `tests/coursemcp/test_slide_versions.py` looks for both in each.
+Both package builds call `stale_copies` and only warn.
 
 ### Package versions and MCP usage
 

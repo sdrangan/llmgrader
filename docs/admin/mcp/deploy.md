@@ -11,6 +11,25 @@ The course MCP runs inside the portal you have already
 [deployed on Render](../deploy/render.md). There is no second service, disk or
 start command: it is switched on with environment variables.
 
+## Ask the agent
+
+> Help me turn on the course MCP for my portal, without a token.
+
+> Check that the course MCP at https://my-portal.onrender.com/mcp is running.
+
+The agent explains the choice in step 1 and tells you what to set in Render.
+Once it has redeployed, the agent checks the address and lists the tools the
+MCP offers.
+
+## Where it stops for you
+
+1. **Token or no token**: your worked solutions become readable by anyone with
+   the address, or only by those with the token -- you decide.
+2. **The settings in Render**: you enter them. If you use a token, generate it
+   in your own terminal and don't paste it into the conversation; the agent
+   can then check only that the MCP answers, not list its tools.
+3. **Telling students**: you post the address.
+
 ---
 
 ## Step 1: Decide whether to require a token

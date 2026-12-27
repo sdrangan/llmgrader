@@ -15,6 +15,7 @@ from pathlib import Path, PurePosixPath
 import xmlschema
 
 from llmgrader.services.models import resolve_preferred_model
+from llmgrader.services.question_refs import slugify
 
 # A unit with no unit_type attribute (plans/exam_units.md, decision 1).
 DEFAULT_UNIT_TYPE = "problem_set"
@@ -704,7 +705,7 @@ class UnitParser:
         if not root.exists():
             return warnings
 
-        for elem_name in ["question_text", "solution"]:
+        for elem_name in ["question_text", "solution", "slide_question", "slide_solution"]:
             elem = question.find(elem_name)
             text = ET.tostring(elem, encoding="unicode") if elem is not None else ""
             if "/pkg_assets/" in text:
@@ -732,7 +733,7 @@ class UnitParser:
             return [f"{config_path}: /llmgrader: Missing <units> section."]
 
         config_dir = os.path.dirname(config_path)
-        collected_errors: list[str] = []
+        collected_errors: list[str] = cls._unit_id_errors(config_path, units_elem)
         for unit_elem in units_elem.findall("unit"):
             unit_name = unit_elem.findtext("name") or "(unnamed unit)"
             source_path = unit_elem.findtext("source")
@@ -782,6 +783,27 @@ class UnitParser:
                 )
 
         return collected_errors
+
+    @staticmethod
+    def _unit_id_errors(config_path: str, units_elem: ET.Element) -> list[str]:
+        """A unit <id> must mean one unit: not repeated, and not what another
+        unit's name gives as a slug, which would silently take over its links."""
+        units = [((u.findtext("id") or "").strip(), (u.findtext("name") or "").strip())
+                 for u in units_elem.findall("unit")]
+        errors = []
+        seen: dict[str, str] = {}
+        for unit_id, name in units:
+            if not unit_id:
+                continue
+            where = f"{config_path}: /llmgrader/units: Unit '{name}'"
+            if unit_id in seen:
+                errors.append(f"{where} has the <id> '{unit_id}', which '{seen[unit_id]}' already has.")
+            seen.setdefault(unit_id, name)
+            for _, other in units:
+                if other != name and slugify(other) == unit_id:
+                    errors.append(f"{where} has the <id> '{unit_id}', which is also how links "
+                                  f"name '{other}'.")
+        return errors
 
     def _resolve_solution_package_path(self) -> str:
         """Where this parser's package lives.
@@ -1528,6 +1550,7 @@ class UnitParser:
 
                 units_order: list[dict] = []
                 units_list: list[str] = []
+                unit_ids: dict[str, str] = {}
                 xml_path_list: list[str] = []
 
                 for child in units_elem:
@@ -1543,6 +1566,7 @@ class UnitParser:
                             continue
                         units_order.append({"type": "unit", "name": name})
                         units_list.append(name)
+                        unit_ids[name] = (child.findtext("id") or "").strip()
                         xml_path_list.append(destination)
                         log.write(f"Found unit in config: {name} -> {destination}\n")
 
@@ -1561,6 +1585,8 @@ class UnitParser:
                     if parsed is None:
                         continue
                     units[name], unit_metadata[name] = parsed
+                    if unit_ids.get(name):
+                        unit_metadata[name]["id"] = unit_ids[name]
 
                 if len(units) == 0:
                     log.write("No valid directories units found.\n")

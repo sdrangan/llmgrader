@@ -17,6 +17,9 @@
     // the view opens and cannot wait on a round trip.  Exactly one course
     // exists today; phase 5 puts it in the URL instead.
     window.LLMGRADER_COURSE_ID = {{ (banner.course_id if banner else '') | tojson }};
+    // Set when the address names a question (/c/<course>/q/<unit>/<question>):
+    // {unit, qtag}, or {error} when it matches none.
+    window.LLMGRADER_OPEN_QUESTION = {{ (open_question or none) | tojson }};
     // Only the course a single-course portal was serving may adopt the
     // pre-namespacing saved work; see migrateLegacyStorage.
     window.LLMGRADER_IS_DEFAULT_COURSE = {{ (banner.is_default_course if banner else False) | tojson }};
@@ -187,6 +190,10 @@
 </div>
 
 <body>
+    <div id="link-notice" class="link-notice hidden" role="alert">
+        <span id="link-notice-text"></span>
+        <button id="link-notice-close" type="button">Dismiss</button>
+    </div>
     <div class="top-controls">
         <label for="unit-select" class="unit-dropdown dropdown-label">Unit:</label>
         <select id="unit-select" class="unit-dropdown grade-dropdown"></select>
@@ -417,6 +424,40 @@
             <button id="demo-code-check-btn" type="button" class="modal-btn">Check again</button>
             <button id="demo-code-update-btn" type="button" class="modal-btn modal-btn-primary">Update now</button>
             <button id="demo-code-close-btn" type="button" class="modal-btn">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- One course's upload token, opened from its row in Manage Courses
+     (plans/portal_repo.md, 5.0).  The server keeps only a hash, so the token
+     is on screen once, right after it is created. -->
+<div id="upload-token-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-dialog modal-dialog-wide">
+        <h2 id="upload-token-title">Upload token</h2>
+        <div class="modal-content">
+            <div>
+                <code>llmgrader_upload</code> uses this token to replace this course's package
+                without an admin signing in. It can't read grades, students or keys. But whoever
+                has it decides what everyone sees in this course, admins included, so keep it as
+                you would a password.
+            </div>
+            <div id="upload-token-status" style="margin-top:10px;"></div>
+        </div>
+        <div id="upload-token-new" class="modal-content" style="display:none;">
+            <label for="upload-token-value">New token. Copy it now: it is not shown again.</label>
+            <input id="upload-token-value" type="text" readonly autocomplete="off" spellcheck="false"
+                   style="width:100%; font-family:monospace;">
+            <div style="font-size:0.85em; opacity:0.8; margin-top:6px;">
+                Save it as the secret LLMGRADER_UPLOAD_TOKEN in the course's GitHub repository.
+                Don't paste it into a chat with an agent.
+            </div>
+        </div>
+        <div id="upload-token-error" class="modal-content" style="display:none; color:#b00020;"></div>
+        <div class="modal-buttons">
+            <button id="upload-token-create-btn" type="button" class="modal-btn modal-btn-primary">Create</button>
+            <button id="upload-token-copy-btn" type="button" class="modal-btn" style="display:none;">Copy</button>
+            <button id="upload-token-revoke-btn" type="button" class="modal-btn">Revoke</button>
+            <button id="upload-token-close-btn" type="button" class="modal-btn">Close</button>
         </div>
     </div>
 </div>

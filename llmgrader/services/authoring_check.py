@@ -5,7 +5,7 @@ portal and ``create_soln_pkg`` already do -- ``UnitParser.validate_unit_text``
 and ``UnitParser.validate_course_package_config`` -- and adds the two
 cross-file checks a loose unit file cannot make on its own:
 
-* every ``<img src>`` in a question or solution resolves to a file, a
+* every ``<img src>`` in a question or solution, or its slide version, resolves to a file, a
   ``/pkg_assets/...`` path through the course config's ``<assets>`` (or the
   legacy ``images/`` folder beside the unit);
 * the unit is listed in the course config at all, since one that is not
@@ -22,7 +22,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from llmgrader.services.deck_html import fragment_problems, slide_fragment
 from llmgrader.services.gradetests import find_course_config
+from llmgrader.services.question_refs import slug_clashes, slugify
 from llmgrader.services.unit_parser import UnitParser
 
 _IMG_SRC_RE = re.compile(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\']', re.IGNORECASE)
@@ -140,9 +142,14 @@ def check_unit(unit_path: Path, *, config_path: Path | None = None) -> Report:
             )
 
     root = ET.fromstring(text)
+    for clash in slug_clashes(dict.fromkeys(q.get("qtag") or "" for q in root.findall("question"))):
+        report.warnings.append(
+            f"{label}: questions {', '.join(repr(q) for q in clash)} would share the link name "
+            f"'{slugify(clash[0])}', so a link or slide must write their qtags in full."
+        )
     for question in root.findall("question"):
         qtag = question.get("qtag") or "?"
-        for elem_name in ("question_text", "solution"):
+        for elem_name in ("question_text", "solution", "slide_question", "slide_solution"):
             elem = question.find(elem_name)
             if elem is None:
                 continue
@@ -151,6 +158,9 @@ def check_unit(unit_path: Path, *, config_path: Path | None = None) -> Report:
                 problem = _image_problem(src, unit_path, config)
                 if problem:
                     report.errors.append(f"{label}: question '{qtag}' <{elem_name}>: {problem}")
+            if elem_name.startswith("slide_"):
+                report.errors += [f"{label}: question '{qtag}' <{elem_name}>: {problem}"
+                                  for problem in fragment_problems(slide_fragment(html))]
     return report
 
 

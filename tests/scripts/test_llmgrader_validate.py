@@ -46,6 +46,19 @@ def test_course_prefix_in_an_image_is_an_error(course):
     assert any("course prefix" in e for e in check_unit(unit).errors)
 
 
+@pytest.mark.parametrize("html, said", [
+    ('<img src="/pkg_assets/unit1_images/nope.png">', "does not resolve"),
+    ("<div>open", "never closed"), ("<section>x</section>", "cannot go inside a slide")])
+def test_slide_versions_are_checked(course, html, said):
+    unit = course / "unit1" / "calculus.xml"
+    text = unit.read_text(encoding="utf-8")
+    slide = "</solution><slide_solution><![CDATA[%s]]></slide_solution>"
+    unit.write_text(text.replace("</solution>", slide % r"<p>\(a<b\)</p>", 1), encoding="utf-8")
+    assert check_unit(unit).ok
+    unit.write_text(text.replace("</solution>", slide % html, 1), encoding="utf-8")
+    assert any("<slide_solution>" in e and said in e for e in check_unit(unit).errors)
+
+
 def test_relative_image_must_exist(course):
     unit = course / "unit1" / "calculus.xml"
     edit(unit, "/pkg_assets/unit1_images/xexpx_soln.png", "figs/plot.png")

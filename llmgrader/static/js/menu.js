@@ -499,6 +499,14 @@ function initializeMenuSystem() {
     var signInLink = document.getElementById('sign-in-link');
     var signOutLink = document.getElementById('sign-out-link');
 
+    // Come back to this page, and this question, after signing in.  Read at
+    // the click: the address follows the question being shown.
+    if (signInLink) {
+        signInLink.addEventListener('click', function () {
+            signInLink.href = '/auth/login?next=' + encodeURIComponent(window.location.pathname);
+        });
+    }
+
     function enableAdminMenuItems() {
         if (adminMenuButton) {
             adminMenuButton.disabled = false;
@@ -642,6 +650,20 @@ function initializeMenuSystem() {
         return label;
     }
 
+    // Where the package being served came from, as far as the log says: it
+    // starts with LLM Grader 0.4.0.
+    function packageVersionTitle(course) {
+        if (!course.package_version) return '';
+        var load = course.last_load;
+        if (!load || load.version !== course.package_version) return 'Course package version';
+        var text = 'Loaded ' + formatWhen(new Date(load.at))
+            + (load.via === 'token' ? ' with the upload token' : ' by an admin');
+        var sources = Object.keys(load.sources || {}).map(function (repo) {
+            return repo + ' ' + load.sources[repo];
+        });
+        return text + (sources.length ? '\nFrom ' + sources.join(', ') : '');
+    }
+
     function renderManageCourses(payload) {
         var courses = (payload && payload.courses) || [];
         manageCoursesBody.innerHTML = '';
@@ -667,7 +689,7 @@ function initializeMenuSystem() {
             var version = document.createElement('td');
             version.className = 'course-package-version';
             version.textContent = course.package_version || '';
-            version.title = course.package_version ? 'Course package version' : '';
+            version.title = packageVersionTitle(course);
             version.style.padding = '4px 8px';
             version.style.whiteSpace = 'nowrap';
             version.style.fontFamily = 'monospace';
@@ -693,6 +715,17 @@ function initializeMenuSystem() {
 
             var actions = document.createElement('td');
             actions.style.textAlign = 'right';
+            actions.style.whiteSpace = 'nowrap';
+            if (course.upload_token_available) {
+                var tokenBtn = document.createElement('button');
+                tokenBtn.type = 'button';
+                tokenBtn.className = 'modal-btn';
+                tokenBtn.textContent = 'Upload token…';
+                tokenBtn.dataset.uploadTokenCourseId = course.id;
+                tokenBtn.style.marginRight = '6px';
+                tokenBtn.addEventListener('click', function () { openUploadToken(course); });
+                actions.appendChild(tokenBtn);
+            }
             if (!course.deleted_at) {
                 var archiveBtn = document.createElement('button');
                 archiveBtn.type = 'button';
@@ -1070,6 +1103,83 @@ function initializeMenuSystem() {
     if (demoCodeUpdateBtn) demoCodeUpdateBtn.addEventListener('click', updateDemoCodeNow);
     if (demoCodeCloseBtn) demoCodeCloseBtn.addEventListener('click', closeDemoCodeDialog);
 
+    // ---------------------------------------------------------------
+    //  Upload token (plans/portal_repo.md, 5.0)
+    // ---------------------------------------------------------------
+    var uploadTokenModal = document.getElementById('upload-token-modal');
+    var uploadTokenValue = document.getElementById('upload-token-value');
+    var uploadTokenCourse = null;
+
+    function showUploadTokenError(message) {
+        var box = document.getElementById('upload-token-error');
+        box.textContent = message || '';
+        box.style.display = message ? 'block' : 'none';
+    }
+
+    function renderUploadToken(token) {
+        var status = uploadTokenCourse.upload_token;
+        document.getElementById('upload-token-status').textContent = !status
+            ? 'This course has no upload token.'
+            : 'Created ' + formatWhen(new Date(status.created_at)) + '. '
+                + (status.last_used_at ? 'Last used ' + formatWhen(new Date(status.last_used_at)) + '.'
+                                       : 'Not used yet.');
+        document.getElementById('upload-token-create-btn').textContent = status ? 'Replace' : 'Create';
+        document.getElementById('upload-token-revoke-btn').style.display = status ? '' : 'none';
+        uploadTokenValue.value = token || '';
+        document.getElementById('upload-token-new').style.display = token ? 'block' : 'none';
+        document.getElementById('upload-token-copy-btn').style.display = token ? '' : 'none';
+    }
+
+    function openUploadToken(course) {
+        uploadTokenCourse = course;
+        document.getElementById('upload-token-title').textContent =
+            'Upload token \u2014 ' + (course.name || course.id);
+        showUploadTokenError('');
+        renderUploadToken('');
+        uploadTokenModal.style.display = 'flex';
+    }
+
+    function closeUploadToken() {
+        uploadTokenModal.style.display = 'none';
+        uploadTokenValue.value = '';       // not left in the page
+        refreshManageCourses();
+    }
+
+    async function changeUploadToken(method, question) {
+        var course = uploadTokenCourse;
+        if (course.upload_token && !window.confirm(question)) return;
+        showUploadTokenError('');
+        try {
+            var resp = await fetch('/api/admin/courses/' + encodeURIComponent(course.id)
+                                   + '/upload-token', { method: method });
+            var data = await resp.json().catch(function () { return {}; });
+            if (!resp.ok) throw new Error(data.error || 'The token was not changed.');
+            course.upload_token = data.upload_token;
+            if (uploadTokenCourse === course) renderUploadToken(data.token || '');
+        } catch (err) {
+            showUploadTokenError(err.message);
+        }
+    }
+
+    if (uploadTokenModal) {
+        document.getElementById('upload-token-create-btn').addEventListener('click', function () {
+            changeUploadToken('POST', 'Replace this token?\n\nThe old one stops working at once, '
+                              + 'so the GitHub secret must be updated too.');
+        });
+        document.getElementById('upload-token-revoke-btn').addEventListener('click', function () {
+            changeUploadToken('DELETE', 'Revoke this token?\n\nIt stops working at once.');
+        });
+        document.getElementById('upload-token-copy-btn').addEventListener('click', async function () {
+            uploadTokenValue.select();
+            try {
+                await navigator.clipboard.writeText(uploadTokenValue.value);
+            } catch (err) {
+                showUploadTokenError('Could not copy. The token is selected: copy it by hand.');
+            }
+        });
+        document.getElementById('upload-token-close-btn').addEventListener('click', closeUploadToken);
+    }
+
     async function archiveCourse(course) {
         var name = course.name || course.id;
         var confirmed = window.confirm(
@@ -1190,6 +1300,12 @@ function initializeMenuSystem() {
         }
     }
 
+    // An admin may drop a question on purpose, so it is said, not refused.
+    function droppedText(loaded) {
+        return loaded.removed_text
+            ? ' It no longer has these questions: ' + loaded.removed_text + '.' : '';
+    }
+
     function openLoadCourseModal() {
         if (!loadCourseModal || !coursePackageFileInput) {
             return;
@@ -1250,13 +1366,20 @@ function initializeMenuSystem() {
                 var loaded = await response.json();
                 closeLoadCourseModal();
                 
-                // Loading into the course being viewed refreshes the unit list;
-                // loading into another one changes nothing on screen.
+                // Loading into the course being viewed redraws what is on screen;
+                // loading into another one changes nothing there.
                 if (loaded.course_id && loaded.course_id !== (window.LLMGRADER_COURSE_ID || '')) {
-                    alert('Package ' + (loaded.package_version || '') + ' loaded into '
-                          + loaded.course_id + '. Switch to that course to see it.');
-                } else if (typeof loadUnits === 'function') {
-                    await loadUnits();
+                    showLinkNotice('Package ' + (loaded.package_version || '') + ' was loaded into '
+                                   + loaded.course_id + '. Switch to that course to see it.'
+                                   + droppedText(loaded));
+                } else {
+                    var refreshed = await refreshAfterPackageLoad().catch(function (err) {
+                        console.error('Could not redraw after a package load:', err);
+                        return false;
+                    });
+                    showLinkNotice('Package ' + (loaded.package_version || '') + ' was loaded.'
+                                   + (refreshed ? '' : ' Reload the page to see it.')
+                                   + droppedText(loaded));
                 }
             } catch (error) {
                 // Inline rather than an alert: a refused upload names two

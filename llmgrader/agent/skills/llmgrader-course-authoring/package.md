@@ -2,8 +2,8 @@
 
 The goal is a course config that lists every unit and image, a package
 built from it, and a way for the instructor to see the content before
-students do. Everything here is free and local. Uploading is the
-instructor's (stop 5).
+students do. Everything here is free and local. Getting it to students is
+stop 5.
 
 The manual is `docs/admin/buildcourse/pkgconfig.md` (the config),
 `docs/admin/buildcourse/upload.md` (build and upload),
@@ -22,6 +22,11 @@ package). Copy the form of the entries already there. The order of
 the repository and a `<destination>` in the package. Unit XML then refers to
 it as `/pkg_assets/<destination>/...`. Prefer adding a file to a folder
 that is already mapped over adding a new mapping.
+
+A unit can start with a short `<id>`, which links and slides use to open its
+questions (`docs/admin/buildcourse/links.md`). Name the topic, such as
+`multipath`, not the number, which changes when units move. Never change one
+that exists: it may be printed on slides.
 
 Don't touch `<course_id>`. Changing `<name>` or `<semester>` only changes
 the banner: the portal keeps the id it registered.
@@ -76,6 +81,39 @@ it also builds the course MCP's materials, and can stop on a problem there.
 That is a separate configuration (`docs/admin/mcp/`): report the problem,
 and don't change the MCP config unless asked.
 
+## Questions on HTML slides
+
+A course with reveal.js decks in a public repository can carry its questions
+as text on the slides. The manual is `docs/admin/buildcourse/slides.md`. Run
+this from the solutions repository, and give the deck's folder name to do
+only one:
+
+```
+llmgrader_fill_questions --dry-run
+llmgrader_fill_questions
+```
+
+Never copy a question or solution into a slide by hand, or edit between the
+`llmgrader:` comments. Change the unit XML and run the command again. If it
+says the text was edited by hand, show the instructor that edit before using
+`--force`, which discards it.
+
+**Stop before adding a solution.** Only when the instructor names the question,
+and after saying that it becomes public on the next push and stays in the git
+history:
+
+```
+llmgrader_fill_questions <deck> --solution <unit>/<question>
+```
+
+A required question is refused. Don't pass `--allow-required` unless the
+instructor says to. If a solution is too long for a slide, draft a
+`<slide_solution>` in the unit XML and show it (stop 2). Pushing the public
+repository is the instructor's.
+
+After editing a question that is on a slide, run
+`llmgrader_fill_questions --check`, and say if the slides need a refill.
+
 ## Gradescope autograders
 
 A problem graded through Gradescope has an `autograder/` folder beside its
@@ -100,8 +138,12 @@ Report:
 - any autograder you rebuilt;
 - the preview command or HTML paths.
 
-Uploading the package, in the portal's admin view under **Load course
-package**, is the instructor's (`upload.md#upload-via-the-admin-interface`).
+If the course has `.github/workflows/release-to-portal.yml`, the instructor can
+ask you to release it: [release.md](release.md). Don't release unless they ask.
+
+Otherwise uploading is the instructor's, in the portal's admin view: **Admin
+-> Manage Courses** (Add Course) the first time, **Admin -> Load Course
+Package** after that (`upload.md#upload-via-the-admin-interface`).
 The portal checks the package's course id and validates it before replacing
 anything, so a wrong or broken package is refused and the course keeps
 serving what it had.

@@ -19,22 +19,27 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from llmgrader.agent.release_workflow import WORKFLOW_PATH, is_repo_root, render
+
 # Build output: rebuilt on every create_soln_pkg, never committed.
 # create_qfile --soln writes <unit>_soln.html (and .pdf) beside the unit: a
 # page of solutions that must never be committed to a repository by accident.
 GITIGNORE_LINES = [
     "soln_package/", "soln_package.zip",
     "*_soln.html", "*_soln.pdf", "*_soln_duplex.pdf",
+    "local_data/",   # llmgrader_test's reports
 ]
 
 # Commands that are free and only read or report. The ones that cost money
-# (llmgrader_test run, llmgrader_answer, llmgrader_exam grade and split
+# (llmgrader_test run, llmgrader_answer, llmgrader_exam grade and split,
 # without --dry-run) stay off, so the permission prompt is a second check
 # behind the skills' stops. A --dry-run rule matches only with --dry-run last.
 FREE_COMMANDS = [
     "llmgrader_validate *",
     "llmgrader_validate",
     "llmgrader_test check *",
+    "llmgrader_test run * --dry-run",
+    "llmgrader_answer * --dry-run",
     "llmgrader_agent_setup --list",
     "create_qfile *",
     "llmgrader_exam status *",
@@ -61,6 +66,7 @@ class InitError(RuntimeError):
 @dataclass
 class InitResult:
     files: dict[str, str] = field(default_factory=dict)   # relative path -> created|updated|unchanged
+    notes: list[str] = field(default_factory=list)        # for the instructor to read
 
 
 def _merge_gitignore(path: Path) -> str:
@@ -102,22 +108,51 @@ def _merge_settings(path: Path, existing: dict | None) -> str:
     return "created" if existing is None else "updated"
 
 
-def check_init(root: Path) -> None:
-    """Raise ``InitError`` if ``init_course(root)`` would refuse. Writes nothing,
+def _check_workflow(root: Path, force: bool) -> tuple[str, list[str]]:
+    """The release workflow's text and notes, or ``InitError`` if it can't go in."""
+    if not is_repo_root(root):
+        raise InitError("GitHub reads workflows only at the top of a repository, and this folder "
+                        "is not one. Run this at the top of the solutions repo. Nothing was changed.")
+    try:
+        text, notes = render(root)
+    except ValueError as exc:
+        raise InitError(f"{exc} Nothing was changed.")
+    path = root / WORKFLOW_PATH
+    if path.is_file() and path.read_text(encoding="utf-8") != text and not force:
+        raise InitError(f"{WORKFLOW_PATH} exists and is different from what this version writes. "
+                        "Compare them, then use --force to replace it. Nothing was changed.")
+    return text, notes
+
+
+def check_init(root: Path, *, release_workflow: bool = False, force: bool = False) -> None:
+    """Raise ``InitError`` if ``init_course`` would refuse. Writes nothing,
     so the caller can check before installing the skills too."""
     _read_settings(root / ".claude" / "settings.json")
+    if release_workflow:
+        _check_workflow(root, force)
 
 
-def init_course(root: Path) -> InitResult:
-    """Add the course-independent files to the repository at ``root``.
+def init_course(root: Path, *, release_workflow: bool = False, force: bool = False) -> InitResult:
+    """Add the course-independent files to the repository at ``root``, and the
+    release workflow when asked for (``release_workflow.py``).
 
     Raises ``InitError`` before writing anything if an existing file cannot
     be merged into.
     """
     settings_path = root / ".claude" / "settings.json"
     settings = _read_settings(settings_path)   # refuse first: all or nothing
+    workflow = _check_workflow(root, force) if release_workflow else None
 
     result = InitResult()
     result.files[".gitignore"] = _merge_gitignore(root / ".gitignore")
     result.files[".claude/settings.json"] = _merge_settings(settings_path, settings)
+    if workflow is not None:
+        text, result.notes = workflow
+        path = root / WORKFLOW_PATH
+        before = path.read_text(encoding="utf-8") if path.is_file() else None
+        if before != text:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
+        result.files[WORKFLOW_PATH] = ("created" if before is None else
+                                       "unchanged" if before == text else "updated")
     return result

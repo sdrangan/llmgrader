@@ -190,7 +190,7 @@ Each unit after that is the step 3 prompt again. Other things you can ask:
 The agent stops by itself **before anything that costs money** (grading
 calls, which it estimates first with a free dry run) and **before anything
 that reaches students** (you upload the package). See
-[Authoring with an Agent](../buildcourse/agent.md#where-it-stops-for-you).
+[Adding and Revising Units](../buildcourse/agent.md#where-it-stops-for-you).
 
 ## 6. When You Want Students on It
 
@@ -208,5 +208,20 @@ upload the course package in the portal's **Manage Courses** -- the agent
 gives you the file, and you upload it, since that puts the course in front
 of students.
 
-The details are in [Deploying the App](../deploy/) and
+The details are in [Putting It Online](../deploy/) and
 [Uploading the Package](../buildcourse/upload.md).
+
+---
+
+## What Next
+
+The course is set up. Where you go from here depends on what you want:
+
+| You want to | Go to |
+| --- | --- |
+| Write the other units, and make sure they grade fairly | [Developing Your Course](../buildcourse/) |
+| Let students use it | [Putting It Online](../deploy/) |
+| Record homework scores in Gradescope | [Homework in Gradescope](../gradescope/) |
+| Grade a paper exam | [Grading Scanned Exams](../gsexams/) |
+| Let students' own AI assistants read the course | [Course MCP](../mcp/overview.md) |
+| Look up a file format or a command | [Reference](../reference/) |

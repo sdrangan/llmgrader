@@ -1,11 +1,28 @@
 ---
 title: Deploying on Render
-parent: Deploying the App
+parent: Putting It Online
 nav_order: 2
 has_children: false
 ---
 
 # Deploying the LLM Grader on Render
+
+## Ask the agent
+
+> Google sign-in is set up. Help me create the portal on Render.
+
+The agent creates the portal repo from the template, sets the service's name
+in `render.yaml`, and tells you what to enter at each step in Render's
+dashboard. If a deploy fails, paste it the log.
+
+## Where it stops for you
+
+1. **Before creating the portal repo** on your GitHub account, and before
+   pushing a change to it.
+2. **At a paid choice**: a disk needs a paid instance -- you pick it.
+3. **At the service's settings**: you enter the values, secrets included, in
+   Render yourself.
+4. **If you already have a portal**: it doesn't create a second one.
 
 ## Overview
 
@@ -25,7 +42,7 @@ The portal repo is tiny and has no code. You create it from the public
 template [`sdrangan/llmgrader-portal-template`](https://github.com/sdrangan/llmgrader-portal-template):
 
 ```
-requirements.txt   llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.2.0
+requirements.txt   llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.4.0
 render.yaml        the Render Blueprint: web service, disk, environment variables
 .python-version    the Python version Render builds with
 README.md, CLAUDE.md
@@ -42,8 +59,12 @@ A Render deployment consists of:
 Courses never go in the portal repo. They reach the portal as a solution
 package uploaded in **Manage Courses**, and are stored on the disk.
 
-Before starting, create a Render account by linking your GitHub account to
-Render. A disk needs a paid instance type.
+Before starting:
+
+- Create a Render account by linking your GitHub account to Render. A disk
+  needs a paid instance type.
+- [Set up Google OAuth](../setup/oauth.md). Step 2 asks for its client ID and
+  secret, and for the redirect URI, which contains the service's name.
 
 > **Already running a portal?** Do not follow this page: it creates a new
 > service with a new, empty disk. Change the existing service's settings
@@ -59,7 +80,8 @@ Render. A disk needs a paid instance type.
 2. Make it **private**, and name it for your portal, e.g. `my-portal`.
 3. Optionally, edit `render.yaml` and change the service's `name`
    (`llmgrader-portal` by default). It becomes part of the service's URL,
-   `https://<name>.onrender.com`, which you need for the Google redirect URI.
+   `https://<name>.onrender.com`, and must match the redirect URI you gave
+   Google.
 
 ## 2. Create the Service from the Blueprint
 
@@ -107,6 +129,10 @@ feature. A declared but empty variable looks configured and is not.
 | `PYTHON_VERSION` | overrides `.python-version`, e.g. `3.12.3` |
 | `LLMGRADER_MIGRATE_COURSE_ID` | naming the course on the first boot after upgrading a portal older than 0.2; see [below](#naming-your-course-on-an-upgrade) |
 
+`LLMGRADER_UPLOAD_TOKEN` does not belong here. It is set where a course is
+uploaded *from*, usually as a GitHub secret, and the portal keeps only a hash of
+it in its own storage: see [Releasing from GitHub](../buildcourse/release.md).
+
 Notes:
 
 - `LLMGRADER_GOOGLE_REDIRECT_URI` must exactly match one of the authorized
@@ -137,7 +163,7 @@ missing, with secrets masked.
 
 Open the URL, sign in with the admin email, and
 [upload your first course package](../buildcourse/upload.md) in
-**Manage Courses → Add Course**.
+**Admin → Manage Courses…**.
 
 ## 5. Redeploying and Upgrading
 
@@ -187,8 +213,6 @@ the contents of `/var/data` from the service's **Shell**, or delete and
 recreate the disk. Either erases every submission: back the database up first
 (see [Backing Up the Database](./upgrade.md#backing-up-the-database)).
 
-Next: [Google sign-in and admin access](../setup/oauth.md)
-
 ---
 
 ## Naming your course on an upgrade
@@ -219,3 +243,7 @@ The variable is read only when a course is first registered. Once
 safely leave it set or delete it afterwards. A package that declares its own
 `<course_id>` always wins over it — see
 [the package configuration file](../buildcourse/pkgconfig.md).
+
+---
+
+Next: [Uploading the Package](../buildcourse/upload.md)

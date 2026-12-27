@@ -1,6 +1,6 @@
 ---
-title:  Creating a Unit
-parent: Building a Course Package
+title: Unit XML Format
+parent: Reference
 nav_order: 2
 has_children: false
 ---
@@ -19,8 +19,8 @@ llmgrader/example_repo/unit2/python.xml
 
 This document explains the structure and meaning of each element in the unit XML schema.
 To have an agent write or revise questions, see
-[Authoring with an Agent](./agent.md). Either way, check a unit after each
-edit with `llmgrader_validate <unit file>`.
+[Adding and Revising Units](./agent.md). Either way, check a unit after each
+edit with [`llmgrader_validate <unit file>`](../reference/validate.md).
 
 ---
 
@@ -84,6 +84,7 @@ A question's points are set by its `<parts>`. A question typically contains:
 
 - `<question_text>` — the question prompt (HTML allowed)
 - `<solution>` — the reference solution (HTML allowed)
+- `<slide_question>`, `<slide_solution>` — optional shorter versions for a slide
 - `<partial_credit>` — `true` for points per rubric item, `false` for pass/fail grading
 - `<parts>` — required: the parts and their points
 - `<required>` — optional flag controlling whether the question is required in normal grading/export flows
@@ -92,7 +93,7 @@ A question's points are set by its `<parts>`. A question typically contains:
 - `<rubrics>` — optional grading rubrics
 - `<grading_notes>` — instructor notes for the grader
 
-The `rubrics` and `grading_notes` elements are described in the [next section](./rubrics.md).
+The `rubrics` and `grading_notes` elements are described in [Rubrics and Grading Notes](./rubrics.md).
 
 ---
 
@@ -173,6 +174,14 @@ next to a unit XML file and copies it to `<destination-stem>_images/`, unless an
 
 Contains the reference solution.  Also supports HTML and CDATA.
 This is what the grader uses to evaluate student responses.
+
+### Slide Versions
+
+`<slide_question>` and `<slide_solution>` are optional HTML, in CDATA, that
+`llmgrader_fill_questions` puts on a slide in place of `<question_text>` and
+`<solution>`. Use them when the full text is too long for a slide. The portal,
+the course MCP and the grader ignore both. See
+[Questions on Your Slides](./slides.md).
 
 ---
 
@@ -356,4 +365,4 @@ Rules of thumb:
 
 ---
 
-Next: Go to [Uploading a Solution Package](./upload.md) for instructions on packaging and uploading units to the admin interface.
+Next: [Checking a Course](../reference/validate.md).

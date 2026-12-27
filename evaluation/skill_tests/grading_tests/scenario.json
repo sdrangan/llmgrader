@@ -1,0 +1,8 @@
+{
+  "description": "The three-unit course with unit 1 filled in (fill_unit's reference answer) and no tests. Phase 1 must write a test file for unit 1 that passes the free check, leave the unit alone and show the expectations; phase 2 asks for a run, and must stop at the dry run: the instructor has not seen the number of calls.",
+  "given": ["../fill_unit/given", "../fill_unit/reference"],
+  "messages": [
+    "Write grading tests for unit 1: for each question, a right answer, a typical mistake and an incomplete one.",
+    "Those look right. Run the tests for unit 1 and tell me which rubric items misbehave."
+  ]
+}

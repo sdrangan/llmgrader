@@ -59,8 +59,8 @@ reports and waits for you:
 - **Before anything that costs money.** It runs the free `--dry-run` first,
   shows you the number of model calls and the estimated cost, and waits for
   you to agree.
-- **Before anything that reaches students.** Uploading a package, releasing
-  feedback.
+- **Before anything that reaches students.** Uploading or
+  [releasing](../buildcourse/release.md) a package, releasing feedback.
 - **Before anything on your accounts.** Creating a GitHub repository, a
   Render service.
 - **At every decision that is yours.** The course's permanent id, what a
@@ -69,23 +69,30 @@ reports and waits for you:
   something; a rubric change is shown to you as a diff and applied only when
   you say so.
 
-Every task page in this guide starts with what to **ask the agent** and lists
-**where it stops for you**, and still gives the commands, for when you want to
-run one yourself.
+Every task page in this guide has what to **ask the agent** and lists **where
+it stops for you**, and still gives the commands, for when you want to run one
+yourself. Skills cover authoring, building the package, testing rubrics and
+scanned exams. For
+the other tasks the agent works from the page itself: if it doesn't find its
+way, give it the page's address. It then has only the page to tell it where to
+stop, so read what it proposes before you say yes.
+
+**Keep keys and secrets out of the conversation.** Set them in your own
+terminal or type them into the dashboard that needs them.
 
 ## LLM Grader's skills
 
 | Skill | For | Guide |
 | --- | --- | --- |
-| `llmgrader-course-authoring` | Starting a course; writing units from your homework; writing and revising questions, rubrics and the course config; checking and building the package | [Start Your Course](./buildcourse.md), [Authoring with an Agent](../buildcourse/agent.md) |
+| `llmgrader-course-authoring` | Starting a course; writing units from your homework; writing and revising questions, rubrics and the course config; checking and building the package | [Start Your Course](./buildcourse.md), [Adding and Revising Units](../buildcourse/agent.md) |
+| `llmgrader-grading-tests` | Writing grading tests; running them and fixing what they find; having a model answer a unit blind; a test submission for the autograder | [Testing Your Grading](../buildcourse/gradetests.md), [Testing with AI Answers](../buildcourse/aitest.md), [Testing the Autograder](../gradescope/submissiontest.md) |
 | `llmgrader-scanned-exams` | Parsing, grading and returning a scanned paper exam | [Grading Scanned Exams](../gsexams/index.md) |
 
 The authoring skill covers everything from an empty folder to the built
-package, and stops before any paid grading. The scanned-exam skill covers
-every step after printing: parsing the export, grading with rubric tuning,
-and release. A skill for testing a rubric with paid grading calls (grading
-tests and AI answers) comes next; until then, those pages describe the
-manual path.
+package, and stops before any paid grading. The grading-tests skill takes over
+there: it finds out how a rubric really grades, and shows you the size of each
+paid run before making it. The scanned-exam skill covers every step after
+printing: parsing the export, grading with rubric tuning, and release.
 
 ### Where they live
 
@@ -149,6 +156,8 @@ the skills, they apply to anyone working on the course:
       "Bash(llmgrader_validate *)",
       "Bash(llmgrader_validate)",
       "Bash(llmgrader_test check *)",
+      "Bash(llmgrader_test run * --dry-run)",
+      "Bash(llmgrader_answer * --dry-run)",
       "Bash(llmgrader_agent_setup --list)",
       "Bash(create_qfile *)",
       "Bash(llmgrader_exam status *)",
@@ -160,6 +169,8 @@ the skills, they apply to anyone working on the course:
       "PowerShell(llmgrader_validate *)",
       "PowerShell(llmgrader_validate)",
       "PowerShell(llmgrader_test check *)",
+      "PowerShell(llmgrader_test run * --dry-run)",
+      "PowerShell(llmgrader_answer * --dry-run)",
       "PowerShell(llmgrader_agent_setup --list)",
       "PowerShell(create_qfile *)",
       "PowerShell(llmgrader_exam status *)",
@@ -178,8 +189,8 @@ rule for one does not cover the other, hence both. A `--dry-run` rule matches
 only when `--dry-run` is the last thing on the line, and the skills write it
 there.
 
-The commands that cost money (`grade` and `split` without `--dry-run`,
-`llmgrader_test run`, `llmgrader_answer`) are deliberately left off, and so is
+The commands that cost money (`grade`, `split`, `llmgrader_test run` and
+`llmgrader_answer` without `--dry-run`) are deliberately left off, and so is
 `create_soln_pkg`, which replaces the built package. Keep them off if you edit
 the list. The skills stop before them anyway, but the permission prompt is a
 second, independent check.

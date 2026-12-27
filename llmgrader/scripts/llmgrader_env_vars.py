@@ -30,6 +30,9 @@ ENV_VARS = [
     EnvVarSpec("LLMGRADER_MCP_ENABLED"),
     EnvVarSpec("LLMGRADER_MCP_TOKEN", sensitive=True),
     EnvVarSpec("LLMGRADER_MCP_CODE"),
+    # One course's upload token, set where llmgrader_upload runs.  MISSING on a
+    # portal, always: it keeps only a hash of each, in its own storage.
+    EnvVarSpec("LLMGRADER_UPLOAD_TOKEN", sensitive=True),
 ]
 
 

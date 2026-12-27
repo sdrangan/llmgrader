@@ -39,12 +39,11 @@ def test_a_fresh_folder_gets_skills_gitignore_and_permissions(tmp_path, monkeypa
 
 def test_paid_commands_are_never_pre_allowed():
     rules = " ".join(allow_rules())
-    assert "llmgrader_test run" not in rules
-    assert "llmgrader_answer" not in rules
     assert "create_soln_pkg" not in rules  # free, but it replaces soln_package/
     for cmd in FREE_COMMANDS:
-        if cmd.startswith(("llmgrader_exam grade", "llmgrader_exam split")):
-            assert cmd.endswith("--dry-run"), cmd
+        if cmd.startswith(("llmgrader_exam grade", "llmgrader_exam split", "llmgrader_test run", "llmgrader_answer")):
+            assert cmd.endswith(" --dry-run"), cmd
+        assert not cmd.startswith("llmgrader_test *"), cmd
 
 
 def test_rerunning_changes_nothing(tmp_path, monkeypatch, capsys):
@@ -93,3 +92,115 @@ def test_the_setup_page_lists_exactly_what_init_allows():
     block = re.search(r"```json\n(.*?)```", page, re.S)
     assert block, "agent.md has no ```json block"
     assert json.loads(block.group(1))["permissions"]["allow"] == allow_rules()
+
+
+# ---------------------------------------------------------------------------
+# --release-workflow (plans/portal_repo.md, 5.0)
+# ---------------------------------------------------------------------------
+
+import subprocess  # noqa: E402
+
+import pytest  # noqa: E402
+
+from llmgrader.agent import release_workflow  # noqa: E402
+
+WORKFLOW = release_workflow.WORKFLOW_PATH
+
+
+@pytest.fixture()
+def course(tmp_path, monkeypatch):
+    make_skill(tmp_path / "src", "llmgrader-a")
+    root = tmp_path / "robotics-soln"
+    root.mkdir()
+    subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(release_workflow, "llmgrader_version", lambda: "0.4.0")
+    return root
+
+
+def setup(course, *args) -> int:
+    return llmgrader_agent_setup.main(["--source", str(course.parent / "src"), *args])
+
+
+def test_the_workflow_is_written_only_when_asked_for(course, capsys):
+    assert setup(course, "--init") == 0
+    assert not (course / ".github").exists()
+    assert "--release-workflow" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        setup(course, "--release-workflow")
+    assert setup(course, "--init", "--release-workflow") == 0
+    assert (course / WORKFLOW).is_file()
+
+
+def test_what_the_workflow_does(course):
+    yaml = pytest.importorskip("yaml")
+    setup(course, "--init", "--release-workflow")
+    text = (course / WORKFLOW).read_text(encoding="utf-8")
+    assert "@@" not in text
+    flow = yaml.safe_load(text)
+    on = flow[True]                       # YAML reads a bare `on` as true
+    assert set(on) == {"push", "workflow_dispatch"}
+    assert on["push"] == {"branches": ["portal"]}
+    assert flow["permissions"] == {"contents": "read"}
+    assert flow["concurrency"]["cancel-in-progress"] is False
+    (job,) = flow["jobs"].values()
+    assert job["if"] == "github.ref == 'refs/heads/portal'"
+
+    uses = [step["uses"] for step in job["steps"] if "uses" in step]
+    assert uses and all(re.fullmatch(r"actions/[a-z-]+@[0-9a-f]{40}", use) for use in uses)
+    assert not any("artifact" in use for use in uses)
+    runs = [step["run"] for step in job["steps"] if "run" in step]
+    assert "llmgrader@v0.4.0" in runs[0] and runs[1] == "llmgrader_validate"
+    assert "${{" not in "".join(runs)     # nothing is pasted into a shell command
+    holders = [step for step in job["steps"] if "UPLOAD_TOKEN" in str(step)]
+    assert len(holders) == 1              # only the step that uploads sees the token
+    assert holders[0]["env"]["LLMGRADER_UPLOAD_TOKEN"] == "${{ secrets.LLMGRADER_UPLOAD_TOKEN }}"
+
+
+def mcp_config(course, roots: str, code: str = "") -> None:
+    (course / "llmgrader_mcp_config.xml").write_text(
+        f"<llmgrader_mcp><roots>{roots}</roots>{code}</llmgrader_mcp>", encoding="utf-8")
+
+
+def test_the_public_repo_is_checked_out_beside_it(course):
+    yaml = pytest.importorskip("yaml")
+    mcp_config(course, '<root id="pub" path="../robotics"/><root id="here" path="exams"/>',
+               '<code repo="https://github.com/prof/robotics" branch="main" root="pub"/>')
+    setup(course, "--init", "--release-workflow")
+    (job,) = yaml.safe_load((course / WORKFLOW).read_text(encoding="utf-8"))["jobs"].values()
+    checkouts = [step["with"] for step in job["steps"] if "checkout" in step.get("uses", "")]
+    assert [c["path"] for c in checkouts] == ["robotics-soln", "robotics"]
+    assert checkouts[1]["repository"] == "prof/robotics" and checkouts[1]["ref"] == "main"
+
+
+def test_a_root_it_cannot_work_out_is_said(course, capsys):
+    mcp_config(course, '<root id="a" path="../unknown"/><root id="b" path="C:/slides"/>')
+    assert setup(course, "--init", "--release-workflow") == 0
+    out = capsys.readouterr().out
+    assert "../unknown" in out and "C:/slides" in out
+
+
+def test_an_edited_workflow_is_not_replaced_unasked(course, capsys):
+    setup(course, "--init", "--release-workflow")
+    assert setup(course, "--init", "--release-workflow") == 0       # unchanged
+    path = course / WORKFLOW
+    path.write_text("name: mine\n", encoding="utf-8")
+    assert setup(course, "--init", "--release-workflow") == 1
+    assert path.read_text(encoding="utf-8") == "name: mine\n"
+    assert setup(course, "--init", "--release-workflow", "--force") == 0
+    assert "llmgrader_upload" in path.read_text(encoding="utf-8")
+
+
+def test_a_version_without_the_command_is_not_pinned(course, monkeypatch, capsys):
+    """An editable install reports the version it was installed as."""
+    monkeypatch.setattr(release_workflow, "llmgrader_version", lambda: "0.2.0")
+    assert setup(course, "--init", "--release-workflow") == 1
+    assert "0.4.0" in capsys.readouterr().err
+    assert not (course / ".github").exists() and not (course / ".gitignore").exists()
+
+
+def test_only_at_the_top_of_a_repository(course, monkeypatch, capsys):
+    (course / "sub").mkdir()
+    monkeypatch.chdir(course / "sub")
+    assert setup(course, "--init", "--release-workflow") == 1
+    assert "top of" in capsys.readouterr().err

@@ -34,6 +34,7 @@ let currentUnitItems = {};          // dict: qtag -> question object
 let currentUnitName = null;         // current unit name
 let currentStudentSolutions = {};   // dict: qtag -> student solution
 let currentQtagName = null;
+let currentUnitLinks = {};          // dict: qtag -> the address that opens it
 let currentActiveView = null;
 let lastValidationAlert = null;
 
@@ -302,6 +303,7 @@ function loadSessionState() {
     if (stored) {
         try {
             sessionState = JSON.parse(stored);
+            sessionStateRaw = stored;
             console.log("Session state loaded from localStorage");
         } catch (e) {
             console.error("Failed to parse session state:", e);
@@ -312,16 +314,74 @@ function loadSessionState() {
     }
 }
 
+// Two tabs on one course share one saved entry, and a save writes all of it.
+// So a tab must take in what the others have saved before it changes anything:
+// a tab that wrote back the copy it loaded would erase answers typed elsewhere
+// since.  Links that open a question in a new tab make two tabs ordinary.
+//
+// sessionStateRaw is the text this tab last read or wrote, so the common case,
+// nothing changed, costs one string comparison.
+let sessionStateRaw = null;
+let sessionStateUnsaved = false;    // a save failed: memory is ahead of storage
+
+function refreshSessionState() {
+    if (sessionStateUnsaved) return;    // reading back would lose that work
+    const stored = localStorage.getItem(sessionStateKey());
+    if (stored === null || stored === sessionStateRaw) return;
+    try {
+        sessionState = JSON.parse(stored);
+        sessionStateRaw = stored;
+    } catch (e) {
+        console.error("Failed to parse session state:", e);
+    }
+}
+
 function saveSessionState() {
     try {
-        localStorage.setItem(sessionStateKey(), JSON.stringify(sessionState));
+        const text = JSON.stringify(sessionState);
+        localStorage.setItem(sessionStateKey(), text);
+        sessionStateRaw = text;
+        sessionStateUnsaved = false;
         console.log("Session state saved to localStorage");
     } catch (e) {
+        sessionStateUnsaved = true;
         console.warn("Failed to save session state (storage quota may be exceeded):", e);
     }
 }
 
+// Another tab saved: show it here too, if it touches what is on screen.  The
+// browser sends this event only to the tabs that did not make the change.
+window.addEventListener("storage", (event) => {
+    if (event.storageArea !== localStorage || event.key !== sessionStateKey()) return;
+    const before = sessionState[currentUnitName]?.[currentQtagName];
+    refreshSessionState();
+    if (currentActiveView === "dashboard") {
+        loadDashboardUnit(currentUnitName);
+    } else if (currentActiveView === "grade") {
+        showChangesFromAnotherTab(before, sessionState[currentUnitName]?.[currentQtagName]);
+    }
+});
+
+function showChangesFromAnotherTab(before, after) {
+    if (!after) return;
+    const differs = (field) => JSON.stringify(before?.[field]) !== JSON.stringify(after[field]);
+    const solBox = document.getElementById("student-solution");
+    if (solBox && differs("student_solution")) {
+        solBox.value = after.student_solution || "";
+        syncSolutionTextareaSizing(solBox);
+    }
+    if (differs("solution_images")) {
+        renderSolutionImagePreviews(currentUnitName, currentQtagName);
+    }
+    if (differs("parts")) {
+        restorePartUI(currentQtagName, document.getElementById("part-select").value);
+    }
+}
+
+// The saved record of one question, as last saved by any tab.  A later call
+// may return a new object, so do not hold one across an await.
 function getSessionData(unitName, qtag) {
+    refreshSessionState();
     if (!sessionState[unitName]) {
         sessionState[unitName] = {};
     }
@@ -433,6 +493,7 @@ function updateSessionData(unitName, qtag, updates, partLabel = null) {
 }
 
 function pruneSessionState(unitName, currentQtags) {
+    refreshSessionState();
     // Remove any qtags from sessionState[unit] that are not in currentQtags
     if (!sessionState[unitName]) {
         return; // Nothing to prune
@@ -926,6 +987,7 @@ function restoreGradeState() {
     if (qSelect && currentQtagName && currentUnitQtags.includes(currentQtagName)) {
         qSelect.value = currentQtagName;
         displayQuestion(currentQtagName);
+        refreshQuestionAddress();       // another view may have moved on
     }
 }
 
@@ -1060,6 +1122,7 @@ function populateAdminQuestions() {
         // ⭐ ADD THESE TWO LINES
         currentUnitQtags = data.qtags;
         currentUnitItems = data.items;
+        currentUnitLinks = data.links || {};
 
         // If the currentQtagName is not in this unit, fall back to the first qtag
         if (!data.qtags.includes(currentQtagName)) {
@@ -1264,6 +1327,42 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+// ---------------------------
+//  QUESTION ADDRESSES
+// ---------------------------
+// /c/<course>/q/<unit>/<question> opens one question (plans/html_materials.md,
+// section 7).  The server resolves it and says in LLMGRADER_OPEN_QUESTION what
+// it found.  Once a question has been opened by address or chosen in a menu,
+// the address names the one on screen: a refresh keeps the student's place, and
+// copying the address shares the question.  The course's own address is left
+// alone until then, so a bookmark of the course stays one.
+let openQuestion = window.LLMGRADER_OPEN_QUESTION || null;     // used once, by loadUnits
+
+function showQuestionAddress() {
+    const link = currentUnitLinks[currentQtagName];
+    // Only the view that shows the question: an address that opens the grade
+    // view should not be on screen in the admin or dashboard view.
+    if (link && currentActiveView === "grade") {
+        history.replaceState(null, "", link);
+    }
+}
+
+// For a change the student did not make: correct an address that names a
+// question, but do not turn the course's own address into one.
+function refreshQuestionAddress() {
+    if (window.location.pathname.startsWith(courseUrl("/q/"))) {
+        showQuestionAddress();
+    }
+}
+
+function showLinkNotice(message) {
+    const notice = document.getElementById("link-notice");
+    if (!notice) return;
+    document.getElementById("link-notice-text").textContent = message;
+    document.getElementById("link-notice-close").onclick = () => notice.classList.add("hidden");
+    notice.classList.remove("hidden");
+}
+
 // Keeps the banner in step with the loaded course package. The server renders
 // the same values into the page, so this only matters after an admin uploads a
 // new package without reloading.
@@ -1312,7 +1411,17 @@ async function loadUnits() {
     if (unitNames.length > 0) {
         migrateLegacyStorage(sessionStorage, LEGACY_SELECTED_UNIT_KEY, selectedUnitKey());
         const savedUnit = sessionStorage.getItem(selectedUnitKey());
-        if (savedUnit && unitNames.includes(savedUnit)) {
+        const linked = openQuestion;
+        openQuestion = null;
+        if (linked?.error) {
+            showLinkNotice(`${linked.error} Choose one from the menus.`);
+            history.replaceState(null, "", courseUrl("/"));
+        }
+        if (linked?.unit && unitNames.includes(linked.unit)) {
+            dropdown.value = linked.unit;
+            sessionStorage.setItem(selectedUnitKey(), linked.unit);
+            await loadUnit(linked.unit, linked.qtag);
+        } else if (savedUnit && unitNames.includes(savedUnit)) {
             dropdown.value = savedUnit;
             await loadUnit(savedUnit);   // <-- IMPORTANT
         } else {
@@ -1331,21 +1440,23 @@ async function loadUnits() {
     }
 
     const unitSelect = dropdown;
-    dropdown.onchange = () => {
+    dropdown.onchange = async () => {
         if (!dropdown.value) return; // ignore clicks on section separators
         sessionStorage.setItem(selectedUnitKey(), dropdown.value);
         currentUnitName = unitSelect.value;
-        loadUnit(dropdown.value);
+        await loadUnit(dropdown.value);
+        showQuestionAddress();
     };
 }
 
-async function loadUnit(unitName) {
+async function loadUnit(unitName, selectedQtag = null) {
     const resp = await fetch(courseUrl(`/unit/${unitName}`));
     const data = await resp.json();
 
     currentUnitName = unitName;
     currentUnitQtags = data.qtags;
     currentUnitItems = data.items;
+    currentUnitLinks = data.links || {};
     syncQuestionMetadataToSession(unitName, data.items);
 
     // Prune stale qtags from session state
@@ -1353,7 +1464,7 @@ async function loadUnit(unitName) {
 
     // Update the question dropdown.  This will be ignored if
     // we are in a view with no question dropdown (e.g., Dashboard)
-    populateQuestionDropdown(currentUnitQtags);
+    populateQuestionDropdown(currentUnitQtags, selectedQtag);
 
     if (currentActiveView === "dashboard") {
         loadDashboardUnit(unitName);
@@ -1538,6 +1649,7 @@ function populateQuestionDropdown(qtags, selectedQtag = null) {
     dropdown.onchange = () => {
         displayQuestion(dropdown.value);
         currentQtagName = dropdown.value;
+        showQuestionAddress();
     };
 
     // sessionState save/restore wiring restored after UI refactor
@@ -1608,17 +1720,17 @@ async function addSolutionImagesFromFiles(files, unitName, qtag) {
     );
     if (imageFiles.length === 0) return 0;
 
-    const sessionData = getSessionData(unitName, qtag);
     let addedCount = 0;
 
     for (const file of imageFiles) {
-        if (sessionData.solution_images.length >= MAX_SOLUTION_IMAGES) {
+        if (getSessionData(unitName, qtag).solution_images.length >= MAX_SOLUTION_IMAGES) {
             alert(`You can attach at most ${MAX_SOLUTION_IMAGES} images per question.`);
             break;
         }
         try {
             const dataUri = await resizeAndEncodeImage(file);
-            sessionData.solution_images.push(dataUri);
+            getSessionData(unitName, qtag).solution_images.push(dataUri);
+            saveSessionState();
             addedCount += 1;
         } catch (err) {
             console.error("Failed to encode image:", err);
@@ -1626,7 +1738,6 @@ async function addSolutionImagesFromFiles(files, unitName, qtag) {
     }
 
     if (addedCount > 0) {
-        saveSessionState();
         renderSolutionImagePreviews(unitName, qtag);
     }
 
@@ -1658,7 +1769,9 @@ function renderSolutionImagePreviews(unitName, qtag) {
         removeBtn.textContent = "×";
         removeBtn.title = "Remove image";
         removeBtn.addEventListener("click", () => {
-            sessionData.solution_images.splice(index, 1);
+            const images = getSessionData(unitName, qtag).solution_images;
+            const position = images.indexOf(dataUri);
+            if (position !== -1) images.splice(position, 1);
             saveSessionState();
             renderSolutionImagePreviews(unitName, qtag);
         });
@@ -1911,14 +2024,46 @@ async function reloadUnitData() {
 
     if (data.status === "ok") {
         console.log("Units reloaded.");
+        const qtag = currentQtagName;
 
         await loadUnits();
 
         const unitName = document.getElementById("unit-select").value;
         if (unitName) {
-            await loadUnit(unitName);
+            await loadUnit(unitName, qtag);
+            refreshQuestionAddress();
         }
     }
+}
+
+
+//
+// ---------------------------
+//  AFTER A PACKAGE LOAD
+// ---------------------------
+// Redraws the view on screen from the package an admin just loaded.  Load
+// Course Package is in the Admin view, which has its own unit and question
+// menus: loadUnits() fills the Grade view's, and fails where they are absent.
+// Typed answers are in the session state and are not touched.
+async function refreshAfterPackageLoad() {
+    if (currentActiveView === "grade") {
+        const qtag = currentQtagName;
+        const unit = currentUnitName;
+        await loadUnits();
+        if (unit === currentUnitName) await loadUnit(unit, qtag);
+        return true;
+    }
+
+    const payload = await fetch(courseUrl("/units")).then(r => r.json());
+    const items = Array.isArray(payload) ? payload : (payload.items || []);
+    maybeShowValidationAlert(payload.validation_alert);
+    updateBanner(payload.course);
+    const unitNames = items.filter(i => i.type === "unit").map(i => i.name);
+    if (unitNames.length > 0 && !unitNames.includes(currentUnitName)) {
+        currentUnitName = unitNames[0];       // the one on screen is gone
+    }
+    if (currentActiveView !== "analytics") await loadView(currentActiveView);
+    return true;
 }
 
 
@@ -1966,6 +2111,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const data = JSON.parse(text);
 
                 // Assign loaded data to current unit
+                refreshSessionState();
                 sessionState[currentUnitName] = data;
                 saveSessionState();
 

@@ -1,7 +1,7 @@
 ---
 title: Serving Several Courses
-parent: Deploying the App
-nav_order: 3
+parent: Putting It Online
+nav_order: 4
 has_children: false
 ---
 
@@ -13,6 +13,21 @@ administrator list, the OpenAI key settings and the Gradescope signing key.
 
 That means one Render service, one disk and one set of credentials per
 *instructor*, rather than per course.
+
+## Ask the agent
+
+> Build the package for my probability course so I can add it to the portal
+> that already runs robotics.
+
+Run it in the new course's folder. The agent checks the course id, builds the
+package and tells you which menu item to use.
+
+## Where it stops for you
+
+1. **When the package is built**: its path and its course id -- you upload it,
+   with **Add Course** for a new course and **Load Course Package** for an
+   existing one. Archiving a course is yours too. For an existing course you
+   can also set up [releasing from GitHub](../buildcourse/release.md).
 
 ---
 
@@ -38,7 +53,7 @@ as the words it was derived from.
 ## The Manage Courses Dialog
 
 Navigate to the admin view with **File → Switch View → Admin**, then
-**File → Manage Courses…**. You must be
+**Admin → Manage Courses…**. You must be
 [signed in as an administrator](../setup/oauth.md).
 
 ### Adding a course
@@ -69,6 +84,18 @@ course, or you meant to create a new course rather than update one. The portal
 will not rename a course to match a package: the id is recorded in the
 database and in your students' browsers, and changing it is not something an
 upload should do quietly.
+
+### Upload tokens
+
+**Upload token…** beside a course creates, replaces or revokes the token that
+[releasing from GitHub](../buildcourse/release.md) uses. The token replaces that
+one course's package and reads which version it serves, and nothing else. It is
+shown once, when you create it. The portal keeps only a hash, with the dates it
+was created and last used. It is not the course MCP's `LLMGRADER_MCP_TOKEN`, and
+neither works in place of the other.
+
+Replacing or revoking a token ends the old one at once. Deleting a course ends
+its token too.
 
 ### Deleting a course
 

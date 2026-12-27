@@ -74,8 +74,17 @@ def git_sources(inputs) -> dict[str, str]:
     * inputs not in git at all, untracked or ignored.
 
     An input outside any git repository, or with git not installed,
-    contributes nothing.
+    contributes nothing here; :func:`outside_git` counts those.
     """
+    return _git_state(inputs)[0]
+
+
+def outside_git(inputs) -> int:
+    """How many of *inputs* are in no git repository at all."""
+    return _git_state(inputs)[1]
+
+
+def _git_state(inputs) -> tuple[dict[str, str], int]:
     def git(cwd, *args: str) -> str:
         return subprocess.run(
             ["git", *args], cwd=cwd, capture_output=True, text=True, check=True,
@@ -91,6 +100,7 @@ def git_sources(inputs) -> dict[str, str]:
             by_dir.setdefault(path.parent, []).append(path.name)
 
     repos: dict[str, dict] = {}
+    unknown = 0
     for directory, names in by_dir.items():
         try:
             toplevel, commit = git(
@@ -100,6 +110,7 @@ def git_sources(inputs) -> dict[str, str]:
             status = git(directory, "status", "--porcelain", "--untracked-files=all",
                          "--ignored", "--", *names).splitlines()
         except (OSError, ValueError, subprocess.CalledProcessError):
+            unknown += len(names)
             continue
         repo = repos.setdefault(Path(toplevel).name, {"commit": commit, "lines": set()})
         repo["lines"].update(status)
@@ -115,7 +126,7 @@ def git_sources(inputs) -> dict[str, str]:
         if outside:
             notes.append(f"{outside} file{'s' if outside != 1 else ''} not in git")
         sources[name] = f"{repo['commit']} ({', '.join(notes) or 'clean'})"
-    return sources
+    return sources, unknown
 
 
 def build_package_info(pkg_dir: str | Path, inputs=(), *, now: datetime | None = None) -> dict:
@@ -126,11 +137,15 @@ def build_package_info(pkg_dir: str | Path, inputs=(), *, now: datetime | None =
     """
     now = now or datetime.now(timezone.utc)
     sha = content_sha256(pkg_dir)
+    sources, unknown = _git_state(inputs)
     return {
         "version": f"{now:%Y-%m-%d}.{sha[:_HASH_HEAD]}",
         "built_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "content_sha256": sha,
-        "sources": git_sources(inputs),
+        "sources": sources,
+        # Only when there are any: llmgrader_upload takes these for changes no
+        # commit records, as it does a source that is not "(clean)".
+        **({"inputs_outside_git": unknown} if unknown else {}),
     }
 
 
@@ -139,6 +154,15 @@ def write_package_info(pkg_dir: str | Path, inputs=(), *, now: datetime | None =
     info = build_package_info(pkg_dir, inputs, now=now)
     (Path(pkg_dir) / PACKAGE_INFO_FILE).write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     return info
+
+
+def read_package_info(pkg_dir: str | Path) -> dict:
+    """``package_info.json`` as written, or ``{}`` when there is none."""
+    try:
+        info = json.loads((Path(pkg_dir) / PACKAGE_INFO_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return info if isinstance(info, dict) else {}
 
 
 def package_version(pkg_dir: str | Path | None) -> str | None:
@@ -153,11 +177,7 @@ def package_version(pkg_dir: str | Path | None) -> str | None:
     pkg_dir = Path(pkg_dir)
     if not (pkg_dir / "llmgrader_config.xml").is_file():
         return None
-    try:
-        info = json.loads((pkg_dir / PACKAGE_INFO_FILE).read_text(encoding="utf-8"))
-        version = info.get("version") if isinstance(info, dict) else None
-        if isinstance(version, str) and version.strip():
-            return version.strip()
-    except (OSError, ValueError):
-        pass
+    version = read_package_info(pkg_dir).get("version")
+    if isinstance(version, str) and version.strip():
+        return version.strip()
     return f"{COMPUTED_PREFIX}.{content_sha256(pkg_dir)[:_HASH_HEAD]}"

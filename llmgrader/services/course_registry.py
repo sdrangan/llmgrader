@@ -45,13 +45,14 @@ import os
 import re
 import shutil
 import sys
-import zipfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 
 from llmgrader.services.grader import Grader
+from llmgrader.services.package_archive import ArchiveError, extract_package
 from llmgrader.services.portal_storage import PortalStorage
+from llmgrader.services.upload_tokens import UploadTokens
 
 # The registry file, relative to <storage>/courses/.
 REGISTRY_FILENAME = "courses.json"
@@ -259,10 +260,9 @@ def extract_archive(archive_path: str, destination: str) -> None:
     """
     os.makedirs(destination, exist_ok=True)
     try:
-        with zipfile.ZipFile(archive_path, "r") as archive:
-            archive.extractall(destination)
-    except zipfile.BadZipFile:
-        raise CoursePackageError("Uploaded file is not a valid zip file.")
+        extract_package(archive_path, destination)
+    except ArchiveError as exc:
+        raise CoursePackageError(str(exc))
     except OSError as exc:
         raise CoursePackageError(f"Could not read the uploaded archive: {exc}", status=500)
 
@@ -685,6 +685,9 @@ class CourseRegistry:
             )
 
         entry.deleted_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        # An archived course is not served, so nothing may load into it, and
+        # bringing it back must not bring a forgotten token back with it.
+        UploadTokens(self.course_dir(course_id)).revoke()
         self._graders.pop(course_id, None)
         if self._default_id == course_id:
             self._default_id = remaining[0].id

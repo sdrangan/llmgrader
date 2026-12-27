@@ -1,15 +1,20 @@
 ---
-title:  Uploading the Package
-parent: Building a Course Package
-nav_order: 8
+title: Uploading the Package
+parent: Putting It Online
+nav_order: 3
 has_children: false
 ---
 
 # Uploading a Solution Package 
 
-If the service is running on Render or on your local machine,
-we next show how to create a solution package ZIP file and upload it to the LLM grader’s admin interface.
-The upload process installs the course configuration and all unit XML files into the grader’s persistent storage.
+Your course reaches students as a **solution package**: one ZIP file with the
+course configuration and every unit, which you upload to the
+[portal](../deploy/). You upload it once to add the course, and again whenever
+you change it. Previewing on your laptop needs no upload.
+
+After the first time, you can instead
+[release the course from GitHub](./release.md) by pushing a commit, with no zip
+and no sign-in.
 
 ## Ask the agent
 
@@ -25,7 +30,8 @@ autograder of any unit it edited.
    packages every unit as it is on disk, so it names those files and asks.
 2. **When the package is built.** It gives you the zip's path, lists which
    units changed, and gives you a way to preview them. Uploading is yours:
-   the steps are below.
+   the steps are below. The agent can do it only if you have set up
+   [releasing from GitHub](./release.md), and only when you ask.
 
 ---
 
@@ -63,32 +69,44 @@ Before uploading, you may want to inspect the ZIP:
 - Ensure all `<destination>` files listed in the config are present  
 - Ensure filenames match exactly (case‑sensitive on Linux)  
 
-If anything is missing, the admin upload page will reject the package with a clear error message.
+If anything is missing, the portal will reject the package with a clear error message.
 
 ---
 
 ## Upload via the Admin Interface
 
-Navigate to the admin view with **File->Select View->Admin**.  
-You must [login in as an administrator](../setup/oauth.md) for this view to be visible.
+Sign in to the portal [as an administrator](../setup/oauth.md) and open the
+admin view with **File → Switch View → Admin**. An **Admin** menu appears.
 
-Then, select **File->Admin->Load course package...**.
+### The first time: add the course
 
-Steps:
+1. Select **Admin → Manage Courses…**.
+2. Under **Add a course from a package**, choose `soln_package.zip`.
+3. Click **Add Course**.
 
-1. Choose the **course** to load into
-2. Click **Choose File**
-3. Select `soln_package.zip`
-4. Click **Load**
+You don't type a name: the course's name and id are read from the package. The
+course is then served at `https://<portal>/c/<course_id>/`, which is the
+address to give students.
 
-The grader will:
+### After that: update the course
+
+1. Select **Admin → Load Course Package…**.
+2. Choose the **course** to load into.
+3. Choose `soln_package.zip`.
+4. Click **Load**.
+
+For an update, the portal will:
 
 - check that the package is for the course you chose
 - extract the new ZIP to a temporary directory
 - load `llmgrader_config.xml`
 - validate and load all units
 - replace the course's previous package, but only once the new one has loaded  
-- display a confirmation message
+- show the new version, and name any question the new package no longer has
+
+If you are looking at that course, the question, solution and rubric on screen
+are redrawn from the new package. Students who already have the page open see
+the old question until they reload it.
 
 If any XML is malformed or missing, the upload will fail with a descriptive error.
 
@@ -121,7 +139,10 @@ target course, or the package belongs to a course that does not exist yet and
 should be created with **Add Course**.
 
 **A validation or extraction error.**  A corrupt ZIP, a missing file listed in
-the configuration, or a unit that fails schema validation. The package is
+the configuration, or a unit that fails schema validation. One invalid unit
+refuses the whole package, rather than loading the course without it. A unit
+with no questions yet is not an error. A package over 200 MB, or 600 MB
+unpacked, is refused too. The package is
 parsed in a temporary directory before anything is replaced, so the error is
 reported and the live course is untouched. Fix the package and upload again.
 

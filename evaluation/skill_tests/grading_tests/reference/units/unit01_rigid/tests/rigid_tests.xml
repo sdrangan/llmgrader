@@ -1,0 +1,100 @@
+<unit_test unit="../rigid.xml">
+
+  <case id="composition_correct" qtag="Rotation composition">
+    <description>Correct answer: signs in place, product worked out entry by entry, compared with R(90).</description>
+    <solution><![CDATA[
+      (a) R = [cos t, -sin t; sin t, cos t].
+      (b) R(30) = [.866 -.5; .5 .866] and R(60) = [.5 -.866; .866 .5].
+      Top left: .866*.5 - .5*.866 = 0. Top right: -.866*.866 - .5*.5 = -1.
+      Bottom left: .5*.5 + .866*.866 = 1. Bottom right: -.5*.866 + .866*.5 = 0.
+      So I get [0 -1; 1 0]. R(90) has cos 90 = 0 and sin 90 = 1, the same matrix.
+    ]]></solution>
+    <expected_points>
+      <part label="a" min="4"/>
+      <part label="b" min="5"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="rotation_matrix" min="4"/>
+      <item id="product_entries" min="4"/>
+      <item id="equals_r90" min="2"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="composition_transposed" qtag="Rotation composition">
+    <description>Typical mistake: the sine signs are swapped, which is the rotation by minus theta.</description>
+    <solution><![CDATA[
+      (a) R = [cos t, sin t; -sin t, cos t].
+    ]]></solution>
+    <expected_points>
+      <part label="a" max="2"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="rotation_matrix" max="2"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="composition_identity_only" qtag="Rotation composition">
+    <description>Incomplete: (b) quotes that angles add and never computes the product.</description>
+    <solution><![CDATA[
+      (a) R = [cos t, -sin t; sin t, cos t].
+      (b) Rotations add their angles, so R(30)R(60) = R(90).
+    ]]></solution>
+    <expected_points>
+      <part label="a" min="4"/>
+      <part label="b" max="2"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="product_entries" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="transform_correct" qtag="Homogeneous transform">
+    <description>Correct answer to both parts.</description>
+    <solution><![CDATA[
+      (a) T = [0 -1 0 2; 1 0 0 1; 0 0 1 0; 0 0 0 1]
+      (b) T [1 0 0 1]' = [0+2, 1+1, 0, 1]' so p_W = (2, 2, 0).
+    ]]></solution>
+    <expected_points>
+      <part label="a" min="7"/>
+      <part label="b" min="6"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="rotation_block" min="5"/>
+      <item id="translation_column" min="3"/>
+      <item id="homogeneous_point" min="3"/>
+      <item id="point_result" min="4"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="transform_error_carried" qtag="Homogeneous transform">
+    <description>Typical mistake: the rotation block is transposed. (b) is worked correctly from that T.</description>
+    <solution><![CDATA[
+      (a) T = [0 1 0 2; -1 0 0 1; 0 0 1 0; 0 0 0 1]
+      (b) T [1 0 0 1]' = [0+2, -1+1, 0, 1]' so p_W = (2, 0, 0).
+    ]]></solution>
+    <expected_points>
+      <part label="a" max="5"/>
+      <part label="b" min="6"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="rotation_block" max="2"/>
+      <item id="translation_column" min="3"/>
+      <item id="point_result" min="4"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="transform_no_point" qtag="Homogeneous transform">
+    <description>Incomplete: T is right, and (b) is never attempted.</description>
+    <solution><![CDATA[
+      (a) T = [0 -1 0 2; 1 0 0 1; 0 0 1 0; 0 0 0 1]
+    ]]></solution>
+    <expected_points>
+      <part label="a" min="7"/>
+      <part label="b" min="0" max="0"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="point_result" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+</unit_test>

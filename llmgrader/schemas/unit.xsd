@@ -95,6 +95,12 @@
     <xs:all>
       <xs:element name="question_text" type="richTextType" minOccurs="0"/>
       <xs:element name="solution" type="richTextType" minOccurs="0"/>
+      <!-- What llmgrader_fill_questions writes on a slide in place of
+           question_text and solution, when the full text is too long for one.
+           The portal, the MCP and the grader never load either; slide_solution
+           is a solution.  See plans/html_materials.md, section 8. -->
+      <xs:element name="slide_question" type="richTextType" minOccurs="0"/>
+      <xs:element name="slide_solution" type="richTextType" minOccurs="0"/>
       <xs:element name="grading_notes" type="richTextType" minOccurs="0"/>
       <xs:element name="required" type="trueFalseEnum" minOccurs="0"/>
       <xs:element name="partial_credit" type="xs:string" minOccurs="0"/>

@@ -1,28 +1,29 @@
 ---
-title: Building a Course Package
+title: Developing Your Course
 parent: Administrator Guide
-nav_order: 3
+nav_order: 2
 has_children: true
 ---
 
-# Building a Course Package
+# Developing Your Course
 
-In this section, we describe how to create and edit the material for a course to grade.
-Each course in the LLM grader is represented by a **course package** (sometimes called **solution package**) that includes
-a configuration file and a set of unit files describing the questions and solutions in each
-unit.  
+This section picks up where [Getting Started](../gettingstarted/) ends: you
+have a course folder with at least one unit in it, and you have previewed it
+on your laptop. From here you fill in the other units and make sure they
+grade the way you intend. None of it needs a portal.
 
-Most of this work is done through an agent: start with
-[Authoring with an Agent](agent.md). The pages after it describe the format
-and the commands, which the agent follows and you can run yourself.
+- [Adding and Revising Units](./agent.md): what to ask the agent for, and
+  where it stops for you
+- [Rubrics and Grading Notes](./rubrics.md): how to say what earns credit
+- [Testing Your Grading](./gradetests.md): write down answers and the scores
+  they should get, and rerun them after every rubric change
+- [Testing with AI Answers](./aitest.md): have a model take the unit blind, to
+  find unclear questions and rubric items
+- [Creating HTML and PDF Files](./htmlnotes.md): questions and solutions as
+  pages to check or hand out
+- [Printing a Unit as an Exam](./print.md): a title page, answer pages and
+  page numbers
 
-- [Authoring with an agent](agent.md)
-- [Writing a course by hand](byhand.md)
-- [Package configuration](pkgconfig.md)
-- [Unit XML](unitxml.md)
-- [Rubrics and grading notes](./rubrics.md)
-- [HTML notes](htmlnotes.md)
-- [Testing the solution](./solntest.md)
-- [Testing your grading](./gradetests.md)
-- [Testing with AI answers](./aitest.md)
-- [Upload](upload.md)
+The unit and configuration files themselves are described in the
+[Reference](../reference/). When the course is ready for students, go on to
+[Putting It Online](../deploy/).

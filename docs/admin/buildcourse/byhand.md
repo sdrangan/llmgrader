@@ -1,7 +1,7 @@
 ---
 title: Writing a Course by Hand
-parent: Building a Course Package
-nav_order: 0.7
+parent: Reference
+nav_order: 4
 has_children: false
 ---
 
@@ -34,8 +34,12 @@ cd robotics-soln
 A separate repo keeps your course material yours: you can make it private, share
 it with a TA, and pull `llmgrader` updates without touching your content.
 
-> Keep the virtual environment you made in the Quickstart active.  The commands
-> below come from the `llmgrader` package, but they run against *this* directory.
+You also need LLM Grader itself, cloned beside this folder and installed in a
+virtual environment: run the clone, `venv` and `pip install` commands in
+[Setting it up by hand](../gettingstarted/workspace.md#setting-it-up-by-hand).
+
+> Keep that virtual environment active.  The commands below come from the
+> `llmgrader` package, but they run against *this* directory.
 
 ## 2. Create a Unit Folder
 
@@ -53,7 +57,7 @@ end of this page you will have:
 
 ```
 repos/
-├── llmgrader/                  ← the application (cloned in the Quickstart)
+├── llmgrader/                  ← the application (cloned in step 1)
 │   ├── run.py
 │   ├── example_repo/
 │   └── ...
@@ -87,13 +91,6 @@ Two things worth noting:
 The sibling layout is why step 7 can refer to your package as
 `../robotics-soln/soln_package`.  If you put the two repos somewhere else, adjust
 that path accordingly.
-
-> **In VS Code, open both folders at once.**  Open your course folder, then use
-> **File → Add Folder to Workspace...** to add `llmgrader`.  Two separate repos,
-> one window.  This is worth doing even though you will only edit the course
-> folder: it lets an AI agent read the working examples in `example_repo/` and the
-> schemas in `llmgrader/schemas/` while it drafts your XML, which makes its output
-> markedly better.  See [Your Workspace](../gettingstarted/workspace.md#work-in-the-course-folder).
 
 ## 3. Write the Unit XML
 
@@ -272,16 +269,16 @@ rubrics.
 You now have the whole loop.  From here:
 
 - **Add more questions and units** -- repeat steps 3 and 5.  The full XML format
-  is documented in [Creating a Unit](./unitxml.md).
+  is documented in [Unit XML Format](./unitxml.md).
 - **Let an agent do the tedious part.**  [Set up an agent](../gettingstarted/agent.md)
   and install LLM Grader's skills in your course repository.  The agent can read
   the homework and solutions you already have and draft the unit XML for you,
   which is far faster than writing rubrics by hand.  This is the intended
-  authoring workflow -- see [Authoring with an Agent](./agent.md).
+  authoring workflow -- see [Adding and Revising Units](./agent.md).
 - **Pin down your rubrics** with [grading tests](./gradetests.md):
   write trial answers, declare the score each one should get, and re-run the suite
   from the command line whenever you edit a rubric or switch models.
-- **Put it in front of students** -- [Deploying the App](../deploy/).
+- **Put it in front of students** -- [Putting It Online](../deploy/).
 - **Compare against the example course.**  `example_repo/` in the `llmgrader` repo
   has richer questions than the minimal one above, including multi-part problems,
   images, and binary pass/fail grading.

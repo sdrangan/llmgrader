@@ -1,7 +1,7 @@
 ---
 title: Grading Scanned Exams
 parent: Administrator Guide
-nav_order: 5.5
+nav_order: 5
 has_children: true
 ---
 

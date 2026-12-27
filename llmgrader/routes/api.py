@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 from functools import wraps
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from flask import Blueprint, request, jsonify, g, has_request_context
 from flask import render_template, session, Response, send_from_directory, redirect, url_for
 import sqlite3
@@ -23,6 +23,11 @@ from pathlib import Path
 from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FALLBACK
 from llmgrader.services.grader import preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
+from llmgrader.services.pkg_assets import is_servable
+from llmgrader.services.question_refs import QuestionRefError, QuestionRefs
+from llmgrader.services.package_archive import MAX_ARCHIVE_BYTES
+from llmgrader.services.package_info import content_sha256, read_package_info
+from llmgrader.services.upload_tokens import UploadTokens, last_load, record_load, token_matches
 from llmgrader.services.models import (
     DEFAULT_MODEL_COMPLEX,
     DEFAULT_MODEL_SIMPLE,
@@ -49,6 +54,43 @@ def get_default_admin_prefs():
             "period": "unlimited"
         }
     }
+
+
+def safe_next_path(target: str | None) -> str:
+    """Where to go after sign-in: *target* if it is a path on this portal,
+    else "/".
+
+    It arrives in a link, so anyone can write one.  A browser reads "//host",
+    "/\\host" and either with a tab or newline inside as another site, and a
+    sign-in that ends there is a phishing page's best friend.
+    """
+    target = target or ""
+    if (not target.startswith("/") or target.startswith("//") or "\\" in target
+            or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in target)):
+        return "/"
+    parts = urlsplit(target)
+    return "/" if parts.scheme or parts.netloc else target
+
+
+def portal_origin() -> str:
+    """This portal's public address, for a link used on another site.
+
+    LLMGRADER_PUBLIC_URL if set.  Otherwise from the request, where a hosting
+    proxy such as Render's says in X-Forwarded-Proto that the visitor used
+    https; the request itself arrives here as http.
+    """
+    override = os.environ.get("LLMGRADER_PUBLIC_URL", "").rstrip("/")
+    if override:
+        return override
+    scheme = (request.headers.get("X-Forwarded-Proto") or request.scheme).split(",")[0].strip()
+    return f"{scheme}://{request.host}"
+
+
+# Read by other sites' pages, cached, and the same for everyone.  So it must
+# not start or touch a visitor's session: a Set-Cookie on a cached response
+# would hand one visitor's session to the next.
+SESSIONLESS_ENDPOINTS = {"course.public_question"}
+PUBLIC_QUESTION_MAX_AGE_S = 300
 
 
 class APIController:
@@ -589,6 +631,8 @@ class APIController:
         course_bp = Blueprint("course", __name__, url_prefix="/c/<course_id>")
 
         def ensure_session_id():
+            if request.endpoint in SESSIONLESS_ENDPOINTS:
+                return
             if "session_id" not in session:
                 session["session_id"] = uuid.uuid4().hex[:8]
 
@@ -625,7 +669,8 @@ class APIController:
             g.grader = self.registry.grader_for(course_id)
             # Remembered for the bare "/" redirect only.  See
             # remembered_course_id.
-            session["course_id"] = course_id
+            if request.endpoint not in SESSIONLESS_ENDPOINTS:
+                session["course_id"] = course_id
 
         @bp.get("/")
         def home():
@@ -638,6 +683,63 @@ class APIController:
         @course_bp.get("/")
         def course_home():
             return render_template("index.html", banner=self.banner_context())
+
+        @course_bp.get("/q/<unit>/<path:question>")
+        def open_question(unit, question):
+            """The portal with one question open: what a slide or a QR code
+            links to (plans/html_materials.md, section 7).
+
+            Resolved here, not in the page, so that every link goes through
+            services/question_refs.py.  A reference that matches nothing still
+            opens the course, with a message: showing some other question
+            would look like the right one.
+            """
+            status = 200
+            try:
+                unit_name, qtag = QuestionRefs.for_grader(self.grader).resolve(unit, question)
+                target = {"unit": unit_name, "qtag": qtag}
+            except QuestionRefError as exc:
+                target, status = {"error": str(exc)}, 404
+            return render_template("index.html", banner=self.banner_context(),
+                                   open_question=target), status
+
+        @course_bp.get("/api/question/<unit>/<path:question>")
+        def public_question(unit, question):
+            """One question's text, for a page on the course's own site
+            (static/js/llmgrader-question.js; plans/html_materials.md,
+            section 8).
+
+            The only route another site may read.  Its fields are listed here
+            one by one, never copied from the question and filtered, so a
+            field added to questions later cannot leak a solution.
+            """
+            refs = QuestionRefs.for_grader(self.grader)
+            try:
+                unit_name, qtag = refs.resolve(unit, question)
+            except QuestionRefError as exc:
+                response = jsonify({"error": str(exc)})
+                response.status_code = 404
+            else:
+                item = self.grader.units[unit_name][qtag]
+                ref_unit, ref_question = refs.parts_for(unit_name, qtag)
+                origin = portal_origin()
+                # Figures are written for this portal's own pages.  Not when a
+                # host already precedes the path.
+                assets = re.escape(url_for("course.pkg_assets", filename=""))
+                html = re.sub(rf"(?<![\w.:\]-]){assets}", lambda m: origin + m.group(0),
+                              item.get("question_text") or "")
+                response = jsonify({
+                    "unit": unit_name,
+                    "qtag": qtag,
+                    "question_html": html,
+                    "parts": [{"label": part["part_label"], "points": part["points"]}
+                              for part in item.get("parts") or []],
+                    "url": origin + url_for("course.open_question",
+                                            unit=ref_unit, question=ref_question),
+                })
+                response.headers["Cache-Control"] = f"public, max-age={PUBLIC_QUESTION_MAX_AGE_S}"
+            response.headers["Access-Control-Allow-Origin"] = "*"
+            return response
 
         @course_bp.get("/dashboard")
         def course_dashboard():
@@ -676,7 +778,7 @@ class APIController:
 
             state = secrets.token_urlsafe(24)
             session["oauth_state"] = state
-            session["oauth_next"] = "/"
+            session["oauth_next"] = safe_next_path(request.args.get("next"))
             params = {
                 "client_id": cfg["client_id"],
                 "redirect_uri": self.oauth_redirect_uri(),
@@ -794,8 +896,9 @@ class APIController:
 
         # variation_guidance is for an AI generating practice variants, served
         # by the course MCP; the portal page has no use for it.
-        STUDENT_EXCLUDED_FIELDS = {"solution", "solution_images", "grading_notes",
-                                   "variation_guidance"}
+        # UnitParser never loads slide_solution; it is here in case it ever does.
+        STUDENT_EXCLUDED_FIELDS = {"solution", "solution_images", "slide_solution",
+                                   "grading_notes", "variation_guidance"}
 
         def _strip_solution_fields(question: dict) -> dict:
             return {k: v for k, v in question.items() if k not in STUDENT_EXCLUDED_FIELDS}
@@ -820,8 +923,14 @@ class APIController:
             sanitized = {qtag: _for_student(qtag, q) for qtag, q in u.items()}
 
             meta = self.grader.unit_metadata.get(unit_name, {})
+            refs = QuestionRefs.for_grader(self.grader)
+            links = {}
+            for qtag in u:
+                ref_unit, ref_question = refs.parts_for(unit_name, qtag)
+                links[qtag] = url_for("course.open_question", unit=ref_unit, question=ref_question)
             return jsonify({
                 "unit": unit_name,
+                "links": links,
                 "qtags": list(u.keys()),
                 "items": sanitized,
                 "digitalsign": meta.get("digitalsign", False),
@@ -991,15 +1100,20 @@ class APIController:
 
         @course_bp.get("/pkg_assets/<path:filename>")
         def pkg_assets(filename):
-            """Serve static assets (e.g. images) from the uploaded solution package.
+            """Serve a declared asset (e.g. a figure) from the solution package.
 
-            Images referenced in unit XML as ``/pkg_assets/<dest_stem>_images/<file>``
-            are resolved here relative to the loaded solution-package directory.
-            ``send_from_directory`` prevents directory-traversal attacks.
+            Only what ``services/pkg_assets.py`` allows: ``<assets>``
+            destinations and ``<stem>_images/`` folders.  The package also
+            holds every unit XML -- solutions, rubrics, grading notes -- and
+            this route is public, like the question text it illustrates, so
+            anything else is a 404 rather than a file.
+            ``send_from_directory`` still guards against traversal.
             """
             soln_pkg = self.grader.soln_pkg
             if not soln_pkg:
                 return jsonify({"error": "No solution package has been loaded"}), 404
+            if not is_servable(soln_pkg, filename):
+                return jsonify({"error": "Not found"}), 404
             return send_from_directory(soln_pkg, filename)
 
         @course_bp.get("/slides/<deck>/<int:number>")
@@ -1256,8 +1370,124 @@ class APIController:
                 "loaded": bool(getattr(grader, "units", None)) if grader else False,
                 "package_version": getattr(grader, "package_version", None) if grader else None,
                 "submissions": self.registry.storage.count_submissions_for_course(entry.id),
+                "last_load": last_load(self.registry.course_dir(entry.id)),
+                "upload_token": UploadTokens(self.registry.course_dir(entry.id)).status(),
+                "upload_token_available": _can_have_token(entry),
                 **extra,
             }
+
+        # -- Releasing a course with its upload token (plans/portal_repo.md, 5.0)
+
+        def _can_have_token(entry) -> bool:
+            """Not without a registry to keep it in, and not for the placeholder
+            course of an empty portal, whose id is about to change."""
+            return (self.registry.uses_registry_file and not entry.deleted
+                    and entry.id_source != ID_SOURCE_FALLBACK)
+
+        def _log_load(course_id, grader, result, via):
+            if self.registry.uses_registry_file:
+                record_load(self.registry.course_dir(course_id),
+                            version=grader.package_version,
+                            replaced=result.get("replaced_version"), via=via,
+                            sources=read_package_info(grader.soln_pkg).get("sources"))
+
+        @app.post("/api/admin/courses/<course_id>/upload-token")
+        @self.require_admin
+        def admin_create_upload_token(course_id):
+            """Create the course's token, or replace it.  Shown this once."""
+            entry = self.registry.get(course_id)
+            if entry is None:
+                return jsonify({"error": f"no course {course_id!r}"}), 404
+            if not _can_have_token(entry):
+                return jsonify({"error": "This course cannot have an upload token yet. "
+                                         "Add it with Manage Courses first."}), 409
+            tokens = UploadTokens(self.registry.course_dir(course_id))
+            token = tokens.create()
+            response = jsonify({"token": token, "upload_token": tokens.status()})
+            response.headers["Cache-Control"] = "no-store"
+            return response, 201
+
+        @app.delete("/api/admin/courses/<course_id>/upload-token")
+        @self.require_admin
+        def admin_revoke_upload_token(course_id):
+            if self.registry.get(course_id) is None:
+                return jsonify({"error": f"no course {course_id!r}"}), 404
+            revoked = UploadTokens(self.registry.course_dir(course_id)).revoke()
+            return jsonify({"status": "ok", "revoked": revoked, "upload_token": None})
+
+        def _token_course(course_id):
+            """The course the request's token opens, or None.
+
+            The header alone counts: not the session, not the URL, and not
+            dev-open mode.  An unknown course goes through the same steps as a
+            wrong token.
+            """
+            entry = self.registry.get(course_id)
+            if entry is not None and not _can_have_token(entry):
+                entry = None
+            scheme, _, given = request.headers.get("Authorization", "").partition(" ")
+            course_dir = self.registry.course_dir(course_id) if entry is not None else None
+            matches = token_matches(course_dir, given.strip())
+            return entry if matches and scheme.lower() == "bearer" else None
+
+        def _served(course_id, grader) -> dict:
+            info = read_package_info(grader.soln_pkg)
+            return {
+                "course_id": course_id,
+                # What this process serves, not only what is on its disk.
+                "version": grader.package_version,
+                "content_sha256": info.get("content_sha256") or content_sha256(grader.soln_pkg),
+                "units": grader.served_contents(),
+            }
+
+        # On the app, not a blueprint: no before_request starts a session here.
+        @app.route("/api/courses/<course_id>/package", methods=["GET", "PUT"])
+        def course_package(course_id):
+            """What a course serves, and replacing it, for the course's token."""
+            entry = _token_course(course_id)
+            if entry is None:
+                response = jsonify({"error": "The upload token was not accepted for this course."})
+                response.headers["WWW-Authenticate"] = "Bearer"
+                return response, 401
+            UploadTokens(self.registry.course_dir(course_id)).note_use()
+            grader = self.registry.grader_for(course_id)
+            if request.method == "GET":
+                return jsonify(_served(course_id, grader))
+
+            length = request.content_length
+            if length is None:
+                return jsonify({"error": "The request must say the package's size "
+                                         "(Content-Length)."}), 411
+            if length > MAX_ARCHIVE_BYTES:
+                return jsonify({"error": "The package is larger than "
+                                         f"{MAX_ARCHIVE_BYTES // (1024 * 1024)} MB."}), 413
+
+            archive_path = grader.new_archive_path("soln_package.zip")
+            received = 0
+            try:
+                with open(archive_path, "wb") as out:
+                    while chunk := request.stream.read(1 << 20):
+                        received += len(chunk)
+                        out.write(chunk)
+            except BaseException:
+                Path(archive_path).unlink(missing_ok=True)
+                raise
+            if received != length:
+                Path(archive_path).unlink(missing_ok=True)
+                return jsonify({"error": "The package did not arrive whole. "
+                                         "Nothing was changed."}), 400
+
+            result = grader.load_package_archive(
+                archive_path, expected_course_id=course_id,
+                allow_removed=request.args.get("allow_removed") == "1")
+            if isinstance(result, tuple):
+                payload, status_code = result
+                return jsonify(payload), status_code
+            self.registry.refresh_display(course_id)
+            _log_load(course_id, grader, result, "token")
+            return jsonify({**_served(course_id, grader), "status": "ok",
+                            "replaced_version": result["replaced_version"],
+                            "removed": result["removed"]})
 
         @app.get("/api/admin/courses")
         @self.require_admin
@@ -1304,6 +1534,7 @@ class APIController:
             finally:
                 shutil.rmtree(staging_root, ignore_errors=True)
 
+            _log_load(entry.id, self.registry.grader_for(entry.id), {}, "admin")
             return jsonify({"status": "ok", "course": _admin_course_payload(entry)}), 201
 
         @app.delete("/api/admin/courses/<course_id>")
@@ -1381,6 +1612,7 @@ class APIController:
                 # The package may have renamed the course (a new course number,
                 # a new semester); the id is unchanged, only what it is called.
                 self.registry.refresh_display(target_id)
+                _log_load(target_id, grader, result, "admin")
 
             if isinstance(result, dict):
                 result = dict(result)

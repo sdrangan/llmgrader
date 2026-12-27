@@ -6,7 +6,6 @@ import os
 from urllib import response
 import pandas as pd
 from openai import OpenAI, APITimeoutError
-import zipfile
 import re
 import sqlite3
 import time
@@ -28,6 +27,9 @@ from pydantic import ValidationError, ConfigDict, field_validator, model_validat
 import sys
 from datetime import datetime, timezone
 from llmgrader.services.prompt import PromptBuilder
+from llmgrader.services.package_archive import ArchiveError, extract_package
+from llmgrader.services.package_contents import (
+    compare_contents, describe_removed, package_contents)
 from llmgrader.services.package_info import package_version
 from llmgrader.services.portal_storage import PortalStorage
 from llmgrader.services.unit_parser import UnitParser
@@ -130,6 +132,9 @@ def claim_scratch_dir(path: str) -> bool:
 # Uploaded archives retained per course by prune_uploads.  Three is enough to
 # roll back a bad upload and cheap enough not to think about.
 UPLOAD_RETENTION = 3
+
+# Validation errors named in a refusal; llmgrader_validate shows them all.
+MAX_REPORTED_PROBLEMS = 20
 
 
 def prune_uploads(uploads_dir: str, keep: int = UPLOAD_RETENTION) -> list[str]:
@@ -713,6 +718,7 @@ class Grader:
         self.soln_pkg = soln_pkg
         self.course_id = course_id
         self.uploads_dir = uploads_dir
+        self._upload_lock = threading.Lock()
 
         # Opening and migrating the database happens here, inside PortalStorage.
         self.storage = PortalStorage() if storage is None else storage
@@ -812,34 +818,34 @@ class Grader:
         """
         return PortalStorage.initialize_field_format()
 
-    def _save_uploaded_archive(self, file_storage) -> str:
-        """Write the uploaded archive to disk and return where it landed.
+    def new_archive_path(self, name: str | None) -> str:
+        """Where an archive is written while it is checked: this process's scratch."""
+        base = os.path.basename((name or "").replace("\\", "/")) or "soln_package.zip"
+        if self.uploads_dir is None:
+            return os.path.join(self.scratch_dir, base)
+        # Milliseconds, so that two uploads in the same second are two files.
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%f")[:-3]
+        return os.path.join(self.scratch_dir, f"{stamp}_{base}")
+
+    def _keep_archive(self, archive_path: str) -> None:
+        """File an archive that has just been loaded, and prune the older ones.
 
         With an uploads_dir (a registered course) the archive is kept under the
-        course, timestamped, and the oldest beyond UPLOAD_RETENTION are pruned.
-        Today the archive is written to scratch and dropped once extracted, so
-        a bad upload is unrecoverable without the instructor's own copy --
+        course, timestamped, and the oldest beyond UPLOAD_RETENTION are pruned:
         keeping the last few costs a few megabytes and buys re-extraction
-        without re-upload (plans/multicourse.md, decision 4).
+        without re-upload (plans/multicourse.md, decision 4).  Only a package
+        that loaded gets here, so refused ones never push out good ones.
 
-        Without one -- every caller outside the registry -- the old scratch
-        path is used unchanged.
+        Without one -- every caller outside the registry -- it stays in scratch.
         """
-        name = os.path.basename(file_storage.filename or "soln_package.zip")
-
         if self.uploads_dir is None:
-            save_path = os.path.join(self.scratch_dir, name)
-            file_storage.save(save_path)
-            return save_path
-
-        os.makedirs(self.uploads_dir, exist_ok=True)
-        # Milliseconds, so that two uploads in the same second are two files
-        # rather than one overwriting the other.
-        stamp = datetime.now().strftime("%Y%m%dT%H%M%S.%f")[:-3]
-        save_path = os.path.join(self.uploads_dir, f"{stamp}_{name}")
-        file_storage.save(save_path)
-        prune_uploads(self.uploads_dir)
-        return save_path
+            return
+        try:
+            os.makedirs(self.uploads_dir, exist_ok=True)
+            shutil.move(archive_path, os.path.join(self.uploads_dir, os.path.basename(archive_path)))
+            prune_uploads(self.uploads_dir)
+        except OSError as exc:
+            print(f"[Upload] Could not keep the uploaded archive: {exc}")
 
     @staticmethod
     def _remove_tree(path: str) -> None:
@@ -863,14 +869,12 @@ class Grader:
         os.makedirs(staging, exist_ok=True)
 
         try:
-            with zipfile.ZipFile(archive_path, "r") as archive:
-                archive.extractall(staging)
-        except zipfile.BadZipFile:
-            self._remove_tree(staging)
-            print("[Upload] Invalid ZIP file")
-            return None, ({"error": "Uploaded file is not a valid zip file."}, 400)
+            extract_package(archive_path, staging)
+        except ArchiveError as exc:
+            print(f"[Upload] Refused: {exc}")
+            return None, ({"error": str(exc)}, 400)
         except Exception as exc:  # noqa: BLE001 -- reported, not raised into a route
-            self._remove_tree(staging)
+            shutil.rmtree(staging, ignore_errors=True)
             print(f"[Upload] Unexpected error while extracting ZIP: {exc}")
             return None, ({"error": "Failed to extract ZIP file."}, 500)
 
@@ -898,14 +902,32 @@ class Grader:
                 400,
             )
 
+        # A unit that fails validation is skipped by the parser, so the package
+        # would load without it and the unit would vanish from the course.
+        # A unit that is merely empty is not an error (plans/portal_repo.md, 5.0).
+        if parsed.validation_errors:
+            problems = [error.replace(staging + os.sep, "").replace(staging, "")
+                        for error in parsed.validation_errors]
+            self._remove_tree(staging)
+            print(f"[Upload] Refused: {len(problems)} validation error(s) in the staged package")
+            shown = problems[:MAX_REPORTED_PROBLEMS]
+            more = len(problems) - len(shown)
+            return None, ({
+                "error": "The package has validation errors, so nothing was changed. "
+                         "Run llmgrader_validate in the course's folder.\n"
+                         + "\n".join(shown) + (f"\n... and {more} more" if more else ""),
+                "code": "invalid",
+            }, 400)
+
         return staging, None
 
-    def _swap_in_package(self, staging: str, soln_pkg_path: str) -> None:
+    def _swap_in_package(self, staging: str, soln_pkg_path: str) -> str | None:
         """Replace the live package with the staged one, keeping a way back.
 
-        The old package is renamed aside first and only removed once the new
-        one is in place, so a failure mid-swap restores what was being served
-        rather than leaving the course with no package at all.
+        The old package is renamed aside, so a failure mid-swap restores what
+        was being served rather than leaving the course with no package at
+        all.  Returns where it is, for the caller to remove or put back, or
+        None when there was no package.
         """
         parent = os.path.dirname(os.path.abspath(soln_pkg_path)) or "."
         os.makedirs(parent, exist_ok=True)
@@ -926,42 +948,63 @@ class Grader:
                 os.rename(previous, soln_pkg_path)
             raise
 
-        if had_previous:
-            try:
-                self._remove_tree(previous)
-            except OSError as exc:
-                # The new package is already serving; a leftover directory is
-                # untidy, not broken.
-                print(f"[Upload] Could not remove the previous package at {previous}: {exc}")
+        return previous if had_previous else None
+
+    def _restore_package(self, previous: str | None, soln_pkg_path: str) -> None:
+        """Serve the package set aside by ``_swap_in_package`` again."""
+        self._remove_tree(soln_pkg_path)
+        if previous is not None:
+            os.rename(previous, soln_pkg_path)
+        self.soln_pkg = soln_pkg_path
+        self.load_unit_pkg()
 
     def save_uploaded_file(self, file_storage, *, expected_course_id: str | None = None):
-        """Load an uploaded solution package ZIP into this course.
+        """Save an uploaded form file and load it: see :meth:`load_package_archive`."""
+        archive_path = self.new_archive_path(file_storage.filename)
+        file_storage.save(archive_path)
+        return self.load_package_archive(archive_path, expected_course_id=expected_course_id)
 
-        Validate, then swap.  This used to rmtree the live package and extract
-        over it, so a corrupt archive or a package that would not parse took
-        the course down with it and there was nothing to put back
-        (plans/multicourse.md, decision 10).  Now the archive is extracted to a
-        staging directory and parsed there, and the live package is replaced
-        only once the staged one is known to load.
+    def load_package_archive(self, archive_path: str, *, expected_course_id: str | None = None,
+                             allow_removed: bool = True):
+        """Load a solution package ZIP, already on disk, into this course.
 
-        *expected_course_id* is the course the admin chose to load into.  When
-        it is given and the archive names a different course, the upload is
-        refused: every archive on disk is called ``soln_package.zip``, so
-        picking the wrong file for the right course is the likelier mistake and
-        the selector alone does not catch it.  Renaming a course to match the
-        archive is deliberately not offered -- the id is a key in three
-        independent stores, and that migration is not this function's to make.
+        Validate, then swap: the archive is extracted to a staging directory
+        and parsed there, and the live package is replaced only once the staged
+        one is known to load (plans/multicourse.md, decision 10).  A failure
+        after the swap puts the old package back.  *archive_path* is consumed:
+        kept with the course's uploads if it loaded, deleted if not.
+
+        *expected_course_id* is the course to load into.  When it is given and
+        the archive names a different course, the upload is refused: every
+        archive on disk is called ``soln_package.zip``, so picking the wrong
+        file for the right course is the likelier mistake.  Renaming a course
+        to match the archive is deliberately not offered -- the id is a key in
+        three independent stores, and that migration is not this function's to
+        make.
+
+        Unless *allow_removed*, a package without a question the course serves
+        now is refused.  Links, QR codes and saved answers depend on them.
         """
-        save_path = self._save_uploaded_archive(file_storage)
-        print(f"[Upload] Saved uploaded file to {save_path}")
+        with self._upload_lock:
+            loaded = False
+            try:
+                result = self._load_package_archive(archive_path, expected_course_id, allow_removed)
+                loaded = isinstance(result, dict)
+                if loaded:
+                    self._keep_archive(archive_path)
+                return result
+            finally:
+                if not loaded and os.path.exists(archive_path):
+                    os.remove(archive_path)
 
+    def _load_package_archive(self, archive_path, expected_course_id, allow_removed):
         soln_pkg_path = self.soln_pkg
         if soln_pkg_path is None:
             return {"error": "Internal error: soln_pkg_path not set"}, 500
 
         print(f"[Upload] Using solution package path: {soln_pkg_path}")
 
-        staging, failure = self._stage_uploaded_package(save_path)
+        staging, failure = self._stage_uploaded_package(archive_path)
         if failure is not None:
             return failure
 
@@ -971,30 +1014,59 @@ class Grader:
                 if mismatch is not None:
                     return mismatch
 
-            self._swap_in_package(staging, soln_pkg_path)
+            changes = compare_contents(self.served_contents(), package_contents(staging))
+            if changes.removed and not allow_removed:
+                print(f"[Upload] Refused: {len(changes.removed)} question(s) would be removed")
+                return ({
+                    "error": "This package drops questions the course has now: "
+                             f"{describe_removed(changes)}. Nothing was changed.",
+                    "code": "removed",
+                    "removed": [list(item) for item in changes.removed],
+                }, 409)
+
+            replaced_version = self.package_version
+            previous = self._swap_in_package(staging, soln_pkg_path)
             staging = None
         finally:
             if staging and os.path.isdir(staging):
                 self._remove_tree(staging)
 
+        problem = None
         try:
             self.load_unit_pkg()
-            print("[Upload] Unit package loaded successfully")
-        except Exception as e:
-            print(f"[Upload] Failed to load unit package: {e}")
-            return {"error": f"Failed to load units: {e}"}, 400
+            if not self.units:
+                problem = self.unit_validation_alert or "No valid units found. Check llmgrader_config.xml."
+        except Exception as e:  # noqa: BLE001 -- whatever it was, the old package goes back
+            problem = f"Failed to load units: {e}"
+        if problem is not None:
+            print(f"[Upload] {problem} Putting the previous package back.")
+            self._restore_package(previous, soln_pkg_path)
+            return {"error": problem}, 400
 
-        if not self.units:
-            print("[Upload] No units found after loading")
-            error_message = self.unit_validation_alert or "No valid units found. Check llmgrader_config.xml."
-            return {"error": error_message}, 400
+        if previous is not None:
+            try:
+                self._remove_tree(previous)
+            except OSError as exc:
+                # The new package is already serving; a leftover directory is
+                # untidy, not broken.
+                print(f"[Upload] Could not remove the previous package at {previous}: {exc}")
 
         print(f"[Upload] Loaded {len(self.units)} unit(s): {list(self.units.keys())}")
 
         return {
             "status": "ok",
             "validation_alert": self.unit_validation_alert,
+            "replaced_version": replaced_version,
+            "removed": [list(item) for item in changes.removed],
+            "removed_text": describe_removed(changes),
         }
+
+    def served_contents(self) -> dict:
+        """The units and questions served now, each question with a hash."""
+        if not self.soln_pkg:
+            return {}
+        return {name: questions for name, questions in package_contents(self.soln_pkg).items()
+                if name in self.units}
 
     def _course_mismatch(self, staging: str, expected_course_id: str):
         """``(payload, 409)`` when the staged package is a different course."""
