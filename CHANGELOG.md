@@ -4,7 +4,7 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
-## Unreleased
+## 0.5.0
 
 - Students can grade with Claude models, using their own Claude API key from
   Preferences. A course that names a tier (`simple`, `standard`, `complex`)

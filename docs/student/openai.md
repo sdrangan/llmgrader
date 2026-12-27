@@ -1,29 +1,42 @@
 ---
-title: OpenAI Keys
+title: API Keys and Models
 parent: Student Guide
 nav_order: 2
 has_children: false
 ---
 
-#  Using the OpenAI Models
+# API Keys and Models
 
-## OpenAI Keys
+The grader runs on AI models from two companies: OpenAI's GPT models and
+Anthropic's Claude models. You need a key from **one** of them. If you add
+both, you can choose between them.
 
-The grader is based on [OpenAI's API platform](https://openai.com/api/) which provides access to its powerful GPT models.
-To use the autograder, you will need to get an OpenAI API Key and register the key with the LLM grader:
+## OpenAI key
 
-* Go to the [OpenAI's API platform](https://openai.com/api/) page
-* **Log In**.  If you do not have an account, you will be asked to create one
-* Go to the [API Key page](
-https://platform.openai.com/account/api-keys) page.
-* Create a OpenAI key.  
-* Go back to the Autograder webpage select **File->Preferences** and paste the key in the **OpenAI key** box.
+* Go to the [API keys page](https://platform.openai.com/account/api-keys) of
+  OpenAI's platform. **Log in**, or create an account.
+* Create a key and copy it. It starts with `sk-`.
+* In the grader, open **File → Preferences**, paste the key in the **OpenAI API
+  Key** box and click **Save**.
+
+## Claude key
+
+* Go to the [Claude Console](https://platform.claude.com/). **Log in**, or
+  create an account.
+* Open **API keys**, create a key and copy it. It starts with `sk-ant-`.
+* In the grader, open **File → Preferences**, paste the key in the **Claude API
+  Key** box and click **Save**.
+
+Grading uses API credits in the Console, not a claude.ai subscription.
 
 **Important notes**
-- Your API key is never stored on the server.
-It stays entirely in your browser (using local storage) and is only sent with your grading request so the model can run. The server does not save, log, or retain your key.
-- Costs are typically very low.
-Each grading request uses only a small amount of model compute, so even frequent use should remain inexpensive. You can monitor your usage at any time on your OpenAI dashboard.
+- Your key is never stored on the server. It stays in your browser (in local
+  storage) and is sent only with your grading requests, so the model can run.
+  The server does not save, log, or retain it.
+- Costs are typically low. You can follow what you spend on your OpenAI
+  dashboard or in the Claude Console.
+- Your answers go to the company whose model grades them. See
+  [Data Privacy](../overview/dataprivacy.md).
 
 ## Which model to use?
 
@@ -32,7 +45,13 @@ where you can pick the model. Most of the time you should not have to: your
 instructor can pin the right model to each question, and the dialog is there
 for the exceptions.
 
-The three GPT-5.6 models are the defaults, named for how hard the problem is
+**Default models from** in the same dialog sets whose models your questions
+start with. If you have only a Claude key, it is Claude. If your instructor
+chose one particular model for a question, you get that model.
+
+### OpenAI models
+
+The three GPT-5.6 models are the OpenAI defaults, named for how hard the problem is
 rather than for what they cost:
 
 | Model | Use it for | Cost per 1,000 graded questions | Typical response |
@@ -69,6 +88,21 @@ because it is the budget option — it graded a held-out sample of real
 submissions as well as the more expensive models did. Reach for Terra or Sol
 when a problem has several dependent steps, not as a general upgrade.
 
+### Claude models
+
+| Model | Use it for | Rough cost per 1,000 graded questions |
+|---|---|---|
+| **Claude Haiku 5.5** | Routine short answers and single derivations | $1.30 |
+| **Claude Sonnet 5.6** | Multi-part derivations, proofs, short code | $25 |
+| **Claude Opus 5.6** | The hardest questions | $44 |
+
+These costs come from a small trial on longer questions than most, so don't
+compare them directly with the OpenAI costs above. Claude models are new here
+and have not been compared with the OpenAI models on real grading yet.
+
+Claude models cannot grade questions that need a web search, such as a project
+given as a GitHub link. Use an OpenAI model for those.
+
 ### What this costs you
 
 The three GPT-5.6 prices above are measured on real grading requests, not list
@@ -79,4 +113,5 @@ outline on Sol with a web search is the expensive case at roughly **2 cents per
 grading**, because the search results are billed as input.
 
 Your key is never stored on the server: it stays in your browser and is sent
-with the grading request only. Monitor spend on your OpenAI dashboard.
+with the grading request only. Monitor spend on your OpenAI dashboard
+or in the Claude Console.

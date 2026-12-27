@@ -55,17 +55,21 @@ Authentication is **optional** and intended primarily for administrative access.
 
 ---
 
-## Third-Party Data Processing (OpenAI)
+## Third-Party Data Processing (OpenAI or Anthropic)
 
-When a student submits an answer, the following content is sent to the AI provider (e.g., OpenAI) to perform grading:
+When a student submits an answer, the following content is sent to the company whose model grades it -- OpenAI for a GPT model, Anthropic for a Claude model:
 
 - The question text
 - The reference solution and grading rubric
 - The student's answer text (and any attached images)
 
-**This data leaves the LLM Grader server and is processed by a third-party AI provider.** OpenAI's data handling is governed by OpenAI's API data usage policies, not by LLM Grader. By default, OpenAI does not train on API inputs, but institutions with strict data governance requirements should verify this against their own policies and confirm that an appropriate Data Processing Agreement (DPA) is in place.
+**This data leaves the LLM Grader server and is processed by a third-party AI provider.** Its data handling is governed by that provider's API policies, not by LLM Grader. A student using their own key chooses the provider by choosing the model, unless the course names one. On the instructor's shared key, only the models an administrator has allowed are available.
 
-> **For university administrators:** Sending student answer text to a third-party API may constitute sharing of education records under FERPA if the answers can be linked to an identified student. Because LLM Grader does not attach student identity to the data it sends to OpenAI, this risk is mitigated — but not eliminated, since answer content itself could be identifying. Consult your institution's privacy office before deploying in a graded course context.
+**OpenAI.** By default, OpenAI does not train on API inputs, but institutions with strict data governance requirements should verify this against their own policies and confirm that an appropriate Data Processing Agreement (DPA) is in place.
+
+**Anthropic.** See [API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) for how long Anthropic keeps API data. The same check applies: confirm that its terms meet your institution's policies and that an appropriate agreement is in place before offering Claude models on a shared key.
+
+> **For university administrators:** Sending student answer text to a third-party API may constitute sharing of education records under FERPA if the answers can be linked to an identified student. Because LLM Grader does not attach student identity to the data it sends to the provider, this risk is mitigated — but not eliminated, since answer content itself could be identifying. Consult your institution's privacy office before deploying in a graded course context.
 
 ---
 
@@ -85,7 +89,7 @@ The following describes what an attacker would obtain if the LLM Grader server w
 - Login timestamps
 
 **Admin configuration:**
-- The admin's OpenAI API key (stored in a configuration file)
+- The admin's OpenAI and Claude API keys, if set (stored in a configuration file)
 - Admin email address
 
 ### What would not be exposed
@@ -118,7 +122,7 @@ A breach of a learning management system typically exposes enrolled student name
 
 **For administrators evaluating regulatory compliance:**
 - LLM Grader does not create a database record that links a student's identity to their graded work. This significantly reduces FERPA exposure compared to systems that log grades against student IDs.
-- The primary compliance consideration is the transmission of student answer text to a third-party AI provider (OpenAI or similar). Confirm that your institution's DPA with that provider covers this use.
+- The primary compliance consideration is the transmission of student answer text to a third-party AI provider (OpenAI or Anthropic). Confirm that your institution's DPA with that provider covers this use.
 - If institutional policy prohibits sending any student-produced content to external APIs, LLM Grader is not suitable for use with student data in its current form.
 
 **For faculty:**
@@ -129,5 +133,5 @@ A breach of a learning management system typically exposes enrolled student name
 **For students:**
 - In Guest Mode, LLM Grader stores your answers but not your name or email. Your answers are linked to a random ID that disappears when you close your browser.
 - Logging in stores your email and name for authentication, but does not link them to your answers or grades.
-- Your answer text is sent to an external AI service (e.g., OpenAI) for grading. Do not include sensitive personal information in your answers.
+- Your answer text is sent to an external AI service (OpenAI or Anthropic, depending on the model) for grading. Do not include sensitive personal information in your answers.
 - For maximum privacy, use Guest Mode and avoid including your name or ID in your answers.

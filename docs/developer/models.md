@@ -108,7 +108,7 @@ Claude support is partly built (`plans/claude_provider.md`):
    slate decision — keep it.
 
 5. **Update the docs**: the student-facing table in
-   [OpenAI Keys](../student/openai.md) and the tier table in
+   [API Keys and Models](../student/openai.md) and the tier table in
    [Unit XML](../admin/buildcourse/unitxml.md).
 
 ## How to retire a model

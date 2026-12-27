@@ -60,7 +60,7 @@ students, and wherever the decision is the instructor's. See
 
 ## Testing grading before students see it
 
-Two tools run on your computer, with your OpenAI key:
+Two tools run on your computer, with your OpenAI or Claude key:
 
 - **Grading tests** are known answers with the score each should get, like unit
   tests for a rubric. Rerun them after any rubric change. See
@@ -85,7 +85,7 @@ and type an answer or attach a photo. The grader sends the grading model the
 question, your solution, grading notes and rubric along with the answer, and
 gets back a score for each rubric item with the evidence for it. Students see
 feedback in seconds and can try again as often as they like. Grading uses
-OpenAI models; each question can ask for a cheaper or stronger model.
+OpenAI or Claude models; each question can ask for a cheaper or stronger model.
 
 **Course MCP.** The same questions, rubrics and solutions, plus slides, PDFs,
 docs pages and code you choose to publish, served to students' own AI
@@ -144,7 +144,7 @@ Both autograders are built by LLM Grader from your unit files. See
 | Students' AI chats | With the student's own AI provider; the portal sees only which tools were called |
 | Exam scans and grades | Your computer |
 | Final scores | Gradescope |
-| Text sent for grading | OpenAI, through the API, on your key |
+| Text sent for grading | OpenAI or Anthropic, depending on the model, through the API |
 
 More in [Data Privacy](./dataprivacy.md).
 

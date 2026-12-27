@@ -8,7 +8,7 @@ nav_order: 1
 
 ## Pre-requisites
 
-Before using the LLM grader, you will need to [register an OpenAI API key](./openai.md).  Loading the OpenAI API key takes just a moment and lets you control your own usage and costs — nothing is stored on the server, and you can turn it off anytime.
+Before using the LLM grader, you will need to [register an OpenAI or Claude API key](./openai.md).  Loading the key takes just a moment and lets you control your own usage and costs — nothing is stored on the server, and you can turn it off anytime.
 
 Your instructor should provide you with the URL where they have deployed the class. Typically, this website is on `render.com`. For example, the Introduction to Hardware Design class at NYU uses this [render web portal](https://llmgrader-e6o7.onrender.com/).
 
@@ -39,7 +39,7 @@ if you bookmark the page, the bookmark takes you straight back to that course,
 and a link you send a classmate opens the course you were in.
 
 ## Grade View
-Once you have set the OpenAI API key and a course URL, go to the **Grade View** where you'll spend most of your time.  To open it, select **File → Switch View → Grade**.  In this view, you can read the question, write your answer, and get instant feedback from the LLM grader.
+Once you have set an API key and a course URL, go to the **Grade View** where you'll spend most of your time.  To open it, select **File → Switch View → Grade**.  In this view, you can read the question, write your answer, and get instant feedback from the LLM grader.
 No mystery, no hidden steps — just a clean loop of *try → grade → improve*.
 
 - Select a unit from the **Unit** dropdown.
@@ -89,7 +89,7 @@ If you want to save your results to a file, select the **Grade → Save Results�
 
 - Your solution text
 - Any attached images
-- The feedback from OpenAI
+- The feedback from the model
 - The full explanation
 - The grade result
 
