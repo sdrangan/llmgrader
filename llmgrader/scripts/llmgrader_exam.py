@@ -202,10 +202,15 @@ def cmd_strip(args) -> int:
 def cmd_split(args) -> int:
     from llmgrader.exams import route as R
     from llmgrader.exams.split import Router, lay_out_all, route_all
-    from llmgrader.services.models import DEFAULT_MODEL_SIMPLE
+    from llmgrader.services.models import DEFAULT_MODEL_SIMPLE, default_provider_only
 
     from llmgrader.exams.overrides import read_overrides, write_overrides_template
     from llmgrader.exams.split import assemble_all
+
+    model = args.model or DEFAULT_MODEL_SIMPLE
+    problem = None if args.no_llm else default_provider_only([model], "llmgrader_exam split")
+    if problem:
+        sys.exit(problem)
 
     exam = Exam(Path(args.work))
     w = exam.work
@@ -217,7 +222,6 @@ def cmd_split(args) -> int:
     except OverrideError as exc:
         sys.exit(str(exc))
     layouts = lay_out_all(w, exam.template, exam.page_map, dpi=args.dpi, only=ids)
-    model = args.model or DEFAULT_MODEL_SIMPLE
     pages = [len(l.routable()) for l in layouts]
     if args.no_llm:
         _say(f"Laid out {len(layouts)} exams; placing pages by position only (--no-llm).")
@@ -318,8 +322,12 @@ def cmd_grade(args) -> int:
                 else f"{float(g.get('points') or 0):g}/{float(g.get('max_points') or 0):g}"
             _say(f"  {task.anon_id} P{task.number}: {score} ({entry['seconds']}s)")
 
-        execute(run, exam.work, unit, api_key=args.api_key or os.environ.get("OPENAI_API_KEY"),
-                timeout=args.timeout, jobs=args.jobs, progress=progress)
+        from llmgrader.exams.grade import ExamGradeError
+        try:
+            execute(run, exam.work, unit, api_key=args.api_key or os.environ.get("OPENAI_API_KEY"),
+                    timeout=args.timeout, jobs=args.jobs, progress=progress)
+        except ExamGradeError as exc:
+            sys.exit(str(exc))
     for e in run.errors:
         _say(f"ERROR {e}")
     if run.spent:

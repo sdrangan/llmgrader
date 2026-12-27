@@ -876,10 +876,9 @@ def _caller_factory_for(model: str, caller_factory):
     if caller_factory is not None:
         return caller_factory
 
-    from llmgrader.services.models import get_spec
+    from llmgrader.services.models import provider_for
 
-    spec = get_spec(model)
-    provider = spec.provider if spec is not None else "openai"
+    provider = provider_for(model)
     factory = PROVIDER_CALLERS.get(provider)
     if factory is None:
         raise AnswerError(
@@ -1016,6 +1015,13 @@ def run_answers(
         if options.dry_run:
             report.elapsed_seconds = time.time() - started
             return report
+
+        if caller_factory is None:
+            from llmgrader.services.models import default_provider_only
+
+            problem = default_provider_only(breakdown, "llmgrader_answer")
+            if problem:
+                raise AnswerError(problem)
 
         if on_plan is not None:
             on_plan(units)

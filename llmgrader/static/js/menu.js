@@ -331,53 +331,95 @@ function initializeMenuSystem() {
         return key.slice(0, 4) + '***' + key.slice(-4);
     }
 
-    function populateKeyFields() {
-        var openaiKey = localStorage.getItem('openai_api_key') || '';
+    var preferredProviderSelect = document.getElementById('preferred-provider-select');
+    var providerNames = Object.keys(window.LLM_PROVIDERS);
 
-        var okInput = document.getElementById('openai-key-input');
-        var okArea  = document.getElementById('openai-key-textarea');
-        var okBtn   = document.getElementById('openai-key-toggle');
+    // What this opening of the dialog started from, so Cancel can undo it and
+    // Save can tell a choice the student made from one filled in for them.
+    var opened = null;
 
-        if (okInput) { okInput.dataset.realValue = openaiKey; okInput.value = maskKey(openaiKey); }
-        if (okArea)  { okArea.value = ''; okArea.classList.add('hidden'); }
-        if (okBtn)   { okBtn.textContent = 'Show'; okBtn.dataset.state = 'masked'; }
-
-        if (okInput) okInput.classList.remove('hidden');
+    function keyField(provider) {
+        return {
+            input:   document.getElementById(provider + '-key-input'),
+            area:    document.getElementById(provider + '-key-textarea'),
+            button:  document.getElementById(provider + '-key-toggle'),
+            warning: document.getElementById(provider + '-key-warning')
+        };
     }
 
-    function setupKeyToggle(inputId, areaId, btnId) {
-        var input = document.getElementById(inputId);
-        var area  = document.getElementById(areaId);
-        var btn   = document.getElementById(btnId);
-        if (!input || !area || !btn) return;
-        btn.addEventListener('click', function () {
-            var real = input.dataset.realValue || '';
-            if (btn.dataset.state === 'masked') {
-                area.value = real;
-                input.classList.add('hidden');
-                area.classList.remove('hidden');
-                btn.textContent = 'Hide';
-                btn.dataset.state = 'shown';
-            } else {
-                input.value = maskKey(real);
-                area.classList.add('hidden');
-                input.classList.remove('hidden');
-                btn.textContent = 'Show';
-                btn.dataset.state = 'masked';
-            }
+    // If shown: the textarea. If masked: what the student typed, or the stored
+    // key when the field still holds its masked form.
+    function readKey(provider) {
+        var field = keyField(provider);
+        if (field.button.dataset.state === 'shown') return field.area.value.trim();
+        var stored = field.input.dataset.realValue || '';
+        return field.input.value === maskKey(stored) ? stored : field.input.value.trim();
+    }
+
+    function showKey(provider, key, shown) {
+        var field = keyField(provider);
+        field.input.dataset.realValue = key;
+        field.input.value = maskKey(key);
+        field.area.value = shown ? key : '';
+        field.input.classList.toggle('hidden', shown);
+        field.area.classList.toggle('hidden', !shown);
+        field.button.textContent = shown ? 'Hide' : 'Show';
+        field.button.dataset.state = shown ? 'shown' : 'masked';
+    }
+
+    // Follow the keys and the provider as they are edited, so the student sees
+    // before saving which models their questions will use.
+    function refreshPreferences() {
+        var keys = {};
+        providerNames.forEach(function (provider) {
+            keys[provider] = readKey(provider);
+            keyField(provider).warning.textContent = apiKeyWarning(provider, keys[provider]);
         });
+
+        if (!opened.providerPicked) {
+            preferredProviderSelect.value = savedPreferredProvider() || providerForKeys(keys);
+        }
+        var provider = preferredProviderSelect.value;
+        if (provider !== opened.shownProvider && !opened.modelPicked) {
+            setModelSelection(provider === opened.provider
+                ? opened.model
+                : modelForQuestion(currentQuestionData(), provider, null));
+        }
+        opened.shownProvider = provider;
     }
 
-    setupKeyToggle('openai-key-input', 'openai-key-textarea', 'openai-key-toggle');
+    providerNames.forEach(function (provider) {
+        var field = keyField(provider);
+        field.input.addEventListener('input', refreshPreferences);
+        field.area.addEventListener('input', refreshPreferences);
+        field.button.addEventListener('click', function () {
+            showKey(provider, readKey(provider), field.button.dataset.state !== 'shown');
+        });
+    });
+    preferredProviderSelect.addEventListener('change', function () {
+        opened.providerPicked = true;
+        refreshPreferences();
+    });
+    preferencesModelSelect.addEventListener('change', function () {
+        opened.modelPicked = true;
+    });
 
     function openPreferencesModal() {
         if (!preferencesModal) return;
-        populateKeyFields();
-        // Load saved model selection
-        if (preferencesModelSelect) {
-            var savedModel = sessionStorage.getItem('selectedModel');
-            if (savedModel) preferencesModelSelect.value = savedModel;
-        }
+        // The menu already shows the current question's model. Putting the
+        // saved choice here would change it just by looking.
+        var provider = preferredProvider();
+        opened = {
+            model: preferencesModelSelect.value,
+            provider: provider,
+            shownProvider: provider,
+            modelPicked: false,
+            providerPicked: false
+        };
+        providerNames.forEach(function (name) {
+            showKey(name, getApiKey(name), false);
+        });
+        refreshPreferences();
         // Load saved timeout
         if (preferencesTimeoutInput) {
             var savedTimeout = localStorage.getItem('gradeTimeout');
@@ -394,28 +436,25 @@ function initializeMenuSystem() {
         preferencesModal.style.display = 'none';
     }
 
+    function cancelPreferences() {
+        setModelSelection(opened.model);
+        closePreferencesModal();
+    }
+
     if (preferencesSaveBtn) {
         preferencesSaveBtn.addEventListener('click', function () {
-            var okInput = document.getElementById('openai-key-input');
-            var okArea  = document.getElementById('openai-key-textarea');
-            var okBtn   = document.getElementById('openai-key-toggle');
-
-            // If shown: read the textarea. If masked: check whether the user
-            // typed a new value (differs from the masked display) — if so use
-            // what they typed, otherwise keep the stored real value unchanged.
-            var openaiKey;
-            if (okBtn && okBtn.dataset.state === 'shown') {
-                openaiKey = okArea ? okArea.value : '';
-            } else {
-                var storedOk = okInput ? (okInput.dataset.realValue || '') : '';
-                var typedOk  = okInput ? okInput.value : '';
-                openaiKey = (typedOk !== maskKey(storedOk)) ? typedOk : storedOk;
+            providerNames.forEach(function (provider) {
+                localStorage.setItem(window.LLM_PROVIDERS[provider].storageKey, readKey(provider));
+            });
+            // Only a choice is saved. Unsaved, the provider keeps following
+            // the keys and the model keeps following the question.
+            if (opened.providerPicked) {
+                localStorage.setItem('preferredProvider', preferredProviderSelect.value);
             }
-
-            localStorage.setItem('openai_api_key', openaiKey);
-            // Save model selection
-            if (preferencesModelSelect) {
+            if (opened.modelPicked) {
                 sessionStorage.setItem('selectedModel', preferencesModelSelect.value);
+            } else if (opened.shownProvider !== opened.provider) {
+                sessionStorage.removeItem('selectedModel');
             }
             // Save timeout
             if (preferencesTimeoutInput) {
@@ -426,9 +465,7 @@ function initializeMenuSystem() {
     }
 
     if (preferencesCancelBtn) {
-        preferencesCancelBtn.addEventListener('click', function () {
-            closePreferencesModal();
-        });
+        preferencesCancelBtn.addEventListener('click', cancelPreferences);
     }
 
     if (preferencesMenuItem) {
@@ -447,7 +484,7 @@ function initializeMenuSystem() {
     if (preferencesModal) {
         preferencesModal.addEventListener('click', function (e) {
             if (e.target === preferencesModal) {
-                closePreferencesModal();
+                cancelPreferences();
             }
         });
     }

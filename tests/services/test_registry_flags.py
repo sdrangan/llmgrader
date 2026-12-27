@@ -15,14 +15,15 @@ from llmgrader.services.models import (
 )
 
 
-def test_exactly_one_tier_default_per_tier() -> None:
-    for tier in TIERS:
-        defaults = [
-            spec.id
-            for spec in MODEL_REGISTRY.values()
-            if spec.tier == tier and spec.tier_default
-        ]
-        assert len(defaults) == 1, f"tier {tier!r} declares {defaults}"
+def test_exactly_one_tier_default_per_provider_and_tier() -> None:
+    for provider in {spec.provider for spec in MODEL_REGISTRY.values()}:
+        for tier in TIERS:
+            defaults = [
+                spec.id
+                for spec in MODEL_REGISTRY.values()
+                if (spec.provider, spec.tier) == (provider, tier) and spec.tier_default
+            ]
+            assert len(defaults) == 1, f"{provider} tier {tier!r} declares {defaults}"
 
 
 def test_every_tier_is_populated() -> None:
@@ -76,7 +77,7 @@ def test_an_empty_tier_raises(monkeypatch) -> None:
         {k: v for k, v in MODEL_REGISTRY.items() if v.tier != "complex"},
     )
 
-    with pytest.raises(ValueError, match="No model registered for tier"):
+    with pytest.raises(ValueError, match="No openai model registered for tier"):
         models.default_for_tier("complex")
 
 

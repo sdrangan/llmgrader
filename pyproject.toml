@@ -11,6 +11,7 @@ dependencies = [
     "mcp>=2.3.0,<3",
     "a2wsgi>=1.10",
     "openai>=2,<3",
+    "anthropic>=2,<3",
     "pydantic>=2,<3",
     "pandas",
     "requests",

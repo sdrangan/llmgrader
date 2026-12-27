@@ -85,11 +85,14 @@ def parse_roots(values: list[str]) -> dict[str, str]:
 
 
 def resolve_model(value: str):
-    from llmgrader.services.models import resolve_preferred_model
+    from llmgrader.services.models import default_provider_only, resolve_preferred_model
 
     spec = resolve_preferred_model(value)
     if spec is None:
         raise MaterialsError(f"--model {value!r} is neither a tier nor a supported model id")
+    problem = default_provider_only([spec.id], "--describe")
+    if problem:
+        raise MaterialsError(problem)
     if not spec.supports_images:
         raise MaterialsError(f"--model {spec.id} does not accept images")
     return spec

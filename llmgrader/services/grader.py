@@ -33,8 +33,11 @@ from llmgrader.services.portal_storage import PortalStorage
 from llmgrader.services.unit_parser import UnitParser
 from llmgrader.services.models import (
     DEFAULT_MODEL_SIMPLE,
+    PROVIDER_KEYS,
+    default_for_tier,
     get_spec,
     migrate_allowed_models,
+    provider_for,
     resolve_preferred_model,
 )
 
@@ -56,13 +59,18 @@ def redact_secrets(value):
     Anything whose key name contains "key", "token" or "secret" is replaced
     with a placeholder, recursively.  Use this before printing a config or
     preferences dict: stdout is the deploy log stream, so a raw dump of admin
-    preferences publishes the shared OpenAI key.
+    preferences publishes the shared API keys.
     """
     if isinstance(value, dict):
         return {k: _redact_entry(k, v) for k, v in value.items()}
     if isinstance(value, list):
         return [redact_secrets(item) for item in value]
     return value
+
+
+def _has_key(api_key) -> bool:
+    """Whether ``api_key`` is usable: a string that is more than whitespace."""
+    return isinstance(api_key, str) and bool(api_key.strip())
 
 
 def _redact_entry(key, value):
@@ -404,9 +412,16 @@ def _build_message_content(task, ref_images, student_images):
     return text, [*ref_images, *student_images]
 
 
+class ProviderTimeoutError(Exception):
+    """A provider's SDK gave up waiting, whatever that SDK calls it."""
+
+
 def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
-                        student_images, supported_tools):
-    """Build the callable that grades one request through the Responses API."""
+                        student_images, supported_tools, rubric_ids=()):
+    """Build the callable that grades one request through the Responses API.
+
+    ``rubric_ids`` is part of the interface callers share and is not used here.
+    """
     client = OpenAI(api_key=api_key)
     requested_tools = [tool for tool in (tools or []) if tool in supported_tools]
 
@@ -475,11 +490,151 @@ def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
     return call_openai
 
 
+#: Claude counts its thinking toward this as well as the reply.  The largest
+#: reply in the probe was a fraction of it.
+CLAUDE_MAX_TOKENS = 16_000
+
+
+def _nullable(schema: dict) -> dict:
+    return {"anyOf": [schema, {"type": "null"}]}
+
+
+def _closed_object(properties: dict) -> dict:
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+_CLAUDE_OUTCOME = {"type": "string", "enum": ["pass", "fail", "error"]}
+
+#: The reply Claude is held to: GraderRawResult, with ``rubric_eval`` as a
+#: list.  Structured outputs need every key of an object named in the schema,
+#: and rubric ids differ per question, so the id moves inside each entry and
+#: :func:`fold_claude_reply` turns the list back into an object.
+CLAUDE_REPLY_SCHEMA = _closed_object({
+    "full_explanation": {"type": "string"},
+    "feedback": {"type": "string"},
+    "result": _nullable(_CLAUDE_OUTCOME),
+    "points": _nullable({"type": "number"}),
+    "point_parts": _nullable({"type": "array", "items": {"type": "number"}}),
+    "result_parts": _nullable({"type": "array", "items": _CLAUDE_OUTCOME}),
+    "rubric_eval": {"type": "array", "items": _closed_object({
+        "id": {"type": "string"},
+        "evidence": {"type": "string"},
+        "point_awarded": _nullable({"type": "number"}),
+        "result": _nullable({"type": "string", "enum": ["pass", "fail", "feedback", "n/a"]}),
+    })},
+})
+
+#: Why Claude stopped, for every reason that leaves no grade to read.
+_CLAUDE_STOP_MESSAGES = {
+    "max_tokens": "Claude's reply was too long and was cut off. Try again.",
+    "refusal": "Claude declined to grade this answer. Try again, or choose another model.",
+    "schema_enforcement_failed": (
+        "Claude's reply did not match the grading format. Try again."
+    ),
+}
+
+
+def fold_claude_reply(reply: dict, rubric_ids) -> dict:
+    """Turn a :data:`CLAUDE_REPLY_SCHEMA` reply into GraderRawResult's shape.
+
+    Nulls are dropped, so the grader sees an absent field as it does from
+    OpenAI.  An id the question does not define is dropped too: Claude Haiku
+    once made some up for a question with no rubric, and their points would be
+    added to the score.  A repeated id fails the grade, since nothing says
+    which entry is right.
+    """
+    folded = {k: v for k, v in reply.items() if v is not None and k != "rubric_eval"}
+    rubric_eval: dict[str, dict] = {}
+    for entry in reply["rubric_eval"]:
+        rubric_id = entry["id"]
+        if rubric_id not in rubric_ids:
+            continue
+        if rubric_id in rubric_eval:
+            raise ValueError(f"Claude graded rubric item {rubric_id!r} twice.")
+        rubric_eval[rubric_id] = {
+            k: v for k, v in entry.items() if k != "id" and v is not None
+        }
+    if rubric_eval:
+        folded["rubric_eval"] = rubric_eval
+    return folded
+
+
+def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
+                           student_images, supported_tools, rubric_ids=()):
+    """Build the callable that grades one request through Claude's Messages API."""
+    # Imported here so that an environment without the package still grades
+    # with OpenAI.
+    import anthropic
+
+    if any(tool in supported_tools for tool in (tools or [])):
+        # grade() refuses these with a message for the student.  Never drop
+        # the tool and grade without it.
+        raise ValueError("Claude cannot grade a question that uses tools yet.")
+
+    # One retry, for a busy server.  The SDK's default of two also retries
+    # timeouts, and would keep making paid calls after grade() has given up.
+    client = anthropic.Anthropic(api_key=api_key, max_retries=1)
+
+    text, image_uris = _build_message_content(task, ref_images, student_images)
+    content = [{"type": "text", "text": text}]
+    for data_uri in image_uris:
+        header, data = data_uri.split(",", 1)
+        content.append({"type": "image", "source": {
+            "type": "base64",
+            "media_type": header.removeprefix("data:").split(";")[0],
+            "data": data,
+        }})
+
+    output_config = {"format": {"type": "json_schema", "schema": CLAUDE_REPLY_SCHEMA}}
+    spec = get_spec(model)
+    if spec is not None and spec.effort is not None:
+        output_config["effort"] = spec.effort
+
+    def call_claude():
+        try:
+            resp = client.messages.create(
+                model=model,
+                max_tokens=CLAUDE_MAX_TOKENS,
+                messages=[{"role": "user", "content": content}],
+                output_config=output_config,
+                timeout=timeout,
+            )
+        except anthropic.APITimeoutError as exc:
+            raise ProviderTimeoutError(str(exc)) from exc
+
+        # Anything but a finished reply is an error, never a zero.  A refusal
+        # is not retried on another model: the grade would come from a model
+        # other than the one recorded on the submission.
+        if resp.stop_reason != "end_turn":
+            raise ValueError(_CLAUDE_STOP_MESSAGES.get(
+                resp.stop_reason, f"Claude stopped early ({resp.stop_reason}). Try again."
+            ))
+
+        # The first block can be thinking.
+        reply_text = "".join(block.text for block in resp.content if block.type == "text")
+        try:
+            parsed = GraderRawResult.model_validate(
+                fold_claude_reply(json.loads(reply_text), rubric_ids)
+            )
+        except (json.JSONDecodeError, ValidationError) as exc:
+            raise ValueError(f"Failed to parse Claude JSON response: {exc}") from exc
+
+        return parsed, resp.usage.input_tokens, resp.usage.output_tokens, ""
+
+    return call_claude
+
+
 #: Provider dispatch table. `ModelSpec.provider` is the key, so the registry
 #: and this table stay in sync by construction -- adding a provider is one new
 #: factory plus one entry here, with no edits to grade() or the dispatch.
 PROVIDER_CALLERS = {
     "openai": _make_openai_caller,
+    "anthropic": _make_anthropic_caller,
 }
 
 
@@ -1397,7 +1552,7 @@ class Grader:
         )
 
 
-    def _make_llm_caller(self, provider, model, api_key, task, timeout, tools=None, solution_images=None, ref_solution_images=None):
+    def _make_llm_caller(self, provider, model, api_key, task, timeout, tools=None, solution_images=None, ref_solution_images=None, rubric_ids=()):
         """
         Creates a function that calls the specified LLM provider with the given parameters.
 
@@ -1407,7 +1562,7 @@ class Grader:
         Parameters
         ----------
         provider: str
-            The LLM provider to use (currently only "openai").
+            The LLM provider to use, a key of :data:`PROVIDER_CALLERS`.
         model: str
             The model to use for grading.
         api_key: str
@@ -1442,6 +1597,12 @@ class Grader:
         except KeyError:
             raise ValueError(f"Unknown provider '{provider}'") from None
 
+        # A provider's SDK given no key falls back to its environment variable,
+        # which on a portal would spend the server's key with no allow-list or
+        # token limit applied.
+        if not _has_key(api_key):
+            raise ValueError(f"No API key for provider '{provider}'")
+
         return factory(
             model=model,
             api_key=api_key,
@@ -1451,11 +1612,15 @@ class Grader:
             ref_images=ref_solution_images or [],
             student_images=solution_images or [],
             supported_tools=self.SUPPORTED_TOOLS,
+            rubric_ids=rubric_ids,
         )
 
     def get_admin_key(self, model: str) -> tuple[str | None, str | None]:
         """
         Determine whether the admin key may be used for this grading request.
+
+        The key is the one saved for the model's own provider.  The allow-list
+        and the token limit are shared by every provider.
 
         Returns:
             (admin_key_or_none, reason_message_or_none)
@@ -1467,13 +1632,13 @@ class Grader:
         prefs = self.load_admin_preferences()
         # stdout is the deploy log stream -- never dump prefs unredacted.
         print(f"Admin preferences loaded: {redact_secrets(prefs)}")
-        admin_key = prefs.get("openaiApiKey", None)
-        
+        provider_key = PROVIDER_KEYS[provider_for(model)]
+        admin_key = prefs.get(provider_key.pref)
 
         # 1. No admin key at all
-        if admin_key is None or not admin_key.strip():
+        if not _has_key(admin_key):
             return None, (
-                "Please add your OpenAI API key to continue."
+                f"Please add your {provider_key.label} API key to continue."
             )
 
         # 2. Model not allowed for admin usage
@@ -1481,7 +1646,7 @@ class Grader:
         if model not in allowed_models:
             return None, (
                 "This model is not available for the free community service. "
-                "Select another model or add your own OpenAI API key."
+                f"Select another model or add your own {provider_key.label} API key."
             )
 
         # 3. Token-limit logic
@@ -1537,7 +1702,7 @@ class Grader:
         if total_tokens >= token_limit:
             return None, (
                 f"The community usage has exceeded the free token limit for this {reset_period}. "
-                "Please add your OpenAI API key to continue."
+                f"Please add your {provider_key.label} API key to continue."
             )
 
         # 5. All checks passed
@@ -1557,14 +1722,14 @@ class Grader:
             part_label: str="all",
             unit_name: str = "",
             qtag: str = "",
-            provider : str = "openai",
+            provider : str | None = None,
             model: str | None = None,
             api_key: str | None = None,
             timeout: float = 20.,
             solution_images: list[str] | None = None,
             session_id: str | None = None) -> GradeResult:
         """
-        Grades a student's solution using the OpenAI API.
+        Grades a student's solution with the requested model.
         
         Parameters
         ----------
@@ -1579,7 +1744,8 @@ class Grader:
         qtag: str
             The question tag identifier.
         provider: str
-            The model provider to use for grading (currently only "openai").
+            Optional, and only a cross-check: the model decides its provider,
+            and naming a different one raises ValueError.
         model: str | None
             The model to use for grading.  When None, the question's
             preferred_model is used, falling back to DEFAULT_MODEL_SIMPLE.
@@ -1603,6 +1769,13 @@ class Grader:
         # preferred_model sets the default, and DEFAULT_MODEL_SIMPLE backstops
         # both.
         model = model or preferred_model_for(question_dict, qtag) or DEFAULT_MODEL_SIMPLE
+
+        model_provider = provider_for(model)
+        if provider is not None and provider != model_provider:
+            raise ValueError(
+                f"Model '{model}' is served by '{model_provider}', not '{provider}'"
+            )
+        provider = model_provider
 
         question_text = str(question_dict.get("question_text", ""))
         solution = str(question_dict.get("solution", ""))
@@ -1632,18 +1805,26 @@ class Grader:
             part_label=part_label,
         )
 
-        if provider == "openai" and not api_key:
+        # Before the key check, so nobody is asked for a key that would not help.
+        spec = get_spec(model)
+        if spec is not None and not spec.supports_web_search and "web_search" in (tools or []):
+            detail = (
+                f"This question needs web search, which {spec.label} can't use here yet. "
+                f"Choose an OpenAI model, such as {default_for_tier('complex').label}."
+            )
+            grade = {"result": "error", "full_explanation": detail, "feedback": detail}
+
+        # Every provider, not just the first one: this is what applies the
+        # allow-list and the token limit to a request that brings no key.
+        if grade is None and not _has_key(api_key):
             admin_key, reason = self.get_admin_key(model)
             if admin_key is None:
                 token = self.api_key_walkthrough()
-                return self.grade_post_process(
+                grade = self.grade_post_process(
                     {
                         "result": "error",
                         "full_explanation": token,
-                        "feedback": reason or (
-                            "Grading needs an OpenAI API key, and no admin key is "
-                            "available for this model."
-                        ),
+                        "feedback": reason,
                     },
                     partial_credit=partial_credit,
                     max_points_part=max_points_part,
@@ -1653,6 +1834,10 @@ class Grader:
                     rubric_total=rubric_total,
                     tools=tools,
                 ).model_dump()
+                # Which key to ask for, so the browser opens the right
+                # instructions.  Not part of GradeResult.
+                grade["provider"] = provider
+                return grade
             api_key = admin_key
             used_admin_key = True
 
@@ -1667,6 +1852,7 @@ class Grader:
                     tools=tools,
                     solution_images=solution_images or [],
                     ref_solution_images=question_dict.get("solution_images", []),
+                    rubric_ids=set(rubrics or {}),
                 )
             except Exception as e:
                 detail = f"Failed to initialize LLM client: {e}"
@@ -1707,7 +1893,7 @@ class Grader:
                     )
                 }
 
-            except APITimeoutError:
+            except (APITimeoutError, ProviderTimeoutError):
                 timed_out = True
                 log_error(f"{provider} API call timed out at the SDK level.")
                 # SDK-level timeout
@@ -1908,7 +2094,7 @@ class Grader:
         does not exist or contains malformed JSON.
         """
         defaults = {
-            "openaiApiKey": "",
+            **{key.pref: "" for key in PROVIDER_KEYS.values()},
             # None, not [] -- an absent config has never been configured, so
             # migrate_allowed_models seeds it from the registry rather than
             # reading it as a deliberate "community key disabled".

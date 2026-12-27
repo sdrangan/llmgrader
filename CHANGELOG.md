@@ -14,6 +14,18 @@ version. Read "Upgrading" for every version between yours and the new one.
   `llmgrader-portal-template`) and the first upload. The same text is `docs/admin/agent/start.md`. The README and
   `CLAUDE.md` now point an instructor's agent at it.
 
+- Students can grade with Claude models, using their own Claude API key from
+  Preferences. A course that names a tier (`simple`, `standard`, `complex`)
+  follows the student's provider; one that names a model id always gets that
+  model. The shared key offers no Claude model until an admin saves a Claude
+  key and allows one. Claude can't grade questions with `web_search` yet, and
+  the command-line tools still use OpenAI only. Adds the `anthropic` package
+  as a dependency.
+- Opening Preferences no longer changes the current question's model, and a
+  question with no `preferred_model` no longer keeps the previous question's.
+- On a new portal, Admin Preferences shows the token limit's period as
+  "unlimited", which is how it already behaved. It was blank before.
+
 ## 0.2.0
 
 - A plain `pip install` now includes the web UI and the Gradescope autograder

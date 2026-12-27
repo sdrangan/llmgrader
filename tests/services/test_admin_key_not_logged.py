@@ -10,8 +10,10 @@ from pathlib import Path
 import pytest
 
 from llmgrader.services.grader import Grader, redact_secrets
+from llmgrader.services.models import PROVIDER_KEYS
 
 SECRET_KEY = "sk-test-DO-NOT-LOG-abcdefghijklmnop"
+SECRET_ANTHROPIC_KEY = "sk-ant-test-DO-NOT-LOG-abcdefghijk"
 SECRET_HF_TOKEN = "hf_test-DO-NOT-LOG-qrstuvwxyz"
 
 
@@ -25,6 +27,7 @@ def grader(tmp_path: Path, monkeypatch) -> Grader:
 def _write_prefs(grader: Grader, **overrides) -> None:
     prefs = {
         "openaiApiKey": SECRET_KEY,
+        "anthropicApiKey": SECRET_ANTHROPIC_KEY,
         "hfToken": SECRET_HF_TOKEN,
         "allowedModels": ["gpt-5.6-luna"],
         "tokenLimit": {"limit": 0, "period": "unlimited"},
@@ -42,6 +45,8 @@ def test_get_admin_key_never_prints_the_key(grader: Grader, capsys) -> None:
     captured = capsys.readouterr()
     assert SECRET_KEY not in captured.out
     assert SECRET_KEY not in captured.err
+    assert SECRET_ANTHROPIC_KEY not in captured.out
+    assert SECRET_ANTHROPIC_KEY not in captured.err
     assert SECRET_HF_TOKEN not in captured.out
     assert SECRET_HF_TOKEN not in captured.err
 
@@ -91,6 +96,13 @@ def test_redact_secrets_masks_key_token_and_secret_names() -> None:
     # accident.
     assert redacted["allowedModels"] == ["gpt-5.6-luna"]
     assert redacted["tokenLimit"] == {"limit": 5, "period": "per_hour"}
+
+
+def test_every_provider_key_preference_is_masked() -> None:
+    """Masking goes by name, so a new provider's preference must match it."""
+    prefs = {key.pref: SECRET_KEY for key in PROVIDER_KEYS.values()}
+
+    assert set(redact_secrets(prefs).values()) == {"[redacted]"}
 
 
 def test_redact_secrets_leaves_unset_values_alone() -> None:

@@ -27,22 +27,26 @@ from llmgrader.services.models import (
     DEFAULT_MODEL_COMPLEX,
     DEFAULT_MODEL_SIMPLE,
     DEFAULT_MODEL_STANDARD,
+    DEFAULT_PROVIDER,
+    PROVIDER_KEYS,
     is_supported,
     migrate_allowed_models,
+    preferred_tier,
     sorted_specs,
+    tier_defaults,
 )
 
 
 def get_default_admin_prefs():
     return {
-        "openaiApiKey": "",
+        **{key.pref: "" for key in PROVIDER_KEYS.values()},
         # None means "never configured", which migrate_allowed_models seeds
         # from the registry. [] here would read as a deliberate "community key
         # disabled" and leave a fresh install with no usable model.
         "allowedModels": None,
         "tokenLimit": {
             "limit": 0,
-            "period": "hour"
+            "period": "unlimited"
         }
     }
 
@@ -512,7 +516,6 @@ class APIController:
                 unit_name=job["unit"],
                 qtag=job["qtag"],
                 model=job["model"],
-                provider=job["provider"],
                 api_key=job["api_key"],
                 timeout=job["timeout"],
                 solution_images=job["solution_images"],
@@ -799,9 +802,11 @@ class APIController:
 
         def _for_student(qtag: str, question: dict) -> dict:
             payload = _strip_solution_fields(question)
-            # The raw attribute may be symbolic ("complex"), so resolve it here
-            # rather than teaching the front end about tiers and aliases.
+            # The raw attribute may be symbolic ("complex") or retired, so
+            # resolve it here rather than teaching the front end the aliases.
+            # A tier also goes out as one: it follows the student's provider.
             payload["preferred_model_resolved"] = preferred_model_for(question, qtag)
+            payload["preferred_tier"] = preferred_tier(question.get("preferred_model"))
             return payload
 
         @course_bp.get("/unit/<unit_name>")
@@ -854,6 +859,7 @@ class APIController:
                         "tier": spec.tier,
                         "context_tokens": spec.context_tokens,
                         "notes": spec.notes,
+                        "supports_web_search": spec.supports_web_search,
                     }
                     for spec in sorted_specs()
                 ],
@@ -862,6 +868,10 @@ class APIController:
                 "default_model_simple": DEFAULT_MODEL_SIMPLE,
                 "default_model_standard": DEFAULT_MODEL_STANDARD,
                 "default_model_complex": DEFAULT_MODEL_COMPLEX,
+                # What a tier means for each provider.  Only the browser knows
+                # which keys a student has saved, so it makes the choice.
+                "default_provider": DEFAULT_PROVIDER,
+                "tier_defaults": tier_defaults(),
             })
 
         @course_bp.post("/grade")
@@ -885,7 +895,6 @@ class APIController:
                 }), 400
 
             api_key = data.get("api_key", None)
-            provider = data.get("provider", None)
             timeout_seconds = self.parse_timeout_seconds(data.get("timeout", 20))
             solution_images = data.get("solution_images", []) or []
 
@@ -939,7 +948,6 @@ class APIController:
                     "student_soln": student_soln,
                     "question_dict": qdata,
                     "model": model,
-                    "provider": provider,
                     "api_key": api_key,
                     "timeout": timeout_seconds,
                     "solution_images": solution_images,
@@ -1052,6 +1060,20 @@ class APIController:
             merged = {**defaults, **data}
 
             pref_path = self.grader.get_admin_pref_path()
+
+            # A page that does not know about a provider's key says nothing
+            # about it, and must not erase it.  Clearing a key sends "".
+            try:
+                with open(pref_path, "r", encoding="utf-8") as f:
+                    stored = json.load(f)
+            except (OSError, json.JSONDecodeError):
+                stored = {}
+            if not isinstance(stored, dict):
+                stored = {}
+            for key in PROVIDER_KEYS.values():
+                if key.pref not in data and key.pref in stored:
+                    merged[key.pref] = stored[key.pref]
+
             try:
                 with open(pref_path, "w", encoding="utf-8") as f:
                     json.dump(merged, f, indent=2)

@@ -230,6 +230,12 @@ def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str |
     *usage_fn(session_id) -> dict* reads a call's token counts; by default
     from the submission row the grader wrote in the run's own database."""
     from llmgrader.services.gradetests import submission_usage
+    from llmgrader.services.models import default_provider_only
+
+    if grade_fn is None:
+        problem = default_provider_only((task.model for task in run.tasks), "llmgrader_exam grade")
+        if problem:
+            raise ExamGradeError(problem)
 
     work.grades.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()

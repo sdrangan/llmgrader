@@ -3,6 +3,7 @@
 Two-layer mocking strategy (no real LLM calls):
   Layer 1 — Python level: `llmgrader.services.grader.OpenAI` is patched so the
              Flask server never makes a network request to OpenAI.
+  (`anthropic.Anthropic` is patched the same way.)
   Layer 2 — Browser level: Playwright route interception is used in specific
              tests that need to simulate HTTP-level errors from the backend.
 """
@@ -108,6 +109,21 @@ def _make_fake_openai():
     return fake_openai_class
 
 
+def _make_fake_anthropic():
+    """The same grade from Claude, in the list form its reply schema asks for."""
+    raw = json.loads(MOCK_RAW_RESULT)
+    raw["rubric_eval"] = [{"id": k, **v} for k, v in raw["rubric_eval"].items()]
+
+    reply = MagicMock(stop_reason="end_turn")
+    reply.content = [MagicMock(type="text", text=json.dumps(raw))]
+    reply.usage.input_tokens = 50
+    reply.usage.output_tokens = 30
+
+    fake_client = MagicMock()
+    fake_client.messages.create.return_value = reply
+    return MagicMock(return_value=fake_client)
+
+
 # ---------------------------------------------------------------------------
 # Session-scoped live server
 # ---------------------------------------------------------------------------
@@ -126,6 +142,7 @@ def live_server():
 
     with (
         patch("llmgrader.services.grader.OpenAI", fake_openai),
+        patch("anthropic.Anthropic", _make_fake_anthropic()),
         tempfile.TemporaryDirectory() as tmp,
     ):
         os.environ["LLMGRADER_AUTH_MODE"] = "dev-open"

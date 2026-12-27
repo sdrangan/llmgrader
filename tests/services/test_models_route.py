@@ -53,6 +53,7 @@ def test_returns_every_registry_entry(flask_test_client) -> None:
         assert entry["tier"] == spec.tier
         assert entry["context_tokens"] == spec.context_tokens
         assert entry["notes"] == spec.notes
+        assert entry["supports_web_search"] == spec.supports_web_search
 
 
 def test_reports_the_defaults(flask_test_client) -> None:
@@ -61,6 +62,13 @@ def test_reports_the_defaults(flask_test_client) -> None:
     assert payload["default_model_simple"] == DEFAULT_MODEL_SIMPLE
     assert payload["default_model_standard"] == DEFAULT_MODEL_STANDARD
     assert payload["default_model_complex"] == DEFAULT_MODEL_COMPLEX
+    assert payload["default_provider"] == "openai"
+    assert set(payload["tier_defaults"]) == {s.provider for s in MODEL_REGISTRY.values()}
+    for provider, tiers in payload["tier_defaults"].items():
+        assert set(tiers) == set(TIERS)
+        for tier, model_id in tiers.items():
+            spec = MODEL_REGISTRY[model_id]
+            assert (spec.provider, spec.tier, spec.tier_default) == (provider, tier, True)
 
 
 def test_options_are_ordered_simple_to_complex(flask_test_client) -> None:
@@ -98,10 +106,13 @@ def test_leaks_no_key_material(flask_test_client) -> None:
         "default_model_simple",
         "default_model_standard",
         "default_model_complex",
+        "default_provider",
+        "tier_defaults",
     }
     for entry in payload["models"]:
         assert set(entry) == {
             "id", "label", "provider", "tier", "context_tokens", "notes",
+            "supports_web_search",
         }
     for forbidden in ("api_key", "apikey", "api key", "secret", "sk-", "bearer"):
         assert forbidden not in body

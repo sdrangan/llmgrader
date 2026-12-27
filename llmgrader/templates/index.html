@@ -219,14 +219,29 @@
     <div class="modal-dialog">
         <h2>Preferences</h2>
         <div class="modal-content">
-            <label>OpenAI API Key</label>
+            <label for="openai-key-input">OpenAI API Key</label>
             <div class="key-field" style="display:flex; flex-direction:row; align-items:center; gap:8px;">
-                <input id="openai-key-input" type="text" style="flex:1;">
-                <textarea id="openai-key-textarea" class="hidden"></textarea>
-                <button id="openai-key-toggle" class="key-toggle-btn" style="flex-shrink:0;">Show</button>
+                <input id="openai-key-input" type="text" autocomplete="off" style="flex:1;">
+                <textarea id="openai-key-textarea" class="hidden" aria-label="OpenAI API Key"></textarea>
+                <button id="openai-key-toggle" class="key-toggle-btn" aria-label="Show or hide the OpenAI key" style="flex-shrink:0;">Show</button>
             </div>
+            <div id="openai-key-warning" class="key-warning" role="status"></div>
+            <label for="anthropic-key-input">Claude API Key</label>
+            <div class="key-field" style="display:flex; flex-direction:row; align-items:center; gap:8px;">
+                <input id="anthropic-key-input" type="text" autocomplete="off" style="flex:1;">
+                <textarea id="anthropic-key-textarea" class="hidden" aria-label="Claude API Key"></textarea>
+                <button id="anthropic-key-toggle" class="key-toggle-btn" aria-label="Show or hide the Claude key" style="flex-shrink:0;">Show</button>
+            </div>
+            <div id="anthropic-key-warning" class="key-warning" role="status"></div>
         </div>
         <div class="modal-content">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+                <label for="preferred-provider-select" style="white-space:nowrap; margin:0;">Default models from:</label>
+                <select id="preferred-provider-select" style="flex:1;">
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Claude</option>
+                </select>
+            </div>
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
                 <label for="model-select" style="white-space:nowrap; margin:0;">Model:</label>
                 <select id="model-select" style="flex:1;"></select>
@@ -268,6 +283,11 @@
                 <label for="admin-openai-token" style="white-space:nowrap; font-weight:normal; margin:0;">OpenAI API key</label>
                 <input id="admin-openai-token" type="password" placeholder="Enter Admin OpenAI Token" style="flex:1;">
                 <a href="https://sdrangan.github.io/llmgrader/docs/student/openai.html" target="_blank" class="help-link" style="flex-shrink:0; text-decoration:none;"><span class="help-icon" style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background-color:#57068c; color:#fff; font-size:13px; font-weight:bold; cursor:pointer;">?</span></a>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
+                <label for="admin-anthropic-token" style="white-space:nowrap; font-weight:normal; margin:0;">Claude API key</label>
+                <input id="admin-anthropic-token" type="password" autocomplete="off" placeholder="Enter Admin Claude Key" style="flex:1;">
             </div>
 
             <div class="modal-section" style="margin-top:12px;">

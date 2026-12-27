@@ -291,6 +291,18 @@ def test_the_unit_payload_carries_raw_and_resolved_preferences(client) -> None:
     assert items["q_complex"]["preferred_model_resolved"] == DEFAULT_MODEL_COMPLEX
     assert items["q_none"]["preferred_model_resolved"] is None
     assert items["q_typo"]["preferred_model_resolved"] is None
+    # Only a tier follows the student's provider, so it goes out as one.
+    assert items["q_complex"]["preferred_tier"] == "complex"
+    assert items["q_none"]["preferred_tier"] is None
+    assert items["q_typo"]["preferred_tier"] is None
+
+
+def test_only_a_tier_name_is_a_tier() -> None:
+    from llmgrader.services.models import preferred_tier
+
+    assert preferred_tier("strong") == "complex"
+    assert preferred_tier("gpt-5.6-sol") is None
+    assert preferred_tier("claude-opus-5-6") is None
 
 
 def test_the_unit_payload_still_hides_the_solution(client) -> None:

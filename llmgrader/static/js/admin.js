@@ -2,60 +2,93 @@
 
 // ── API Key Setup Wizard ──────────────────────────────────────────────────
 
-const WIZARD_STEPS = [
-    {
-        title: "Why do I need an API key?",
-        body: `
-            <p>LLM Grader uses OpenAI language models to grade your submissions.
-            A limited number of tokens are available for free for community usage on certain models.</p>
-            <p>To use the grading service when these tokens are exceeded, or on
-            models not covered by the community service, you need a personal <strong>OpenAI API key</strong>.
-            Your key is stored only in your browser and is <em>never</em> sent to the
-            LLM Grader server.</p>
-            <p>Click <strong>Next</strong> to learn how to get one.</p>
-        `
-    },
-    {
-        title: "Create an OpenAI API key",
-        body: `
-            <ol>
+const KEY_IS_PRIVATE = `Your key is stored only in your browser. It is sent
+            with each grading request and is not saved on the LLM Grader server.`;
+
+// How to get a key, per provider (ModelSpec.provider).
+const WIZARD_KEY_STEPS = {
+    openai: {
+        name: "OpenAI",
+        article: "an",
+        steps: `
                 <li>Visit <a href="https://platform.openai.com/api-keys" target="_blank">
                     https://platform.openai.com/api-keys</a>.</li>
                 <li>Log in, or create a free OpenAI account.</li>
                 <li>Click <strong>Create new secret key</strong>, give it a name,
                     and click <strong>Create secret key</strong>.</li>
                 <li>Copy the key &mdash; it starts with <code>sk-</code>.
-                    <em>You won’t be able to see it again after closing the dialog.</em></li>
+                    <em>You won’t be able to see it again after closing the dialog.</em></li>`,
+        note: ""
+    },
+    anthropic: {
+        name: "Claude",
+        article: "a",
+        steps: `
+                <li>Visit the Claude Console,
+                    <a href="https://platform.claude.com/" target="_blank">https://platform.claude.com/</a>.</li>
+                <li>Log in, or create an account.</li>
+                <li>Open <strong>API keys</strong>, create a key and give it a name.</li>
+                <li>Copy the key &mdash; it starts with <code>sk-ant-</code>.
+                    <em>You won’t be able to see it again after closing the dialog.</em></li>`,
+        note: `<p>Grading is paid for with API credits in the Console, not by a
+            claude.ai subscription. Some paid plans include a monthly amount of
+            API credits.</p>`
+    }
+};
+
+function wizardSteps(provider) {
+    const { name, article, steps, note } = WIZARD_KEY_STEPS[provider] || WIZARD_KEY_STEPS.openai;
+    return [
+        {
+            title: "Why do I need an API key?",
+            body: `
+            <p>LLM Grader uses AI models to grade your submissions, and you have chosen
+            one from ${name}. A limited number of tokens may be available for free for
+            community usage on certain models.</p>
+            <p>To use the grading service when these tokens are exceeded, or on
+            models not covered by the community service, you need a personal
+            <strong>${name} API key</strong>. ${KEY_IS_PRIVATE}</p>
+            <p>Click <strong>Next</strong> to learn how to get one.</p>
+        `
+        },
+        {
+            title: `Create ${article} ${name} API key`,
+            body: `
+            <ol>${steps}
             </ol>
+            ${note}
             <p>Once you have copied the key, click <strong>Next</strong>.</p>
         `
-    },
-    {
-        title: "Enter your key in LLM Grader",
-        body: `
+        },
+        {
+            title: "Enter your key in LLM Grader",
+            body: `
             <ol>
                 <li>Open <strong>File &rarr; Preferences</strong> in LLM Grader.</li>
-                <li>Paste your key into the <strong>OpenAI API key</strong> field.</li>
+                <li>Paste your key into the <strong>${name} API Key</strong> field.</li>
                 <li>Click <strong>Save</strong>.</li>
             </ol>
-            <p>Your key is stored only in your browser and is never sent to the server.</p>
+            <p>${KEY_IS_PRIVATE}</p>
         `
-    },
-    {
-        title: "You\u2019re all set!",
-        body: `
+        },
+        {
+            title: "You\u2019re all set!",
+            body: `
             <p>Once you have saved your API key, click <strong>Grade</strong> again
             to grade your submission.</p>
             <p>If you ever need to update your key, open
             <strong>File &rarr; Preferences</strong>.</p>
         `
-    }
-];
+        }
+    ];
+}
 
+let _wizardSteps = wizardSteps("openai");
 let _wizardStep = 0;
 let _wizardReason = null;
 
-function openApiKeyWizard(reason) {
+function openApiKeyWizard(reason, provider) {
+    _wizardSteps = wizardSteps(provider);
     _wizardStep = 0;
     _wizardReason = (reason && reason.trim()) ? reason.trim() : null;
     _renderWizardStep();
@@ -63,7 +96,7 @@ function openApiKeyWizard(reason) {
 }
 
 function _renderWizardStep() {
-    const step = WIZARD_STEPS[_wizardStep];
+    const step = _wizardSteps[_wizardStep];
     document.getElementById("wizard-title").textContent = step.title;
 
     let bodyHtml = step.body;
@@ -73,12 +106,12 @@ function _renderWizardStep() {
     document.getElementById("wizard-body").innerHTML = bodyHtml;
 
     const indicator = document.getElementById("wizard-step-indicator");
-    if (indicator) indicator.textContent = `Step ${_wizardStep + 1} of ${WIZARD_STEPS.length}`;
+    if (indicator) indicator.textContent = `Step ${_wizardStep + 1} of ${_wizardSteps.length}`;
 
     const backBtn = document.getElementById("wizard-back-btn");
     const nextBtn = document.getElementById("wizard-next-btn");
     backBtn.disabled = _wizardStep === 0;
-    nextBtn.textContent = _wizardStep === WIZARD_STEPS.length - 1 ? "Finish" : "Next";
+    nextBtn.textContent = _wizardStep === _wizardSteps.length - 1 ? "Finish" : "Next";
 }
 
 function _closeWizard() {
@@ -94,7 +127,7 @@ function initializeApiKeyWizard() {
     });
 
     document.getElementById("wizard-next-btn").addEventListener("click", () => {
-        if (_wizardStep < WIZARD_STEPS.length - 1) {
+        if (_wizardStep < _wizardSteps.length - 1) {
             _wizardStep++;
             _renderWizardStep();
         } else {
@@ -118,65 +151,83 @@ window.initializeApiKeyWizard = initializeApiKeyWizard;
 
 let adminAllowedModels = [];
 
+function adminKeyInput(provider) {
+    return document.getElementById(`admin-${provider}-token`);
+}
+
 async function renderAdminModelList(allowedModels) {
     const container = document.getElementById("admin-model-list");
     if (!container) return;
+
+    // app.js fetches the slate from /api/models.
+    const catalog = window.loadModelCatalog ? await window.loadModelCatalog() : [];
     container.innerHTML = "";
 
-    // app.js fetches the slate from /api/models and publishes it here.
-    if (window.loadModelCatalog) await window.loadModelCatalog();
+    Object.entries(window.LLM_PROVIDERS).forEach(([provider, info]) => {
+        const heading = document.createElement("div");
+        heading.style.cssText = "margin-top:8px; font-weight:bold;";
+        heading.textContent = info.label;
 
-    Object.keys(window.MODEL_PROVIDER || {}).forEach(modelName => {
-        const row = document.createElement("div");
-        row.className = "model-row";
-        row.style.cssText = "display:flex; align-items:center; gap:8px; margin:4px 0;";
+        // Allowing a model does nothing until its provider has a shared key.
+        const note = document.createElement("span");
+        note.id = `admin-${provider}-no-key`;
+        note.style.cssText = "margin-left:8px; font-weight:normal; font-size:0.85em; color:#666;";
+        const input = adminKeyInput(provider);
+        const showNote = () => {
+            note.textContent = input.value.trim() ? "" : "No shared key, so students need their own.";
+        };
+        input.oninput = showNote;
+        showNote();
+        heading.appendChild(note);
+        container.appendChild(heading);
 
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.className = "model-allowed-checkbox";
-        checkbox.dataset.model = modelName;
-        checkbox.checked = allowedModels.includes(modelName);
-        checkbox.addEventListener("change", () => {
-            if (checkbox.checked) {
-                if (!adminAllowedModels.includes(modelName)) {
-                    adminAllowedModels.push(modelName);
-                }
-            } else {
-                adminAllowedModels = adminAllowedModels.filter(m => m !== modelName);
-            }
+        catalog.filter(spec => spec.provider === provider).forEach(spec => {
+            const row = document.createElement("div");
+            row.className = "model-row";
+            row.style.cssText = "display:flex; align-items:center; gap:8px; margin:4px 0;";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.id = `admin-allow-${spec.id}`;
+            checkbox.className = "model-allowed-checkbox";
+            checkbox.dataset.model = spec.id;
+            checkbox.checked = allowedModels.includes(spec.id);
+
+            const lbl = document.createElement("label");
+            lbl.htmlFor = checkbox.id;
+            lbl.textContent = spec.label;
+            lbl.title = spec.id;
+            lbl.style.cssText = "font-weight:normal; margin:0;";
+
+            row.appendChild(checkbox);
+            row.appendChild(lbl);
+            container.appendChild(row);
         });
-
-        const lbl = document.createElement("label");
-        lbl.textContent = modelName;
-        lbl.style.fontWeight = "normal";
-
-        row.appendChild(checkbox);
-        row.appendChild(lbl);
-        container.appendChild(row);
     });
 }
 
 // ── Admin Preferences Modal ───────────────────────────────────────────────────
 
 async function saveAdminPreferences(closeModal) {
-    const openaiKey = (document.getElementById("admin-openai-token")?.value ?? "").trim();
-
     const checkboxes = document.querySelectorAll("#admin-model-list .model-allowed-checkbox");
     const allowedModels = Array.from(checkboxes)
         .filter(cb => cb.checked)
         .map(cb => cb.dataset.model);
 
     const limitRaw  = document.getElementById("admin-token-limit")?.value;
-    const period    = document.getElementById("admin-token-period")?.value ?? "hour";
+    const period    = document.getElementById("admin-token-period")?.value || "unlimited";
 
     const prefs = {
-        openaiApiKey:  openaiKey,
         allowedModels: allowedModels,
         tokenLimit: {
             limit:  limitRaw !== undefined && limitRaw !== "" ? Number(limitRaw) : 0,
             period: period
         }
     };
+
+    Object.entries(window.LLM_PROVIDERS).forEach(([provider, info]) => {
+        prefs[info.adminPref] = adminKeyInput(provider).value.trim();
+    });
 
     await fetch("/api/admin/preferences", {
         method:  "POST",
@@ -257,14 +308,19 @@ function initializeAdminPreferencesModal() {
             const resp = await fetch("/api/admin/preferences");
             const prefs = await resp.json();
 
-            const openaiInput = document.getElementById("admin-openai-token");
-            if (openaiInput) openaiInput.value = prefs.openaiApiKey ?? "";
+            Object.entries(window.LLM_PROVIDERS).forEach(([provider, info]) => {
+                adminKeyInput(provider).value = prefs[info.adminPref] ?? "";
+            });
 
             const limitInput = document.getElementById("admin-token-limit");
             if (limitInput) limitInput.value = prefs.tokenLimit?.limit ?? 0;
 
             const periodSelect = document.getElementById("admin-token-period");
-            if (periodSelect) periodSelect.value = prefs.tokenLimit?.period ?? "per_hour";
+            if (periodSelect) {
+                periodSelect.value = prefs.tokenLimit?.period ?? "unlimited";
+                // A period the grader does not know sets no limit, so show that.
+                if (!periodSelect.value) periodSelect.value = "unlimited";
+            }
 
             adminAllowedModels = Array.isArray(prefs.allowedModels) ? prefs.allowedModels : [];
             await loadAdminUsers();

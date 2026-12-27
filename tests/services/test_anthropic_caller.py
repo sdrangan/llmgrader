@@ -1,0 +1,231 @@
+"""Grading through Claude, with the real SDK talking to a local fake server."""
+
+import json
+import sqlite3
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+from llmgrader.services.grader import (
+    API_KEY_WALKTHROUGH_TOKEN,
+    CLAUDE_REPLY_SCHEMA,
+    Grader,
+    GraderRawResult,
+    _build_message_content,
+    fold_claude_reply,
+)
+from llmgrader.services.models import MODEL_REGISTRY
+
+HAIKU = "claude-haiku-5-5"
+CLAUDE_IDS = [s.id for s in MODEL_REGISTRY.values() if s.provider == "anthropic"]
+PNG = "data:image/png;base64,cmVm"
+JPEG = "data:image/jpeg;base64,c3R1ZGVudA=="
+QUESTION = {
+    "question_text": "Question",
+    "solution": "Solution",
+    "grading_notes": "Notes",
+    "partial_credit": True,
+    "parts": [{"part_label": "all", "points": 5}],
+    "rubrics": {
+        "setup": {"part": "all", "point_adjustment": 2, "display_text": "Setup", "condition": "c"},
+        "final": {"part": "all", "point_adjustment": 3, "display_text": "Final", "condition": "c"},
+    },
+    "rubric_total": "sum_positive",
+}
+
+
+def entry(rubric_id, points):
+    return {"id": rubric_id, "evidence": "seen", "point_awarded": points, "result": None}
+
+
+def reply(**overrides) -> dict:
+    return {
+        "full_explanation": "why", "feedback": "good", "result": None, "points": 5,
+        "point_parts": None, "result_parts": None,
+        "rubric_eval": [entry("setup", 2), entry("final", 1)], **overrides,
+    }
+
+
+class FakeClaude:
+    def __init__(self) -> None:
+        self.requests: list[tuple[dict, dict]] = []
+        self.stop_reason = "end_turn"
+        self.delay = 0.0
+        self.text = json.dumps(reply())
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                fake.requests.append((dict(self.headers), body))
+                time.sleep(fake.delay)
+                data = json.dumps({
+                    "id": "msg", "type": "message", "role": "assistant", "model": body["model"],
+                    "content": [
+                        {"type": "thinking", "thinking": "", "signature": "x"},
+                        {"type": "text", "text": fake.text},
+                    ],
+                    "stop_reason": fake.stop_reason, "stop_sequence": None,
+                    "usage": {"input_tokens": 100, "output_tokens": 40},
+                }).encode()
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                except OSError:
+                    pass  # the client timed out
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+
+@pytest.fixture()
+def claude(monkeypatch):
+    fake = FakeClaude()
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", fake.url)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "server-key")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "server-token")
+    yield fake
+    fake.server.shutdown()
+    fake.server.server_close()
+
+
+@pytest.fixture()
+def grader(tmp_path: Path, monkeypatch) -> Grader:
+    monkeypatch.setenv("LLMGRADER_STORAGE_PATH", str(tmp_path / "storage"))
+    monkeypatch.setattr(Grader, "load_unit_pkg", lambda self: None)
+    return Grader(scratch_dir=str(tmp_path / "scratch"), soln_pkg=str(tmp_path / "pkg"))
+
+
+def last_row(grader: Grader) -> dict:
+    conn = sqlite3.connect(grader.storage.db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        return dict(conn.execute("SELECT * FROM submissions ORDER BY rowid DESC LIMIT 1").fetchone())
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("model", CLAUDE_IDS)
+def test_a_grade_comes_back_scored_from_the_rubric(claude, grader, model) -> None:
+    grade = grader.grade(QUESTION, "answer", model=model, api_key="student-key")
+
+    assert (grade["points"], grade["max_points"], grade["result"]) == (3, 5, "partial")
+    assert grade["rubric_eval"]["final"] == {"evidence": "seen", "point_awarded": 1}
+    assert (grade["tokens_in"], grade["tokens_out"]) == (100, 40)
+    row = last_row(grader)
+    assert (row["model"], row["tokens_in"], row["tokens_out"]) == (model, 100, 40)
+
+    _, body = claude.requests[0]
+    assert body["model"] == model
+    assert body["output_config"] == {
+        "format": {"type": "json_schema", "schema": CLAUDE_REPLY_SCHEMA}, "effort": "medium",
+    }
+    assert set(body) == {"model", "max_tokens", "messages", "output_config"}
+
+
+def test_the_prompt_and_images_are_the_shared_builders(claude, grader) -> None:
+    question = {**QUESTION, "solution_images": [PNG]}
+    grader.grade(question, "answer", model=HAIKU, api_key="k", solution_images=[JPEG])
+
+    task, _ = grader.build_task_prompt(question, "answer")
+    text, _ = _build_message_content(task, [PNG], [JPEG])
+    _, body = claude.requests[0]
+    assert body["messages"] == [{"role": "user", "content": [
+        {"type": "text", "text": text},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "cmVm"}},
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "c3R1ZGVudA=="}},
+    ]}]
+
+
+def test_only_the_given_key_is_sent(claude, grader) -> None:
+    grader.grade(QUESTION, "answer", model=HAIKU, api_key="student-key")
+
+    headers = json.dumps(claude.requests[0][0])
+    assert "student-key" in headers
+    assert "server-" not in headers
+
+
+def test_no_key_makes_no_call(claude, grader) -> None:
+    grade = grader.grade(QUESTION, "answer", model=HAIKU)
+
+    assert claude.requests == []
+    assert grade["full_explanation"] == API_KEY_WALKTHROUGH_TOKEN
+
+
+@pytest.mark.parametrize("reason, words", [
+    ("max_tokens", "cut off"),
+    ("refusal", "declined"),
+    ("schema_enforcement_failed", "grading format"),
+    ("something_new", "something_new"),
+])
+def test_an_unfinished_reply_is_an_error_not_a_zero(claude, grader, reason, words) -> None:
+    claude.stop_reason = reason
+
+    grade = grader.grade(QUESTION, "answer", model=HAIKU, api_key="k")
+
+    assert (grade["result"], grade["points"]) == ("error", None)
+    assert words in grade["feedback"]
+    assert len(claude.requests) == 1
+
+
+def test_a_reply_that_is_not_json_is_an_error(claude, grader) -> None:
+    claude.text = "I would give this 5 points."
+
+    grade = grader.grade(QUESTION, "answer", model=HAIKU, api_key="k")
+
+    assert (grade["result"], grade["points"]) == ("error", None)
+
+
+def test_a_timeout_is_recorded_as_one(claude, grader) -> None:
+    claude.delay = 1.0
+
+    grade = grader.grade(QUESTION, "answer", model=HAIKU, api_key="k", timeout=0.2)
+
+    assert grade["result"] == "error"
+    assert "too long" in grade["feedback"]
+    assert last_row(grader)["timed_out"] == 1
+    assert len(claude.requests) == 2  # one retry, not the SDK's default of two
+
+
+@pytest.mark.parametrize("api_key", [None, "k"])
+def test_a_web_search_question_is_refused_before_any_call(claude, grader, api_key) -> None:
+    question = {**QUESTION, "tools": ["web_search"]}
+
+    grade = grader.grade(question, "answer", model=HAIKU, api_key=api_key)
+
+    assert claude.requests == []
+    assert (grade["result"], grade["points"]) == ("error", None)
+    assert "Choose an OpenAI model" in grade["feedback"]
+
+
+def test_the_caller_never_drops_a_tool(grader) -> None:
+    with pytest.raises(ValueError, match="uses tools"):
+        grader._make_llm_caller("anthropic", HAIKU, "k", "task", 20, tools=["web_search"])
+
+
+def test_invented_rubric_ids_do_not_score(claude, grader) -> None:
+    claude.text = json.dumps(reply(rubric_eval=[entry("setup", 2), entry("made_up", 3)]))
+
+    grade = grader.grade(QUESTION, "answer", model=HAIKU, api_key="k")
+
+    assert grade["points"] == 2
+    assert set(grade["rubric_eval"]) == {"setup"}
+
+
+def test_a_repeated_rubric_id_fails_the_grade() -> None:
+    with pytest.raises(ValueError, match="twice"):
+        fold_claude_reply(reply(rubric_eval=[entry("setup", 2), entry("setup", 0)]), {"setup"})
+
+
+def test_the_schema_covers_every_field_the_grader_reads() -> None:
+    assert set(CLAUDE_REPLY_SCHEMA["properties"]) == set(GraderRawResult.model_fields)

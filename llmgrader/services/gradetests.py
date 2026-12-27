@@ -2660,6 +2660,11 @@ def run_test_files(
             )
 
         if not options.dry_run:
+            from llmgrader.services.models import default_provider_only
+
+            problem = default_provider_only(breakdown, "llmgrader_test run")
+            if problem:
+                raise GradeTestError(problem)
             if on_plan is not None:
                 on_plan(planned)
             _execute_run(planned, options, env, progress)
