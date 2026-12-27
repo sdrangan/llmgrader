@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import subprocess
 import xml.etree.ElementTree as ET
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from llmgrader.agent.install import llmgrader_version
 
@@ -58,8 +58,9 @@ def beside(root: Path) -> tuple[dict[str, tuple[str, str | None]], list[str]]:
     code = tree.find("code")
     for elem in tree.findall("roots/root"):
         path = (elem.get("path") or "").replace("\\", "/")
-        local = root / path
-        if local.resolve().is_relative_to(root.resolve()):
+        # C:/slides is a relative path to Linux, but never a folder of this repo.
+        inside = (root / path).resolve().is_relative_to(root.resolve())
+        if inside and not PureWindowsPath(path).drive:
             continue
         parts = PurePosixPath(path).parts
         if len(parts) < 2 or parts[0] != ".." or not all(_PLAIN.fullmatch(p) for p in parts[1:]) \
