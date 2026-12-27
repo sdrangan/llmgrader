@@ -228,8 +228,17 @@ def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str |
     """Grade every planned task.  *grade_fn* replaces the model call in tests:
     ``grade_fn(question_dict, student_text, images, model) -> grade dict``.
     *usage_fn(session_id) -> dict* reads a call's token counts; by default
-    from the submission row the grader wrote in the run's own database."""
+    from the submission row the grader wrote in the run's own database.
+    Without *api_key*, each model's provider key comes from the environment."""
     from llmgrader.services.gradetests import submission_usage
+    from llmgrader.services.models import ApiKeyError, api_keys_for, provider_for
+
+    keys: dict[str, str] = {}
+    if grade_fn is None:
+        try:
+            keys = api_keys_for((task.model for task in run.tasks), api_key)
+        except ApiKeyError as exc:
+            raise ExamGradeError(str(exc)) from exc
 
     work.grades.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()
@@ -244,7 +253,7 @@ def execute(run: GradeRun, work: WorkDir, unit: UnitQuestions, *, api_key: str |
             return grade_fn(question_dict, task.student_text, images, task.model)
         return unit.grader.grade(
             question_dict, task.student_text, part_label="all", unit_name=unit.unit_name, qtag=task.qtag,
-            model=task.model, api_key=api_key, timeout=timeout, solution_images=images or None,
+            model=task.model, api_key=keys[provider_for(task.model)], timeout=timeout, solution_images=images or None,
             session_id=session_id(task),
         )
 

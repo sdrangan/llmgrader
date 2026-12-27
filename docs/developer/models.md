@@ -19,14 +19,15 @@ Each entry is a frozen `ModelSpec`:
 | Field | Why it exists |
 |---|---|
 | `id` | The provider-native id put on the wire, verbatim |
-| `provider` | Dispatch key into `PROVIDER_CALLERS` in `grader.py` |
+| `provider` | Dispatch key into `PROVIDER_CALLERS` in `grader.py`, and into `PROVIDER_KEYS` in `models.py`, which says where the provider's API key is kept |
 | `label`, `notes` | User-facing. `notes` is the one-line guidance shown next to the model in the UI, not an internal comment |
 | `tier` | `simple`, `standard` or `complex` — the *difficulty of the problem*, not the price of the model |
 | `context_tokens`, `long_context_threshold` | Window size, and where the provider switches to the long-context rates |
 | `usd_per_mtok_*` | Both rate pairs, so a cost report is not ~2x optimistic on long inputs |
 | `supports_temperature`, `supports_web_search`, `supports_images` | Capability flags, so the grader builds a request from data rather than from `startswith` checks on the model name |
-| `tier_default` | Exactly one live model per tier sets this. The registry refuses to import otherwise |
+| `tier_default` | Exactly one live model per provider and tier sets this. The registry refuses to import otherwise |
 | `offer_free` | Seeds the shared community key's allow-list, but only when an admin has never configured one |
+| `effort` | How much a Claude model thinks. Unset for OpenAI models |
 
 ## Tiers name difficulty, not price
 
@@ -38,6 +39,31 @@ registry's problem. The price ramp happens to follow the difficulty ramp.
 `DEFAULT_MODEL_SIMPLE`, `DEFAULT_MODEL_STANDARD` and `DEFAULT_MODEL_COMPLEX`
 are derived from the `tier_default` flags — never hard-code a model id
 anywhere else.
+
+## Two providers
+
+Each provider has its own default for every tier, so `complex` can mean
+GPT-5.6 Sol or Claude Opus 5.6. The three constants are OpenAI's;
+`default_for_tier(tier, provider)` and `resolve_preferred_model(value,
+provider=...)` take either. A course that names a model id always gets that
+model.
+
+Claude support is partly built (`plans/claude_provider.md`):
+
+- The browser keeps one key per provider and picks each question's model in
+  `modelForQuestion` (`static/js/app.js`), from the `tier_defaults` that
+  `/api/models` sends and the question's `preferred_tier`. A new provider also
+  needs an entry in `LLM_PROVIDERS` there, key fields in `index.html` and
+  wizard steps in `admin.js`.
+- `llmgrader_test run`, `llmgrader_answer` and `llmgrader_exam grade` take
+  either provider. `api_keys_for` finds each key before the first call.
+- The tools that call only OpenAI (`llmgrader_exam split`,
+  `llmgrader_mcp_build --describe`, `create_grading_json`,
+  `replay_submissions`) refuse a Claude model with `default_provider_only`.
+- The live suite covers OpenAI models only.
+- Claude models set `supports_web_search=False`, so `Grader.grade` refuses a
+  question with that tool before any call. The browser keeps OpenAI's default
+  for such a question when the course names a tier.
 
 ## How to add a model
 
@@ -54,12 +80,12 @@ anywhere else.
    one model: add a newcomer alongside the incumbent with `tier_default=False`
    and `offer_free=False`, and it is selectable without changing any grade or
    the shared key. If the new model is taking over a tier, move
-   `tier_default=True` onto it and off the incumbent — two defaults in one tier
+   `tier_default=True` onto it and off the incumbent — two defaults for one provider in one tier
    is an import-time error, which is the point. Take that step only after
    [validating the default change](#validating-a-default-change).
 
 3. **Run the offline suite.** It checks the structural invariants: unique ids,
-   every tier populated with exactly one default, every provider present in
+   exactly one default for every provider and tier, every provider present in
    `PROVIDER_CALLERS`, no retired model marked as a default.
 
    ```bash
@@ -82,7 +108,7 @@ anywhere else.
    slate decision — keep it.
 
 5. **Update the docs**: the student-facing table in
-   [OpenAI Keys](../student/openai.md) and the tier table in
+   [API Keys and Models](../student/openai.md) and the tier table in
    [Unit XML](../admin/buildcourse/unitxml.md).
 
 ## How to retire a model

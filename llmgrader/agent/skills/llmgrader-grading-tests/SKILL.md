@@ -58,7 +58,8 @@ skill.
   paraphrase of one, in a case, even if the instructor offers it. Ask what
   the mistake was, and write a new answer that makes it. This holds for
   scanned exams and portal submissions too.
-- **Never touch the API key.** Paid runs read `OPENAI_API_KEY`, which the
+- **Never touch the API key.** Paid runs read `OPENAI_API_KEY`, or
+  `ANTHROPIC_API_KEY` for a Claude model, which the
   instructor sets in their own terminal before starting the agent. Don't ask
   for it, print it, write it to a file or pass `--api-key`. Writing and
   checking tests, and every dry run, need no key.

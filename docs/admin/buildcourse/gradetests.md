@@ -43,7 +43,8 @@ grades the cases once you agree, and explains each failure from the grader's
 own evidence. It follows the `llmgrader-grading-tests` skill
 ([Set Up the Agent](../gettingstarted/agent.md#llm-graders-skills)).
 
-Paid runs read your OpenAI key from the `OPENAI_API_KEY` environment variable.
+Paid runs read your OpenAI key from the `OPENAI_API_KEY` environment variable,
+or your Claude key from `ANTHROPIC_API_KEY` when the model is a Claude one.
 Set it yourself, before you start the agent, and don't paste it into the
 conversation.
 
@@ -377,7 +378,7 @@ The remaining options:
 | `--timeout SEC` | Per-call timeout (default 90) |
 | `--fail-fast` | Stop at the first failing case |
 | `--out PATH` | Where the JSON report goes (default `local_data/gradetests/report.json`) |
-| `--api-key KEY` | Defaults to the `OPENAI_API_KEY` environment variable |
+| `--api-key KEY` | Key to grade with. Default: the `OPENAI_API_KEY` environment variable, or `ANTHROPIC_API_KEY` for a Claude model. A run that uses both kinds of model needs both variables, and `--api-key` left out. |
 | `--gradescope [DIR]` | Also write the submission zip a student would have downloaded, to test an autograder with. See [Testing the Autograder](../gradescope/submissiontest.md) |
 | `--first-case` | For `--gradescope`: when a question has several selected cases, answer it with the first |
 

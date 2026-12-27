@@ -255,6 +255,7 @@ def main() -> int:
         DEFAULT_MODEL_COMPLEX,
         DEFAULT_MODEL_SIMPLE,
         DEFAULT_MODEL_STANDARD,
+        default_provider_only,
         get_spec,
     )
 
@@ -262,6 +263,11 @@ def main() -> int:
     escalation = args.escalate if args.escalate is not None else [
         DEFAULT_MODEL_STANDARD, DEFAULT_MODEL_COMPLEX
     ]
+
+    # Stored answers were submitted to OpenAI.  They do not go anywhere else.
+    problem = default_provider_only([replay_model, *escalation], "replay_submissions")
+    if problem:
+        parser.error(problem)
 
     if args.rebuild_from:
         return rebuild(args.rebuild_from, args.out_dir)

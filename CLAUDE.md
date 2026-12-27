@@ -102,7 +102,7 @@ HTTP POST /grade  (APIController, routes/api.py)
   → Grader.grade()  (services/grader.py)
       → UnitParser  – loads question/solution/rubric from XML course package
       → PromptBuilder – assembles LLM prompt with student answer + rubric
-      → OpenAI API call
+      → OpenAI or Claude API call (PROVIDER_CALLERS, by the model's provider)
       → parses GraderRawResult → GradeResult (Pydantic models)
   → client polls /grade/<job_id> until job state = completed
 ```
@@ -301,7 +301,7 @@ Student state in the browser is namespaced per course as separate keys --
 `llmgrader_session:<course_id>`, `selectedUnit:<course_id>` -- with a migration
 that adopts the legacy unprefixed key on first load and **leaves it in place**
 for one release. Preferences (`selectedModel`, `gradeTimeout`,
-`openai_api_key`) are deliberately not namespaced: they follow the user across
+`preferredProvider`, `openai_api_key`, `anthropic_api_key`) are deliberately not namespaced: they follow the user across
 courses.
 
 ### Model registry
@@ -309,6 +309,8 @@ courses.
 `llmgrader/services/models.py` is the single source of truth for the supported model slate. Every model id, price, capability flag and tier default lives there; the front end reads it through `GET /api/models`, and the grader, the CLI tools and the admin allow-list import from it. Add or retire a model by editing that file alone — see `docs/developer/models.md`.
 
 Tiers (`simple`, `standard`, `complex`) name the **difficulty of the graded problem**, not the price of the model. `DEFAULT_MODEL_SIMPLE` / `_STANDARD` / `_COMPLEX` are derived from the `tier_default` flags; never hard-code a model id elsewhere. Course XML selects a model with `preferred_model`, which accepts a tier name (preferred, survives a slate refresh) or a concrete id.
+
+The model decides its provider (`provider_for`), never the caller, and each provider has its own key (`PROVIDER_KEYS`) and its own default per tier. A CLI that grades or answers gets its keys from `api_keys_for` before its first call, one per provider in the run; a tool that calls OpenAI only must call `default_provider_only` instead, or it sends an OpenAI key to Anthropic. The browser resolves a tier to the student's own provider (`modelForQuestion` in `app.js`); a course-named model id is never swapped. What is left to do is in `plans/claude_provider.md`.
 
 `GradeResult` is the canonical output: `points`, `max_points`, `feedback`, `full_explanation`, and per-rubric-item `rubric_eval` (evidence, point_awarded, result).
 

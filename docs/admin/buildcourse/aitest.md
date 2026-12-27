@@ -121,7 +121,7 @@ llmgrader_answer UNIT.xml [UNIT.xml ...]
 | `--force` | Overwrite `--out` if it already exists. Without it, the tool refuses. |
 | `--expect full` | Write a full-credit assertion into every case. See [Verifying the answers](#verifying-the-answers). |
 | `--pkg PATH` | Read the unit from a built solution package, so question images resolve. |
-| `--api-key KEY` | Key to call the model with. Default: the `OPENAI_API_KEY` environment variable. |
+| `--api-key KEY` | Key to call the model with. Default: the `OPENAI_API_KEY` environment variable, or `ANTHROPIC_API_KEY` for a Claude model. A run that uses both kinds of model needs both variables, and `--api-key` left out. |
 | `-v` | One status line per answer: `ok`, `empty`, `refused`, or `error`. |
 
 By default each question is answered by the model your course would *grade* it

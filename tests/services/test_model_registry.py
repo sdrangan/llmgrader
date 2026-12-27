@@ -4,6 +4,7 @@ import logging
 
 import pytest
 
+from llmgrader.services import models
 from llmgrader.services.models import (
     DEFAULT_MODEL_COMPLEX,
     DEFAULT_MODEL_SIMPLE,
@@ -158,3 +159,44 @@ def test_live_models_do_not_log_a_deprecation_warning(caplog) -> None:
     with caplog.at_level(logging.WARNING, logger="llmgrader.services.models"):
         get_spec(DEFAULT_MODEL_SIMPLE)
     assert not caplog.records
+
+
+# ---------------------------------------------------------------------------
+#  Several providers
+# ---------------------------------------------------------------------------
+
+def test_every_provider_has_a_default_in_every_tier() -> None:
+    for provider in {spec.provider for spec in MODEL_REGISTRY.values()}:
+        for tier in TIERS:
+            spec = models.default_for_tier(tier, provider)
+            assert (spec.provider, spec.tier, spec.tier_default) == (provider, tier, True)
+
+
+def test_a_tier_means_the_chosen_providers_default() -> None:
+    resolve = models.resolve_preferred_model
+    assert resolve("complex", provider="anthropic").id == "claude-opus-5-6"
+    assert resolve("strong", provider="anthropic").id == "claude-opus-5-6"
+    assert resolve("complex").id == DEFAULT_MODEL_COMPLEX
+
+
+def test_a_model_id_is_never_swapped_for_another_providers() -> None:
+    resolve = models.resolve_preferred_model
+    assert resolve("gpt-5.6-sol", provider="anthropic").id == "gpt-5.6-sol"
+    assert resolve("claude-opus-5-6", provider="openai").id == "claude-opus-5-6"
+
+
+def test_a_provider_missing_a_tier_default_does_not_import(monkeypatch) -> None:
+    monkeypatch.delitem(MODEL_REGISTRY, "claude-sonnet-5-6")
+    with pytest.raises(ValueError, match="anthropic"):
+        models._validate_tier_defaults()
+
+
+def test_the_shared_key_offers_no_claude_model_by_default() -> None:
+    assert all(MODEL_REGISTRY[m].provider == "openai" for m in models.default_free_models())
+
+
+def test_a_one_key_tool_refuses_another_providers_model() -> None:
+    assert models.default_provider_only(["gpt-5.6-luna", "gpt-4.1-mini"], "tool") is None
+    assert "claude-opus-5-6" in models.default_provider_only(
+        ["gpt-5.6-luna", "claude-opus-5-6"], "tool"
+    )

@@ -14,6 +14,7 @@ matters: the GPT-5.6 family rejects the parameter outright with
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,36 @@ LEGACY_TIER_ALIASES: dict[str, str] = {
     "mid": "standard",
     "strong": "complex",
 }
+
+
+@dataclass(frozen=True)
+class ProviderKey:
+    """Where one provider's API key is kept, and what to call it.
+
+    ``pref`` is the entry in ``admin-config.json`` that holds the shared key,
+    ``env`` the variable the command-line tools read, and ``label`` the name
+    shown to a student who has to supply a key.  Keep "key" in ``pref``:
+    ``redact_secrets`` masks a preference by its name.
+    """
+
+    pref: str
+    env: str
+    label: str
+
+
+#: Keyed by ``ModelSpec.provider``.  A provider can be listed before it has a
+#: model, but not the other way round: see :func:`_validate_provider_keys`.
+PROVIDER_KEYS: dict[str, ProviderKey] = {
+    "openai": ProviderKey(
+        pref="openaiApiKey", env="OPENAI_API_KEY", label="OpenAI"
+    ),
+    "anthropic": ProviderKey(
+        pref="anthropicApiKey", env="ANTHROPIC_API_KEY", label="Claude (Anthropic)"
+    ),
+}
+
+#: The provider of a model id the registry does not know.
+DEFAULT_PROVIDER = "openai"
 
 
 @dataclass(frozen=True)
@@ -68,20 +99,25 @@ class ModelSpec:
         False when the model rejects the ``temperature`` parameter, in which
         case the grader omits the key entirely.
     supports_web_search: bool
-        Whether the built-in ``web_search`` tool can be enabled.
+        Whether a question with the ``web_search`` tool can be graded.  This
+        is about our caller as much as the model: False makes ``grade()``
+        refuse the question before any call.
     supports_images: bool
         Whether image content parts may be attached.
     notes: str
         USER-FACING one-line guidance rendered next to the model in the UI.
         Required, non-empty -- a blank one ships a bare model id to a student.
     tier_default: bool
-        This model is the one its tier resolves to.  Exactly one live model
-        per tier must set it; the registry refuses to import otherwise.  A
-        retired model never sets it.
+        This model is the one its tier resolves to for its provider.  Exactly
+        one live model per provider and tier must set it; the registry refuses
+        to import otherwise.  A retired model never sets it.
     offer_free: bool
         This model is offered on the shared community key by default.  It
         seeds `allowedModels` only when an admin has never configured one --
         a stored list always wins.  A retired model never sets it.
+    effort: str | None
+        How much a Claude model thinks, sent as ``output_config.effort``.
+        None sends nothing, leaving the provider's default.
     """
 
     id: str
@@ -100,6 +136,7 @@ class ModelSpec:
     notes: str
     tier_default: bool = False
     offer_free: bool = False
+    effort: str | None = None
 
 
 # The GPT-5.6 family (launched 2026-07-09) shares a context window, a knowledge
@@ -121,6 +158,16 @@ _LONG_CONTEXT_THRESHOLD = 128_000
 # the flag is False, as for GPT-5.6.
 _GPT6_CONTEXT_TOKENS = 1_050_000
 _GPT6_LONG_CONTEXT_THRESHOLD = 272_000
+
+
+# The Claude models share a 1M window and think before answering, which counts
+# as output for both the bill and the timeout.  Effort is sent explicitly: in
+# the probe (plans/claude_provider.md, section 12) `low` saved 2 to 9% and
+# changed little else.  `supports_web_search` is False although the models can
+# search: a question with that tool usually grades a GitHub repository, which
+# Claude cannot open from today's prompt.
+_CLAUDE_CONTEXT_TOKENS = 1_000_000
+_CLAUDE_EFFORT = "medium"
 
 
 MODEL_REGISTRY: dict[str, ModelSpec] = {
@@ -252,39 +299,110 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
             "the list price of GPT-5.6 Sol; not yet measured on real grading."
         ),
     ),
+    # Claude: the defaults for a student who grades with an Anthropic key, and
+    # never on the shared key unless an admin adds them.
+    "claude-haiku-5-5": ModelSpec(
+        id="claude-haiku-5-5",
+        provider="anthropic",
+        label="Claude Haiku 5.5",
+        tier="simple",
+        context_tokens=_CLAUDE_CONTEXT_TOKENS,
+        long_context_threshold=100_000,
+        usd_per_mtok_in=0.10,
+        usd_per_mtok_out=0.50,
+        usd_per_mtok_in_long=0.50,
+        usd_per_mtok_out_long=2.50,
+        supports_temperature=False,
+        supports_web_search=False,
+        supports_images=True,
+        notes=(
+            "For routine short-answer questions — the cheapest Claude model; "
+            "not yet measured on real grading."
+        ),
+        tier_default=True,
+        effort=_CLAUDE_EFFORT,
+    ),
+    "claude-sonnet-5-6": ModelSpec(
+        id="claude-sonnet-5-6",
+        provider="anthropic",
+        label="Claude Sonnet 5.6",
+        tier="standard",
+        context_tokens=_CLAUDE_CONTEXT_TOKENS,
+        long_context_threshold=None,
+        usd_per_mtok_in=2.00,
+        usd_per_mtok_out=10.00,
+        usd_per_mtok_in_long=None,
+        usd_per_mtok_out_long=None,
+        supports_temperature=False,
+        supports_web_search=False,
+        supports_images=True,
+        notes=(
+            "For multi-part derivations, proofs and short code — about 20x the "
+            "list price of Claude Haiku 5.5; not yet measured on real grading."
+        ),
+        tier_default=True,
+        effort=_CLAUDE_EFFORT,
+    ),
+    "claude-opus-5-6": ModelSpec(
+        id="claude-opus-5-6",
+        provider="anthropic",
+        label="Claude Opus 5.6",
+        tier="complex",
+        context_tokens=_CLAUDE_CONTEXT_TOKENS,
+        long_context_threshold=None,
+        usd_per_mtok_in=4.00,
+        usd_per_mtok_out=20.00,
+        usd_per_mtok_in_long=None,
+        usd_per_mtok_out_long=None,
+        supports_temperature=False,
+        supports_web_search=False,
+        supports_images=True,
+        notes=(
+            "For the hardest questions — about 2x the list price of Claude "
+            "Sonnet 5.6; can't grade projects that need web search yet."
+        ),
+        tier_default=True,
+        effort=_CLAUDE_EFFORT,
+    ),
 }
 
-def _tier_default(tier: str) -> ModelSpec:
-    """Return the model declared as ``tier``'s default.
+def _tier_default(tier: str, provider: str = DEFAULT_PROVIDER) -> ModelSpec:
+    """Return the model declared as ``provider``'s default for ``tier``.
 
     Raises
     ------
     ValueError
-        If the tier has no live model, or does not have exactly one marked
-        ``tier_default``.  A registry that cannot say which model a tier means
+        If the provider has no live model in the tier, or does not have exactly
+        one marked ``tier_default``.  A registry that cannot say which model a tier means
         should fail at startup rather than serve whichever entry happens to be
         listed first.
     """
-    candidates = [spec for spec in MODEL_REGISTRY.values() if spec.tier == tier]
+    candidates = [
+        spec for spec in MODEL_REGISTRY.values()
+        if spec.tier == tier and spec.provider == provider
+    ]
     if not candidates:
-        raise ValueError(f"No model registered for tier {tier!r}")
+        raise ValueError(f"No {provider} model registered for tier {tier!r}")
 
     defaults = [spec for spec in candidates if spec.tier_default]
     if len(defaults) != 1:
         raise ValueError(
-            f"Tier {tier!r} must have exactly one model with tier_default=True; "
+            f"Tier {tier!r} must have exactly one {provider} model with tier_default=True; "
             f"found {len(defaults)}: {[spec.id for spec in defaults]}"
         )
     return defaults[0]
 
 
 def _validate_tier_defaults() -> None:
-    """Every tier is populated and names exactly one default. Import-time."""
-    for tier in TIERS:
-        _tier_default(tier)
+    """Every provider has exactly one default in every tier. Import-time."""
+    for provider in {DEFAULT_PROVIDER, *(s.provider for s in MODEL_REGISTRY.values())}:
+        for tier in TIERS:
+            _tier_default(tier, provider)
 
 
 _validate_tier_defaults()
+
+# These three are DEFAULT_PROVIDER's; `default_for_tier` takes any provider.
 
 #: The simple-tier default, and the app-wide fallback when no model is
 #: requested and no question pins one.
@@ -407,6 +525,19 @@ def _validate_retired_flags() -> None:
 _validate_retired_flags()
 
 
+def _validate_provider_keys() -> None:
+    """Every provider in either registry says where its key lives. Import-time."""
+    for spec in (*MODEL_REGISTRY.values(), *DEPRECATED_MODEL_REGISTRY.values()):
+        if spec.provider not in PROVIDER_KEYS:
+            raise ValueError(
+                f"Model {spec.id!r} uses provider {spec.provider!r}, "
+                "which has no entry in PROVIDER_KEYS"
+            )
+
+
+_validate_provider_keys()
+
+
 # ---------------------------------------------------------------------------
 #  Helpers
 # ---------------------------------------------------------------------------
@@ -438,8 +569,74 @@ def get_spec(model_id: str | None) -> ModelSpec | None:
     return None
 
 
-def default_for_tier(tier: str) -> ModelSpec:
-    """Return the live model declared as ``tier``'s default.
+def provider_for(model_id: str | None) -> str:
+    """The provider that serves ``model_id``.
+
+    The model decides, never the caller: a request that named its own provider
+    could be checked against one provider's key and sent to another.
+    """
+    spec = get_spec(model_id)
+    return spec.provider if spec is not None else DEFAULT_PROVIDER
+
+
+def default_provider_only(model_ids, tool: str) -> str | None:
+    """Why ``tool`` cannot use one of ``model_ids``, or None when it can.
+
+    For the tools that call only DEFAULT_PROVIDER.  Without this check, naming
+    another provider's model would send it that provider's key, or send stored
+    student answers to a company they were not submitted to.
+    """
+    for model_id in model_ids:
+        provider = provider_for(model_id)
+        if provider != DEFAULT_PROVIDER:
+            return (
+                f"{tool} works only with {PROVIDER_KEYS[DEFAULT_PROVIDER].label} models, "
+                f"and {model_id} is a {PROVIDER_KEYS[provider].label} model. "
+                "No call was made."
+            )
+    return None
+
+
+class ApiKeyError(ValueError):
+    """A run cannot start with the API keys it was given."""
+
+
+def api_keys_for(model_ids, api_key: str | None = None) -> dict[str, str]:
+    """The key for each provider that serves one of ``model_ids``.
+
+    For the command-line tools, before their first call.  Each key comes from
+    its provider's own environment variable (:data:`PROVIDER_KEYS`), so one
+    provider is never sent another's.  ``api_key`` is one the user gave
+    explicitly, which can serve a single provider only.
+
+    Raises :class:`ApiKeyError`, naming every variable that is missing.
+    """
+    models: dict[str, str] = {}
+    for model_id in model_ids:
+        models.setdefault(provider_for(model_id), model_id)
+
+    if api_key and api_key.strip():
+        if len(models) > 1:
+            raise ApiKeyError(
+                "--api-key holds one key, but this run uses models from "
+                f"{' and '.join(PROVIDER_KEYS[p].label for p in models)}. Leave it out and "
+                f"set {' and '.join(PROVIDER_KEYS[p].env for p in models)}."
+            )
+        return {provider: api_key.strip() for provider in models}
+
+    keys = {provider: os.environ.get(PROVIDER_KEYS[provider].env, "").strip() for provider in models}
+    missing = [provider for provider, key in keys.items() if not key]
+    if missing:
+        needed = "; ".join(f"set {PROVIDER_KEYS[p].env} for {models[p]}" for p in missing)
+        raise ApiKeyError(
+            f"no API key: {needed}, or pass --api-key. No call was made. "
+            "Use --dry-run to see what a run would cost first."
+        )
+    return keys
+
+
+def default_for_tier(tier: str, provider: str = DEFAULT_PROVIDER) -> ModelSpec:
+    """Return the live model declared as ``provider``'s default for ``tier``.
 
     Selection is by the ``tier_default`` flag, not by position in the
     registry.
@@ -449,7 +646,7 @@ def default_for_tier(tier: str) -> ModelSpec:
     ValueError
         If the tier has no live model or no single declared default.
     """
-    return _tier_default(tier)
+    return _tier_default(tier, provider)
 
 
 def is_supported(model_id: str | None) -> bool:
@@ -462,8 +659,13 @@ def sorted_specs() -> list[ModelSpec]:
     return sorted(MODEL_REGISTRY.values(), key=lambda spec: TIERS.index(spec.tier))
 
 
-def resolve_preferred_model(value, *, qtag: str | None = None) -> ModelSpec | None:
+def resolve_preferred_model(
+    value, *, qtag: str | None = None, provider: str = DEFAULT_PROVIDER
+) -> ModelSpec | None:
     """Resolve a course-authored ``preferred_model`` to a live model.
+
+    ``provider`` decides only what a tier name means.  A model id is always
+    that model, whichever provider serves it.
 
     Accepted, in order:
 
@@ -497,7 +699,7 @@ def resolve_preferred_model(value, *, qtag: str | None = None) -> ModelSpec | No
         candidate = value.strip()
 
         if candidate in TIERS:
-            return _tier_default(candidate)
+            return _tier_default(candidate, provider)
 
         legacy_tier = LEGACY_TIER_ALIASES.get(candidate)
         if legacy_tier is not None:
@@ -507,7 +709,7 @@ def resolve_preferred_model(value, *, qtag: str | None = None) -> ModelSpec | No
                 where,
                 legacy_tier,
             )
-            return _tier_default(legacy_tier)
+            return _tier_default(legacy_tier, provider)
 
         spec = MODEL_REGISTRY.get(candidate)
         if spec is not None:
@@ -531,6 +733,27 @@ def resolve_preferred_model(value, *, qtag: str | None = None) -> ModelSpec | No
         ", ".join(TIERS),
     )
     return None
+
+
+def preferred_tier(value) -> str | None:
+    """The tier a course-authored ``preferred_model`` names, or None.
+
+    None means it names a model id, nothing, or something unknown.  The browser
+    needs the difference: a tier follows the student's provider, an id does not.
+    """
+    if not isinstance(value, str):
+        return None
+    tier = LEGACY_TIER_ALIASES.get(value.strip(), value.strip())
+    return tier if tier in TIERS else None
+
+
+def tier_defaults() -> dict[str, dict[str, str]]:
+    """``{provider: {tier: model id}}`` for every provider with live models."""
+    return {
+        provider: {tier: _tier_default(tier, provider).id for tier in TIERS}
+        for provider in PROVIDER_KEYS
+        if any(spec.provider == provider for spec in MODEL_REGISTRY.values())
+    }
 
 
 def default_free_models() -> list[str]:

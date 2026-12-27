@@ -99,7 +99,7 @@ None of these are needed while you are authoring and testing on your own machine
 
 - **A server of your own.**  You can run the whole grader on your laptop while
   you author, and Render handles hosting when students need it.
-- **API keys for your students.**  Each student supplies their own OpenAI key in
+- **API keys for your students.**  Each student supplies their own OpenAI or Claude key in
   the portal.  Keys stay in the student's browser and are never stored on the
   server, so you are not paying for -- or holding -- anyone else's credentials.
 - **To replace your existing LMS or Gradescope setup.**  LLM Grader gives

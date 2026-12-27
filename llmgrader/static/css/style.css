@@ -40,6 +40,8 @@ html, body {
     width: clamp(280px, 90vw, 480px);
     box-sizing: border-box;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    max-height: 94vh;
+    overflow-y: auto;
 }
 
 /* Manage Courses and its Demo code dialog: a table of several columns. */
@@ -1183,8 +1185,14 @@ textarea {
     cursor: pointer;
 }
 
-#openai-key-textarea,
-#hf-key-textarea {
+.key-warning {
+    min-height: 1.2em;
+    margin: 2px 0 8px;
+    font-size: 0.85em;
+    color: #8a4b00;
+}
+
+.key-field textarea {
     width: 100%;
     min-height: 60px;
     font-size: 0.85rem;

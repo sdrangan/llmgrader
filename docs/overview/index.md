@@ -73,7 +73,7 @@ Each term's rubrics come out sharper than the last.
 - **[Academic Integrity](./academicintegrity.md)**: why homework feedback is
   formative, and how signed submissions keep scores honest.
 
-**Cost.** Grading runs on OpenAI models, on an API key you supply or each
+**Cost.** Grading runs on OpenAI or Claude models, on an API key you supply or each
 student supplies. A homework answer costs from a fraction of a cent to a few
 cents to grade, depending on the model. A handwritten exam costs about 2 cents
 per problem per student, plus under a cent to sort its pages. Writing and

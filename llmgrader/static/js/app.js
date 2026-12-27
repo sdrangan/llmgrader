@@ -51,11 +51,11 @@ function maybeShowValidationAlert(message) {
 }
 
 // The model slate comes from GET /api/models; llmgrader/services/models.py is
-// the source of truth. MODEL_PROVIDER stays a global (window.MODEL_PROVIDER)
-// because admin.js reads it to render the allow-list.
+// the source of truth. MODEL_PROVIDER is {model id: provider}.
 var MODEL_PROVIDER = {};
 let MODEL_CATALOG = [];        // full specs, already ordered simple -> standard -> complex
-let DEFAULT_MODEL_SIMPLE = "";
+let TIER_DEFAULTS = {};        // {provider: {tier: model id}}
+let DEFAULT_PROVIDER = "openai";
 let modelCatalogPromise = null;
 
 const GRADE_POLL_INTERVAL_MS = 1000;
@@ -70,14 +70,11 @@ function loadModelCatalog() {
             })
             .then(data => {
                 MODEL_CATALOG = Array.isArray(data.models) ? data.models : [];
-                // The simple tier is the app-wide default selection; the
-                // catalog is ordered simple-first, so index 0 is the same
-                // model if an older cached payload lacks the key.
-                DEFAULT_MODEL_SIMPLE = data.default_model_simple || (MODEL_CATALOG[0] || {}).id || "";
+                TIER_DEFAULTS = data.tier_defaults || {};
+                DEFAULT_PROVIDER = data.default_provider || "openai";
                 const providers = {};
                 MODEL_CATALOG.forEach(spec => { providers[spec.id] = spec.provider; });
                 MODEL_PROVIDER = providers;
-                window.MODEL_PROVIDER = providers;
                 return MODEL_CATALOG;
             })
             .catch(err => {
@@ -92,6 +89,80 @@ window.loadModelCatalog = loadModelCatalog;
 
 function getModelSpec(modelId) {
     return MODEL_CATALOG.find(spec => spec.id === modelId) || null;
+}
+
+// ---------------------------
+//  PROVIDERS AND THEIR KEYS
+// ---------------------------
+// Keyed by ModelSpec.provider.  storageKey is where this browser keeps the
+// student's own key; adminPref is the shared key's name in admin preferences.
+const LLM_PROVIDERS = {
+    openai:    { label: "OpenAI", storageKey: "openai_api_key",    adminPref: "openaiApiKey" },
+    anthropic: { label: "Claude", storageKey: "anthropic_api_key", adminPref: "anthropicApiKey" },
+};
+window.LLM_PROVIDERS = LLM_PROVIDERS;
+
+function getApiKey(provider) {
+    return localStorage.getItem(LLM_PROVIDERS[provider].storageKey) || "";
+}
+
+// A key pasted in the wrong field. Advice only: key formats change.
+function apiKeyWarning(provider, key) {
+    const isClaudeKey = key.startsWith("sk-ant-");
+    if (provider === "openai" && isClaudeKey) return "This looks like a Claude key.";
+    if (provider === "anthropic" && key && !isClaudeKey) return "Claude keys usually start with sk-ant-.";
+    return "";
+}
+
+// Whose models are the defaults when the student has not said: Claude if that
+// is the only key they have.
+function providerForKeys(keys) {
+    return keys.anthropic && !keys.openai ? "anthropic" : DEFAULT_PROVIDER;
+}
+
+function savedPreferredProvider() {
+    const saved = localStorage.getItem("preferredProvider");
+    return LLM_PROVIDERS[saved] ? saved : null;
+}
+
+function preferredProvider() {
+    return savedPreferredProvider()
+        || providerForKeys({ openai: getApiKey("openai"), anthropic: getApiKey("anthropic") });
+}
+
+function tierDefault(provider, tier) {
+    return (TIER_DEFAULTS[provider] || {})[tier] || (TIER_DEFAULTS[DEFAULT_PROVIDER] || {})[tier] || "";
+}
+
+// The model a question starts with. A course that names a model gets it, a
+// course that names a tier gets that tier's default from `provider`, and
+// otherwise it is the student's own choice, or the simple default.
+function modelForQuestion(qdata, provider, choice) {
+    const tier = qdata && qdata.preferred_tier;
+    const named = qdata && !tier && qdata.preferred_model_resolved;
+    if (named && MODEL_PROVIDER[named]) return named;
+    if (!tier && choice && MODEL_PROVIDER[choice]) return choice;
+
+    const model = tierDefault(provider, tier || "simple");
+    const spec = getModelSpec(model);
+    const needsSearch = ((qdata && qdata.tools) || []).includes("web_search");
+    if (needsSearch && spec && !spec.supports_web_search) {
+        return tierDefault(DEFAULT_PROVIDER, spec.tier);
+    }
+    return model;
+}
+
+function currentQuestionData() {
+    const dropdown = document.getElementById("question-number");
+    return (dropdown && currentUnitItems && currentUnitItems[dropdown.value]) || null;
+}
+
+function setModelSelection(modelId) {
+    const modelSelect = document.getElementById("model-select");
+    if (!modelSelect || !MODEL_PROVIDER[modelId]) return;
+    modelSelect.value = modelId;
+    modelSelect.dataset.provider = MODEL_PROVIDER[modelId];
+    updateModelHelp(modelId);
 }
 
 // Guidance is the reason offering three models is reasonable, so show it
@@ -109,25 +180,22 @@ async function populateModelSelect() {
 
     await loadModelCatalog();
 
-    const previousValue = modelSelect.value;
     modelSelect.innerHTML = "";
-    MODEL_CATALOG.forEach(spec => {
-        const opt = document.createElement("option");
-        opt.value = spec.id;
-        // Label only: the full notes sentence overflows the Preferences modal,
-        // and it is already shown by updateModelHelp() under the select and on
-        // hover below.
-        opt.textContent = spec.label;
-        opt.title = spec.notes || "";
-        modelSelect.appendChild(opt);
+    Object.entries(LLM_PROVIDERS).forEach(([provider, info]) => {
+        const group = document.createElement("optgroup");
+        group.label = info.label;
+        MODEL_CATALOG.filter(spec => spec.provider === provider).forEach(spec => {
+            const opt = document.createElement("option");
+            opt.value = spec.id;
+            // Label only: the full notes sentence overflows the Preferences
+            // modal, and it is already shown by updateModelHelp() under the
+            // select and on hover below.
+            opt.textContent = spec.label;
+            opt.title = spec.notes || "";
+            group.appendChild(opt);
+        });
+        if (group.children.length) modelSelect.appendChild(group);
     });
-
-    if (previousValue && MODEL_PROVIDER[previousValue]) {
-        modelSelect.value = previousValue;
-    } else if (MODEL_PROVIDER[DEFAULT_MODEL_SIMPLE]) {
-        modelSelect.value = DEFAULT_MODEL_SIMPLE;
-    }
-    updateModelHelp(modelSelect.value);
 }
 
 // sessionState[unitName][qtag] = {
@@ -169,27 +237,14 @@ function initializeModelSelection() {
         return;
     }
 
-    const savedModel = sessionStorage.getItem("selectedModel");
-    if (savedModel && MODEL_PROVIDER[savedModel]) {
-        modelSelect.value = savedModel;
-    } else if (MODEL_PROVIDER[DEFAULT_MODEL_SIMPLE]) {
-        modelSelect.value = DEFAULT_MODEL_SIMPLE;
-    }
-
-    const handleModelSelection = () => {
-        const model = modelSelect.value;
-        const provider = MODEL_PROVIDER[model];
-        sessionStorage.setItem("selectedModel", model);
-        modelSelect.dataset.provider = provider || "";
-        updateModelHelp(model);
-    };
-
+    // Shown at once; kept only when Preferences is saved (menu.js).
     if (!modelSelect.dataset.modelSelectionBound) {
-        modelSelect.addEventListener("change", handleModelSelection);
+        modelSelect.addEventListener("change", () => setModelSelection(modelSelect.value));
         modelSelect.dataset.modelSelectionBound = "true";
     }
 
-    handleModelSelection();
+    // The first question may have rendered before the menu was filled.
+    applyQuestionModel();
 }
 
 //
@@ -461,20 +516,6 @@ function pruneSessionState(unitName, currentQtags) {
         console.log(`Session state pruned for unit: ${unitName}`);
     }
 }
-
-
-//
-// ---------------------------
-//  OpenAI KEY MANAGEMENT
-// ---------------------------
-function getApiKey() {
-    return localStorage.getItem("openai_api_key") || "";
-}
-
-// provider (see ModelSpec.provider) -> how to read that provider's key.
-const API_KEY_READERS = {
-    openai: getApiKey,
-};
 
 
 //
@@ -1548,31 +1589,20 @@ function displayQuestion(qtag) {
     // Restore grading UI from session state for the currently selected part
     restorePartUI(qtag, partSelect.value);
 
-    applyPreferredModel(qtag, qdata);
+    applyQuestionModel();
 }
 
 
-// A question's preferred_model sets the default model for that question. It
-// deliberately does not lock the dropdown: a student using their own API key
-// is entitled to pick a stronger model, and re-selecting still persists
-// through the normal change handler.
-function applyPreferredModel(qtag, qdata) {
-    const preferred = qdata && qdata.preferred_model_resolved;
-    if (!preferred) return;
-
-    // The catalog may still be in flight when the first question renders.
+// Select the model the current question starts with. It deliberately does not
+// lock the dropdown: a student using their own API key is entitled to pick a
+// stronger model for this question.
+function applyQuestionModel() {
+    // The catalog may still be in flight when the first question renders, and
+    // the question may change before it arrives, so read the question then.
     loadModelCatalog().then(() => {
-        const modelSelect = document.getElementById("model-select");
-        if (!modelSelect || !MODEL_PROVIDER[preferred]) return;
-
-        // The question may have changed while the fetch was in flight.
-        const dropdown = document.getElementById("question-number");
-        if (dropdown && dropdown.value !== qtag) return;
-        if (modelSelect.value === preferred) return;
-
-        modelSelect.value = preferred;
-        modelSelect.dataset.provider = MODEL_PROVIDER[preferred] || "";
-        updateModelHelp(preferred);
+        setModelSelection(modelForQuestion(
+            currentQuestionData(), preferredProvider(), sessionStorage.getItem("selectedModel")
+        ));
     });
 }
 
@@ -1817,14 +1847,12 @@ async function gradeCurrentQuestion() {
     const provider = MODEL_PROVIDER[model];
 
 
-    // Key lookup by provider, so a second provider is a table entry rather
-    // than another branch here.
-    const readProviderApiKey = API_KEY_READERS[provider];
-    if (!readProviderApiKey) {
+    // Each provider gets its own key and never another's.
+    if (!LLM_PROVIDERS[provider]) {
         alert(`No API key is configured for the "${provider || "unknown"}" provider. Please choose a different model.`);
         return;
     }
-    apiKey = readProviderApiKey();
+    const apiKey = getApiKey(provider);
 
     const gradeBtn = document.getElementById("grade-button");
     const liveStatus = document.getElementById("grade-live-status");
@@ -1921,7 +1949,7 @@ async function gradeCurrentQuestion() {
 
             // If the backend signals that the user needs an API key, launch the wizard
             if (statusData.full_explanation === "__START_API_KEY_WALKTHROUGH__") {
-                if (typeof openApiKeyWizard === "function") openApiKeyWizard(statusData.feedback || "");
+                if (typeof openApiKeyWizard === "function") openApiKeyWizard(statusData.feedback || "", provider);
                 if (liveStatus) {
                     liveStatus.textContent = "";
                 }

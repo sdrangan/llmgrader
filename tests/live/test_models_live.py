@@ -33,7 +33,9 @@ from llmgrader.services.models import MODEL_REGISTRY, get_spec
 
 pytestmark = pytest.mark.live
 
-MODEL_IDS = list(MODEL_REGISTRY)
+#: OpenAI only until the key fixture is per provider: the suite holds one key,
+#: and must not send it to another company.
+MODEL_IDS = [spec.id for spec in MODEL_REGISTRY.values() if spec.provider == "openai"]
 
 #: A 1x1 transparent PNG.  The image path is what is under test, not anything
 #: depicted, so the smallest valid file is the right one -- it keeps the image

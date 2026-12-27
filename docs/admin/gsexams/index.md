@@ -118,8 +118,8 @@ Setting up the GS exam feedback assignment is also manual, once per exam.
   The split shows the model every non-blank page of one exam with the
   problems' statements, to sort the answers. Grading shows it one problem's
   pages with that problem's question, solution and rubric. The pages go to
-  OpenAI through your API key, as portal grading does. Neither call sees a
-  name, SID or email, and the cover page is never sent.
+  OpenAI through your API key, as portal grading does. If you grade a problem
+  with a Claude model, its pages go to Anthropic. Neither call sees a name, SID or email, and the cover page is never sent.
 - **What anonymity cannot cover.** The cover stripper removes the cover. It
   cannot remove a name that a student writes on an inner page.
 - **What the parser refuses.** If a scan's cover page cannot be found, that
@@ -165,7 +165,7 @@ skill gives the agent these rules:
 What this means for students: the grades' evidence and feedback quote what
 students wrote, transcribed by the grading model, with no name attached.
 When the agent reads them, for instance to help you tune a rubric, that text
-goes to the agent's model provider as well as OpenAI. Students' handwriting
+goes to the agent's model provider as well as the grader's. Students' handwriting
 and pages do not, as long as the rules hold.
 
 ## Install

@@ -4,6 +4,27 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## 0.5.0
+
+- Students can grade with Claude models, using their own Claude API key from
+  Preferences. A course that names a tier (`simple`, `standard`, `complex`)
+  follows the student's provider; one that names a model id always gets that
+  model. The shared key offers no Claude model until an admin saves a Claude
+  key and allows one. Claude can't grade questions with `web_search` yet. Adds
+  the `anthropic` package as a dependency.
+- `llmgrader_test run`, `llmgrader_answer` and `llmgrader_exam grade` take
+  Claude models, with the key in `ANTHROPIC_API_KEY`. A run that uses both
+  providers needs both variables; a missing one stops it before any call.
+- Opening Preferences no longer changes the current question's model, and a
+  question with no `preferred_model` no longer keeps the previous question's.
+- On a new portal, Admin Preferences shows the token limit's period as
+  "unlimited", which is how it already behaved. It was blank before.
+
+### Upgrading
+
+- Nothing to change on the portal, and no database change. Installing the new
+  version also installs the `anthropic` package.
+
 ## 0.4.0
 
 - **Release a course by pushing a commit**: an admin creates an upload token for

@@ -7,7 +7,7 @@ from openai import OpenAI
 import json
 import xml.etree.ElementTree as ET
 from llmgrader.services.parselatex import parse_latex_soln, parse_grade_schema
-from llmgrader.services.models import DEFAULT_MODEL_SIMPLE
+from llmgrader.services.models import DEFAULT_MODEL_SIMPLE, default_provider_only
 
 
 def compare_qtags(
@@ -129,7 +129,11 @@ def parse_args():
         help="Skip OpenAI conversion and use LaTeX text directly (default: False)"
     )
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    problem = None if args.no_openai else default_provider_only([args.model], "create_grading_json")
+    if problem:
+        parser.error(problem)
+    return args
 
 def main():
     args = parse_args()
