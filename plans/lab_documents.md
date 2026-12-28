@@ -226,7 +226,7 @@ into the public one:
 | `labs/kde/RUBRIC.md` | The question, the rubric and the points, for the student's own agent |
 | `docs/labs/kde/images/` | The `open` images |
 
-The skeleton files and the docs page are written by hand. `--check` fails if the
+The docs page is written by hand. `--check` fails if the
 public copy is out of date.
 
 **Only `open` documents are copied.** In `RUBRIC.md`, a reference to a `tutor` or
@@ -236,6 +236,185 @@ nothing is pushed.
 
 `RUBRIC.md` begins by saying that a score from the student's own agent is an
 estimate, and that only the portal's counts.
+
+## Skeletons
+
+The lab's designer chooses, file by file, how much to give. Some labs give code
+with parts to fill in, and others give nothing.
+
+| `student` | The student gets |
+|---|---|
+| `full` | the whole file: a helper, or data |
+| `skeleton` | the file with the marked parts removed |
+| `none` (default) | nothing: they write it themselves |
+
+```xml
+<document id="ref-code" src="soln/lab.py" mcp="private" student="skeleton" to="lab.py">
+  The reference program.
+</document>
+```
+
+`student` is about the published lab folder, and `mcp` is about the assistant, so
+a `private` reference can still ship a skeleton. **Validation refuses `private`
+or `tutor` with `student="full"`.**
+
+**Adopt `labkit`, and do not write a new one.** It is in `sdrangan/hwdesign`,
+`hwdesign/labkit/` (about 630 lines, documented in `docs/instructor/labs.md`), and
+hwdesign's labs use it now. Keep:
+
+- its markers, `BEGIN SOLUTION`, `BEGIN TODO`, `BEGIN STUB` and `END SOLUTION`;
+- the annotated file **is** the working solution, and only the student's is
+  generated;
+- a malformed marker is an error, never a guess;
+- **every file in the lab's folder must be accounted for.** One that is not listed
+  stops the publish. `lab.toml` said this for hwdesign; here the XML does, with an
+  `<ignore>` list.
+
+New:
+
+- **Notebooks.** Markers work inside a code cell. A cell tagged `solution` is
+  removed whole. **All saved outputs are removed**, or the answer plots would ship
+  in the skeleton.
+- A generated Python file or cell must still parse. If it does not, say which
+  block needs a `BEGIN STUB`.
+- **The grader gets the skeleton too,** labeled as given code, so that a student
+  earns nothing for lines that were there from the start.
+
+hwdesign keeps its own copy until it moves to this. Moving it is not part of this
+plan.
+
+### The example, annotated
+
+This replaces `soln/kde_lab.py` in the example lab, as `soln/lab.py`, with its
+plots made again. It was run, and `labkit` as it stands today made a clean
+skeleton from it.
+
+```python
+"""Lab: density estimation. Run it from this folder: python lab.py"""
+import matplotlib.pyplot as plt
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KernelDensity
+
+# Use your own seed, so that your points are yours
+seed = 1
+rng = np.random.default_rng(seed)
+n = 1000                               # 500 to fit, and 500 to test
+
+# TODO:  Set the means and covariances of the two clusters.
+#   mu[k] is the mean of cluster k, and cov[k] is its covariance
+prob = np.array([0.6, 0.4])
+mu = np.array([[-1.5, 0], [1.5, 1]])
+# BEGIN SOLUTION
+cov = np.array([[[0.6, 0.4], [0.4, 0.5]],
+                [[0.2, 0.0], [0.0, 0.2]]])
+# BEGIN TODO
+# cov = ...
+# END SOLUTION
+
+# TODO:  Draw n points. First pick a cluster for each point.
+#   X[i,:] is point i
+# BEGIN SOLUTION
+cluster = rng.choice(2, size=n, p=prob)
+X = np.array([rng.multivariate_normal(mu[k], cov[k]) for k in cluster])
+# BEGIN TODO
+# cluster = ...
+# X = ...
+# END SOLUTION
+
+# TODO:  Split the points into halves for training and test
+# BEGIN SOLUTION
+Xtr, Xts = train_test_split(X, test_size=0.5, random_state=seed)
+# BEGIN TODO
+# Xtr, Xts = train_test_split(...)
+# END SOLUTION
+
+# TODO:  Create a 2D scatter plot of the training points, with labeled axes
+scatter_file = "plots/scatter.png"
+fig, ax = plt.subplots(figsize=(5.4, 4.2))
+# BEGIN SOLUTION
+ax.scatter(Xtr[:, 0], Xtr[:, 1], s=9, alpha=0.6)
+ax.set(xlabel="x", ylabel="y", title=f"{len(Xtr)} points", aspect="equal")
+# END SOLUTION
+fig.savefig(scatter_file, dpi=110, bbox_inches="tight")
+
+# TODO:  Fit a KDE with a Gaussian kernel for each width.
+#   Evaluate the density at the grid points G, and plot it in axes ax
+kde_file = "plots/kde.png"
+widths = [0.1, 0.25, 1.5]
+x, y = np.linspace(-4.5, 4, 120), np.linspace(-3, 3.5, 120)
+G = np.array([[xi, yi] for yi in y for xi in x])
+fig, axes = plt.subplots(1, len(widths), figsize=(12, 3.6))
+for ax, h in zip(axes, widths):
+    ax.set(title=f"Width {h}", xlabel="x", ylabel="y")
+    # BEGIN SOLUTION
+    kde = KernelDensity(kernel="gaussian", bandwidth=h).fit(Xtr)
+    density = np.exp(kde.score_samples(G))
+    im = ax.pcolormesh(x, y, density.reshape(len(y), len(x)))
+    fig.colorbar(im, ax=ax)
+    # END SOLUTION
+fig.savefig(kde_file, dpi=100, bbox_inches="tight")
+
+# TODO:  Find the average log-likelihood per point for each width in htest,
+#   using points that were not used in the fit. Set hbest to the best width
+width_file = "plots/width.png"
+htest = np.geomspace(0.05, 2, 25)
+# BEGIN SOLUTION
+loglike = [KernelDensity(bandwidth=h).fit(Xtr).score(Xts)/len(Xts) for h in htest]
+hbest = htest[np.argmax(loglike)]
+# BEGIN TODO
+# loglike = ...
+# hbest = ...
+# END SOLUTION
+fig, ax = plt.subplots(figsize=(5.4, 3.6))
+ax.semilogx(htest, loglike, "o-")
+ax.set(xlabel="Kernel width", ylabel="Log-likelihood per test point", title=f"Best width: {hbest:.2f}")
+ax.grid()
+fig.savefig(width_file, dpi=110, bbox_inches="tight")
+```
+
+A student sees, for example:
+
+```python
+# TODO:  Split the points into halves for training and test
+# Xtr, Xts = train_test_split(...)
+```
+
+Fixed names such as `scatter_file` also put each plot where `<submission>` says it
+will be. A student may still rewrite the file from scratch, as the submission
+`good` does, and the rubric must allow it.
+
+## Instructions
+
+A feature that nobody can find is not finished. Each step ships with its own.
+
+**For instructors**
+
+- A guide page, **Writing a Lab**, under Developing Your Course: the XML, the
+  documents and their levels, skeletons and markers, publishing, and testing the
+  rubric with example submissions. It is built around the KDE lab, and has "Ask
+  the agent" and "Where it stops for you" like the other pages.
+- A new phase file, `lab.md`, in the `llmgrader-course-authoring` skill. Its
+  stops: the parts and rubric before writing files; **the list of files that
+  publishing will write, before it writes them**; and any paid run.
+- `llmgrader-grading-tests` learns `<submission_dir>`.
+- A blind skill test: from "make a lab where students ...", the agent ends with a
+  lab that validates and a skeleton with no solution in it.
+
+*Not an authoring MCP.* It was retired for the authoring skill
+(`agent_guides.md`, Decision 2), and the same reasons hold: the work is editing
+files in the instructor's repository, which an agent already does.
+
+**For students**
+
+- A guide page, **Doing a Lab**: the two repositories, `start`, `check`, commit
+  and push, getting an estimate from their own agent, and pasting the link.
+- **The course MCP explains it too,** with its existing tools. For a lab,
+  `get_question` also returns the file list, the page's address, the `start` and
+  `check` commands, and a short note on how to submit. The server's instructions
+  say to read that when a student asks how to do or submit a lab.
+- The generated `RUBRIC.md` begins with the same steps, for an agent that has no
+  MCP.
 
 ## The example lab
 
@@ -273,6 +452,11 @@ by hand, uses a real public repository.
   on repositories made for the test, and accepts and refuses the same folders as
   the portal.
 - `llmgrader-lab` installs alone, with no other package.
+- **Skeletons:** no line between `BEGIN SOLUTION` and the next marker appears in
+  any published file, for Python and for a notebook, and no notebook output does.
+  An unlisted file stops the publish. The annotated example gives a file that
+  parses.
+- `get_question` on a lab returns the file list and the commands.
 - **Leak test for publishing:** sentinel text in the solution, the grading notes,
   and `tutor` and `private` documents appears in no published file.
 - With a stand-in model, all five example submissions produce the right prompt.
@@ -283,16 +467,16 @@ by hand, uses a real public repository.
 
 ## Order of work
 
+Each step includes its part of "Instructions".
+
 1. **Documents, the submission list and references:** the schema, the package,
    fetching, the prompt, the checks, the example lab and `<submission_dir>`.
 2. **MCP levels,** including the two existing tools above. Until this lands, do
    not release a lab to the live portal with a `private` document or anything in
    its `<solution>` that students should not read.
-3. **Docs:** a page on writing a lab, built around the example, and the
-   `llmgrader-course-authoring` skill.
-4. **For students:** `llmgrader-lab` with `start` and `check`,
-   `llmgrader_publish_lab`, a skeleton for the example lab, and a page in the
-   student guide.
+3. **Publishing and skeletons:** `labkit` moved in, `llmgrader_publish_lab`, and
+   the annotated example.
+4. **The student's tool:** `llmgrader-lab` finished and on PyPI.
 
 ## Left out
 
@@ -305,6 +489,8 @@ by hand, uses a real public repository.
 
 - **Students upload nothing.** One link, and the lab says where files must be
   (Sundeep, 2026-12-28).
+
+- **Skeletons are optional,** set for each file (Sundeep, 2026-12-28).
 
 ## Question for Sundeep
 
@@ -323,6 +509,6 @@ setting hides a file and does not expose it.
 - `check` prints a link to the branch, not to a commit, so a student can push again
   and grade the same link. The portal records the commit.
 - Not done: the upload to PyPI, `llmgrader` depending on it,
-  `llmgrader_publish_lab`, and a skeleton for the example lab.
+  `llmgrader_publish_lab`, and the annotated example, which is only in this plan.
 
 The example's plots and scores were checked by hand. **No model has graded them.**
