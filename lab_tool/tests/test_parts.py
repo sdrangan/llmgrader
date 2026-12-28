@@ -238,7 +238,7 @@ def test_a_later_part_that_is_not_written_does_not_fail_this_one(lab, capsys):
     assert all(passed(lab).values()) and "guess" in record(lab)["notes"][0]
     assert main(["copy_results", "labs/kde", "--part", "1"]) == 0
     assert main(["check", "labs/kde", "--part", "2"]) == 1
-    assert "name 'guess' is not defined" in record(lab, "width")["results"][0]["note"]
+    assert "no variable named best. lab.py stopped at line" in record(lab, "width")["results"][0]["note"]
 
 
 def test_code_that_never_ends_or_prints_without_end(lab, monkeypatch, capsys):

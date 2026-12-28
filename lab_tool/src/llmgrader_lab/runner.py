@@ -49,7 +49,7 @@ class Variables(dict):
         self.name, self.stopped = name, stopped
 
     def __missing__(self, key):
-        raise StudentError(self.stopped or f"{self.name} has no variable named {key}")
+        raise StudentError(f"{self.name} has no variable named {key}" + (f". {self.stopped}" if self.stopped else ""))
 
 
 def notebook_code(text: str) -> str:
