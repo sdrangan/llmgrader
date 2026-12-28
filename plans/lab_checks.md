@@ -1,6 +1,6 @@
 # Plan: labs in parts, with the author's own checks
 
-**Status: built (2026-12-28), not yet graded with a model.** See "State of the steps". It comes after `lab_documents.md`, steps 1 to 4,
+**Status: built (2026-12-28), graded once with a model.** See "State of the steps". It comes after `lab_documents.md`, steps 1 to 4,
 and changes none of them for a lab that does not use it.
 
 Two needs:
@@ -278,8 +278,19 @@ student page and the skill. What it settled:
   old plot could only come from other code, and the hash would give it away.
 - **The checks failed none of 120 right answers** with different seeds.
 
-Not done: grading the 14 cases of `kde_tests.xml` with a model, which costs money, and
-updating the example submissions in `llmgrader-lab-test`, which have the old layout.
+**Graded once with `gpt-5.6-terra` (2026-12-28): 12 of 14 cases scored as expected**, for
+$0.22. That includes the wrong plot whose checks all pass, and the edited results. Each of
+the two misses was one point, and both go against a condition that is clear:
+
+- `from_starter` got the point for explaining both widths. The grader noted that the README
+  leaves out large widths, and took that half from the plot.
+- `stale_results` lost the point for its plot. The plot is right, and is the same file that
+  got the point in `good_points`. The code draws another shape, and the grader seems to have
+  judged the plot by it, although the condition says not to.
+
+One run does not say how often either happens. The rubric was not changed.
+
+Not done: updating the example submissions in `llmgrader-lab-test`, which have the old layout.
 
 ## Left out: a build DAG
 
