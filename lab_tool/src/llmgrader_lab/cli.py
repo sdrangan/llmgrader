@@ -1,4 +1,4 @@
-"""llmgrader_lab start | check"""
+"""llmgrader_lab start | check | copy_results"""
 from __future__ import annotations
 
 import argparse
@@ -11,12 +11,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import __version__, rules
-from .rules import LAB_FILE, RuleError
+from . import __version__, parts, rules
+from .rules import FINAL, LAB_FILE, RESULTS, Lab, Part, RuleError
 
 #: Written by the instructor, so `start` refreshes them. All else is the student's.
 OWNED = (LAB_FILE, "RUBRIC.md")
-SKIP = {"__pycache__", ".ipynb_checkpoints", ".git", ".DS_Store"}
+SKIP = {RESULTS, "__pycache__", ".ipynb_checkpoints", ".git", ".DS_Store"}
 
 
 class Stop(Exception):
@@ -76,18 +76,24 @@ def start(source: Path, dest: Path | None) -> int:
     if source == dest or source in dest.parents:
         raise Stop("The lab cannot be copied into itself.")
 
+    owned = {*OWNED, *(p.checks.src for p in lab.parts if p.checks)}
     copied, kept = [], []
     for f in sorted(source.rglob("*")):
         rel = f.relative_to(source)
         if SKIP & set(rel.parts) or f.is_symlink() or not f.is_file():
             continue
         target = dest / rel
-        if target.exists() and rel.as_posix() not in OWNED:
+        if target.exists() and rel.as_posix() not in owned:
             kept.append(rel.as_posix())
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(f, target)
         copied.append(rel.as_posix())
+
+    ignore = dest / ".gitignore"
+    if any(runs(p) for p in lab.parts) and not ignore.exists():
+        ignore.write_text(f"{RESULTS}/\n", encoding="utf-8")
+        copied.append(".gitignore")
 
     print(f"{lab.title}\n\nCopied into {dest}:")
     for c in copied:
@@ -98,7 +104,10 @@ def start(source: Path, dest: Path | None) -> int:
             print(f"  {k}")
     if here is None:
         print("\nNote: this folder is not in a git repository yet. It has to be in one, on GitHub, to submit.")
-    print(f"\nWhen you are done, commit, push, and run:\n  llmgrader_lab check {shown(dest)}")
+    if any(runs(p) for p in lab.parts):
+        print(f"\nAs you work, run:\n  llmgrader_lab check {shown(dest)}{' --part 1' if len(lab.parts) > 1 else ''}")
+    else:
+        print(f"\nWhen you are done, commit, push, and run:\n  llmgrader_lab check {shown(dest)}")
     return 0
 
 
@@ -129,10 +138,10 @@ def lookalikes(folder: Path, rel: str) -> list[str]:
                   if p.is_file() and p.name.lower() == name and not SKIP & set(p.relative_to(folder).parts))
 
 
-def check_files(folder: Path, lab: rules.Lab) -> tuple[list[tuple[bool, str]], list[str]]:
+def check_files(folder: Path, files: tuple[rules.LabFile, ...]) -> tuple[list[tuple[bool, str]], list[str]]:
     """What to print for each file, and the paths that were found."""
     report, found, total = [], [], 0
-    for f in lab.files:
+    for f in files:
         rel = next((p for p in f.paths if exact(folder, p)), None)
         if rel is None:
             msg = f"{' or '.join(f.paths)}: not found"
@@ -230,31 +239,174 @@ def check_git(folder: Path, found: list[str]) -> tuple[list[tuple[bool | None, s
     return out, rules.folder_link(link, branch, rel_folder)
 
 
-def check(folder: Path) -> int:
+def read_lab(folder: Path) -> tuple[Path, Lab]:
     folder = folder.expanduser().resolve()
     if not (folder / LAB_FILE).is_file():
         raise Stop(f"{folder} has no {LAB_FILE}. Give the folder of your lab, such as labs/kde")
-    lab = rules.parse_lab((folder / LAB_FILE).read_text(encoding="utf-8"))
+    return folder, rules.parse_lab((folder / LAB_FILE).read_text(encoding="utf-8"))
 
-    files, found = check_files(folder, lab)
+
+def runs(part: Part) -> bool:
+    """Whether the part has something to do before it is submitted."""
+    return bool(part.checks or part.result_files)
+
+
+def choose(lab: Lab, name: str | None) -> list[tuple[int, Part]]:
+    """The parts that --part names, by number or id, each with its number."""
+    numbered = list(enumerate(lab.parts, start=1))
+    if name is None:
+        return numbered
+    if not numbered:
+        raise Stop("This lab has no parts. Run the command again without --part")
+    for number, part in numbered:
+        if name.lower() in (str(number), part.id, part.title.lower()):
+            return [(number, part)]
+    raise Stop(f"There is no part '{name}'. The parts are:\n" + "\n".join(f"  {n}  {p.title}" for n, p in numbered))
+
+
+def show(rows) -> None:
+    for ok, msg in rows:
+        print(f"  {'[ok]  ' if ok else '[??]  ' if ok is None else '[FIX] '}{msg}")
+
+
+def command(verb: str, folder: Path, lab: Lab, number: int, more: str = "") -> str:
+    part = f" --part {number}" if len(lab.parts) > 1 else ""
+    return f"llmgrader_lab {verb} {shown(folder)}{part}{more}"
+
+
+def check_part(folder: Path, lab: Lab, number: int, part: Part) -> bool:
+    """Run one part's checks, and say what they found."""
+    print(f"\nPart {number}: {part.title}" if len(lab.parts) > 1 else "\nChecks")
+    rows, printed = [], ""
+    if part.checks:
+        ran = parts.run(folder, lab, part)
+        if ran.problem:
+            show([(False, ran.problem)])
+            return False
+        printed = ran.printed
+        rows += [(True, f"{name} ran in {seconds:.1f} s") for name, seconds in ran.ran]
+    for f in part.result_files:
+        there = next((p for p in map(rules.working_path, f.paths) if exact(folder, p)), None)
+        if there:
+            problem = rules.file_problem(there, (folder / there).read_bytes())
+            rows.append((not problem, f"{there}: {problem}" if problem else there))
+            continue
+        wanted = rules.working_path(f.path)
+        near = [n for n in lookalikes(folder, wanted) if not n.startswith(FINAL + "/")]
+        rows.append((False, f"{wanted}: " + ("not found" if not part.checks else "the code did not make it")
+                     + (f". Is it {near[0]}? The code should write it to {wanted}" if near else "")))
+    if part.checks:
+        about = dict(part.checks.items)
+        rows += [(r.passed, f"{r.id}: {about[r.id] or 'passed' if r.passed else r.note or about[r.id] or 'failed'}")
+                 for r in ran.results.results]
+    show(rows)
+    for note in ran.results.notes if part.checks else ():
+        print(f"        {note}")
+    if printed.strip():
+        print("\n  The last lines that the code printed:")
+        for line in printed.strip().splitlines()[-8:]:
+            print(f"    {line}")
+    if part.checks and any("No module named" in r.note or "is not installed" in r.note for r in ran.results.results):
+        print(f"\n  The code runs with {sys.executable}. Install the package there.")
+
+    if parts.same(folder, part):
+        print(f"  {FINAL} has these results.")
+    else:
+        print(f"  {FINAL} does not have these results. To submit them, run:\n    {command('copy_results', folder, lab, number)}")
+    return all(ok for ok, _ in rows)
+
+
+def check(folder: Path, name: str | None = None, submit: bool = False) -> int:
+    folder, lab = read_lab(folder)
+    chosen = choose(lab, name)
+    if submit or not any(runs(p) for _, p in chosen):
+        return check_submission(folder, lab, chosen, whole=name is None)
+
+    print(lab.title)
+    # A list, so that every part runs
+    passed = [check_part(folder, lab, n, p) for n, p in chosen if runs(p)]
+    n = chosen[0][0]
+    ready = " --submit" if name else ""
+    print("\n" + ("Every check passed." if all(passed) else "Fix these, and run this again. You can also submit what you have."))
+    print("After you commit and push, run:\n  " + (command("check", folder, lab, n, ready) if name
+                                                   else f"llmgrader_lab check {shown(folder)} --submit"))
+    print("These checks are a first look. The grader reads your work itself.")
+    return 0 if all(passed) else 1
+
+
+def check_results(folder: Path, lab: Lab, number: int, part: Part) -> tuple[bool, str]:
+    """Whether the part's results in FINAL are those of the code as it is now."""
+    label = f"Part {number}: " if len(lab.parts) > 1 else ""
+    again = f"Run {command('check', folder, lab, number)}, and then copy_results"
+    try:
+        results = parts.saved(folder, part, final=True)
+    except RuleError as e:
+        return False, f"{label}{e}"
+    if results is None:
+        return False, f"{label}{part.record} is not there. {again}"
+    changed = parts.out_of_date(folder, part, results, final=True)
+    if changed:
+        return False, f"{label}{FINAL} is out of date: {', '.join(changed)} changed since. {again}"
+    passed = sum(r.passed for r in results.results)
+    return True, f"{label}{FINAL} is up to date, with {passed} of {len(results.results)} checks passed"
+
+
+def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], whole: bool) -> int:
+    """Look at the files and at git, and run nothing."""
+    wanted = lab.files if whole else chosen[0][1].files
+    files, found = check_files(folder, wanted)
+    checked = [(n, p) for n, p in chosen if p.checks]
+    results = [check_results(folder, lab, n, p) for n, p in checked]
+    found += [p.record for _, p in checked if exact(folder, p.record)]
     repo, link = check_git(folder, found)
     print(lab.title)
-    for heading, rows in (("Files", files), ("Repository", repo)):
-        print(f"\n{heading}")
-        for ok, msg in rows:
-            print(f"  {'[ok]  ' if ok else '[??]  ' if ok is None else '[FIX] '}{msg}")
+    for heading, rows in (("Files", files), ("Results", results), ("Repository", repo)):
+        if rows:
+            print(f"\n{heading}")
+            show(rows)
+    if any(not ok and FINAL in msg for ok, msg in files):
+        print(f"\nThe files in {FINAL} are copied there by: llmgrader_lab copy_results {shown(folder)}")
 
-    results = [ok for ok, _ in (*files, *repo)]
-    bad = results.count(False)
+    rows = [ok for ok, _ in (*files, *results, *repo)]
+    bad = rows.count(False)
     if bad:
         print(f"\n{bad} thing{'s' * (bad > 1)} to fix. Then run this again.")
         return 1
-    print("\nReady to submit." if None not in results else "\nNothing to fix, but not everything could be checked.")
+    print("\nReady to submit." if None not in rows else "\nNothing to fix, but not everything could be checked.")
     print(f"Paste this link into the portal:\n\n  {link}\n")
     if lab.portal_url:
         print(f"The portal: {lab.portal_url}")
     print("This checks that the files are there. It does not check that the answers are right.")
     return 0
+
+
+# ------------------------------------------------------------------ copy_results
+
+def copy_results(folder: Path, name: str | None = None) -> int:
+    folder, lab = read_lab(folder)
+    chosen = [(n, p) for n, p in choose(lab, name) if runs(p) or name]
+    if not chosen:
+        raise Stop(f"This lab does not use {FINAL}. Run: llmgrader_lab check {shown(folder)}")
+    print(lab.title)
+    problems = copied = 0
+    for number, part in chosen:
+        done = parts.copy(folder, part, command("check", folder, lab, number))
+        print(f"\nPart {number}: {part.title}" if len(lab.parts) > 1 else "")
+        if done.problem:
+            problems += 1
+            show([(False, done.problem)])
+            continue
+        copied += 1
+        print(f"  Copied to {FINAL}: {', '.join(done.copied)}")
+        if done.removed:
+            print(f"  Removed from {FINAL}, since this run did not make it: {', '.join(done.removed)}")
+        if done.failed:
+            print(f"  Some checks failed in this run: {', '.join(done.failed)}. You can still submit it.")
+    if copied:
+        part = f" --part {chosen[0][0]}" if name and len(lab.parts) > 1 else ""
+        print(f"\nNow commit and push:\n  git add {shown(folder)}\n  git commit -m \"{lab.name}\"\n  git push\n"
+              f"\nThen get the link to submit:\n  llmgrader_lab check {shown(folder)}{part} --submit")
+    return 1 if problems else 0
 
 
 # -------------------------------------------------------------------------- main
@@ -267,15 +419,25 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("start", help="copy a lab's starting files into your repository")
     p.add_argument("lab", type=Path, help="the lab's folder in the course repository, such as ../course/labs/kde")
     p.add_argument("folder", type=Path, nargs="?", help="where to put it (default: labs/<name> here)")
-    p = sub.add_parser("check", help="check that the files are there, committed and pushed")
+    p = sub.add_parser("check", help="run the lab's checks, if it has any, or check that it is ready to submit")
     p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="your lab's folder (default: this one)")
+    p.add_argument("--part", help="one part of the lab, by its number or name (default: all)")
+    p.add_argument("--submit", action="store_true",
+                   help="run nothing: check that the files are there, committed and pushed, and print the link")
+    p = sub.add_parser("copy_results", help=f"copy your last results to {FINAL}, to be submitted")
+    p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="your lab's folder (default: this one)")
+    p.add_argument("--part", help="one part of the lab, by its number or name (default: all)")
     a = ap.parse_args(argv)
     # A Windows terminal may not have every letter of a title or a file's name.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     try:
-        return start(a.lab, a.folder) if a.command == "start" else check(a.folder)
+        if a.command == "start":
+            return start(a.lab, a.folder)
+        if a.command == "copy_results":
+            return copy_results(a.folder, a.part)
+        return check(a.folder, a.part, a.submit)
     except (Stop, RuleError) as e:
         print(e, file=sys.stderr)
         return 2

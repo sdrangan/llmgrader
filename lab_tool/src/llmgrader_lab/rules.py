@@ -5,6 +5,7 @@ disagree. It uses only the standard library, and runs no command.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -13,6 +14,14 @@ from urllib.parse import quote, unquote, urlsplit
 
 LAB_FILE = "lab.json"
 FORMAT = 1
+#: A lab with parts. An older llmgrader-lab cannot run one, so the number differs.
+PARTS_FORMAT = 2
+#: Made again on every run, and never committed.
+RESULTS = "results"
+#: Copied from RESULTS by `copy_results`; committed, and graded.
+FINAL = "results_final"
+RESULTS_FORMAT = 1
+MAX_NOTE_CHARS = 300
 MAX_FILE_BYTES = 5_000_000
 MAX_TOTAL_BYTES = 20_000_000
 #: What a file may add to the prompt, after a notebook loses its outputs.
@@ -27,6 +36,7 @@ TEXT_EXTENSIONS = frozenset("""
 TEXT_NAMES = frozenset({"makefile", "dockerfile", "readme", "license"})
 
 _NAME = re.compile(r"[A-Za-z0-9_.-]+")
+_ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
 class RuleError(ValueError):
@@ -45,11 +55,39 @@ class LabFile:
 
 
 @dataclass(frozen=True)
+class CheckSpec:
+    """The author's checks for one part: a function in a file, and what it reports."""
+    src: str
+    function: str
+    items: tuple[tuple[str, str], ...]      # (id, description)
+    time_limit: int = 120                   # seconds
+
+
+@dataclass(frozen=True)
+class Part:
+    """One question of the lab."""
+    id: str
+    title: str
+    files: tuple[LabFile, ...]
+    checks: CheckSpec | None = None
+
+    @property
+    def record(self) -> str:
+        """Where the outcome of its checks is submitted."""
+        return f"{FINAL}/{self.id}.json"
+
+    @property
+    def result_files(self) -> tuple[LabFile, ...]:
+        return tuple(f for f in self.files if is_result(f.path))
+
+
+@dataclass(frozen=True)
 class Lab:
     name: str
     title: str
     files: tuple[LabFile, ...]
     portal_url: str = ""
+    parts: tuple[Part, ...] = ()
 
 
 def clean_path(path: str) -> str:
@@ -58,6 +96,15 @@ def clean_path(path: str) -> str:
     if not path or "\\" in path or ":" in path or p.is_absolute() or ".." in p.parts or str(p) == ".":
         raise RuleError(f"'{path}' is not a path inside the lab folder")
     return str(p)
+
+
+def is_result(path: str) -> bool:
+    return path.startswith(FINAL + "/")
+
+
+def working_path(path: str) -> str:
+    """Where a run writes a file that is submitted in FINAL."""
+    return RESULTS + path[len(FINAL):] if is_result(path) else path
 
 
 def file_kind(path: str) -> str | None:
@@ -126,20 +173,131 @@ def file_problem(path: str, data: bytes) -> str | None:
     return None
 
 
+def file_hash(path: str, data: bytes) -> str:
+    """A hash that is the same on every computer, for work that is the same.
+
+    Git changes line endings on Windows. Opening a notebook and saving it changes
+    its outputs and counters, so only its cells count.
+    """
+    if file_kind(path) == "text":
+        if path.lower().endswith(".ipynb"):
+            try:
+                data = notebook_text(data.decode("utf-8-sig", errors="replace")).encode("utf-8")
+            except RuleError:
+                pass
+        data = data.replace(b"\r\n", b"\n")
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    id: str
+    passed: bool
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Results:
+    """What a run of a part's checks found, and the files that it was made from."""
+    lab: str
+    part: str
+    checks: str                             # the hash of the author's file
+    files: dict[str, str]                   # path as submitted: hash
+    results: tuple[CheckResult, ...]
+    notes: tuple[str, ...] = ()
+
+    def text(self) -> str:
+        """As it is saved. The same outcome gives the same text: it has no time, user or folder."""
+        d = {"format": RESULTS_FORMAT, "lab": self.lab, "part": self.part, "checks": self.checks,
+             "files": dict(sorted(self.files.items())),
+             "results": [{"id": r.id, "passed": r.passed, **({"note": r.note} if r.note else {})} for r in self.results]}
+        if self.notes:
+            d["notes"] = list(self.notes)
+        return json.dumps(d, indent=2, ensure_ascii=False) + "\n"
+
+    def out_of_date(self, checks: str, hashes: dict[str, str]) -> list[str]:
+        """The files that are not those of the run. *hashes* has each file to compare, as it is now."""
+        changed = sorted(p for p, h in hashes.items()
+                         if self.files.get(p, None if is_result(p) else h) != h)
+        return changed + (["the lab's checks"] if checks != self.checks else [])
+
+
+def parse_results(text: str, part: Part) -> Results:
+    """Read a part's saved results. A student can edit the file, so nothing in it is trusted."""
+    try:
+        d = json.loads(text)
+        if d["format"] != RESULTS_FORMAT or d["part"] != part.id or not isinstance(d["checks"], str):
+            raise ValueError("another format or part")
+        found = {}
+        for r in d["results"]:
+            if not isinstance(r["passed"], bool):
+                raise ValueError("passed is not true or false")
+            found[r["id"]] = CheckResult(r["id"], r["passed"], one_line(r.get("note", "")))
+        files = {str(p): str(h) for p, h in d["files"].items()}
+        items = part.checks.items if part.checks else ()
+        return Results(str(d["lab"]), part.id, d["checks"], files,
+                       tuple(found.get(i) or CheckResult(i, False, "not in the results") for i, _ in items),
+                       tuple(one_line(n) for n in d.get("notes", [])[:20]))
+    except (KeyError, TypeError, AttributeError, ValueError, RecursionError) as e:
+        raise RuleError("cannot be read. Run check and copy_results again") from e
+
+
+def one_line(text: str) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= MAX_NOTE_CHARS else text[:MAX_NOTE_CHARS - 3] + "..."
+
+
+def _files(entries) -> tuple[LabFile, ...]:
+    return tuple(
+        LabFile(f["id"], (clean_path(f["path"]), *((clean_path(f["alt"]),) if "alt" in f else ())), f.get("description", ""))
+        for f in entries)
+
+
+def _part(d: dict) -> Part:
+    if not _ID.fullmatch(d["id"]):
+        raise RuleError(f"{LAB_FILE} has a part with the id '{d['id']}'. Use lowercase letters, digits and hyphens")
+    checks = None
+    if "checks" in d:
+        c = d["checks"]
+        items = tuple((i["id"], i.get("description", "")) for i in c["items"])
+        if not items or len({i for i, _ in items}) != len(items) or not c["function"].isidentifier():
+            raise RuleError(f"{LAB_FILE} has checks for '{d['id']}' that cannot be run")
+        checks = CheckSpec(clean_path(c["src"]), c["function"], items, int(c.get("time_limit", 120)))
+    return Part(d["id"], d.get("title", d["id"]), _files(d["files"]), checks)
+
+
+def check_parts(parts: tuple[Part, ...]) -> None:
+    """Raise a RuleError for parts that would get in each other's way."""
+    if len({p.id for p in parts}) != len(parts):
+        raise RuleError("Two parts of the lab have the same id")
+    owner: dict[str, str] = {}
+    for part in parts:
+        results = {p for f in part.files for p in f.paths if is_result(p)} | ({part.record} if part.checks else set())
+        if part.checks and any(part.record in f.paths for f in part.files):
+            raise RuleError(f"{part.record} is where the checks of '{part.id}' are saved, so it cannot be listed as a file")
+        for path in results:
+            # Each part is run and copied by itself, so a shared file would always be out of date for one.
+            if path in owner:
+                raise RuleError(f"{path} belongs to two parts, '{owner[path]}' and '{part.id}'")
+            owner[path] = part.id
+
+
 def parse_lab(text: str) -> Lab:
     """Read the text of a lab.json."""
     try:
         d = json.loads(text)
-        if d["format"] != FORMAT:
+        if d["format"] not in (FORMAT, PARTS_FORMAT):
             raise RuleError(f"{LAB_FILE} has format {d['format']}, and this version of llmgrader-lab "
-                            f"reads format {FORMAT}. Upgrade with: pip install --upgrade llmgrader-lab")
-        files = tuple(
-            LabFile(f["id"], (clean_path(f["path"]), *((clean_path(f["alt"]),) if "alt" in f else ())), f.get("description", ""))
-            for f in d["files"])
+                            f"reads formats {FORMAT} and {PARTS_FORMAT}. Upgrade with: pip install --upgrade llmgrader-lab")
+        parts = tuple(_part(p) for p in d["parts"]) if d["format"] == PARTS_FORMAT else ()
+        check_parts(parts)
+        files = tuple({f.path: f for p in parts for f in p.files}.values()) if parts else _files(d["files"])
         if not files:
             raise RuleError(f"{LAB_FILE} lists no files")
-        return Lab(d["lab"], d.get("title", d["lab"]), files, d.get("portal_url", ""))
-    except (KeyError, TypeError, AttributeError, json.JSONDecodeError) as e:
+        return Lab(d["lab"], d.get("title", d["lab"]), files, d.get("portal_url", ""), parts)
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        if isinstance(e, RuleError):
+            raise
         raise RuleError(f"{LAB_FILE} cannot be read ({e!r}). Copy it again with 'llmgrader_lab start'") from e
 
 

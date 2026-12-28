@@ -4,6 +4,14 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## Unreleased
+
+- **`llmgrader-lab` 0.2.0: labs in parts, with checks that run.** `check --part 1`
+  runs checks that the lab's author wrote on the student's code. `copy_results`
+  copies a run that the student wants to submit from `results/` to
+  `results_final/`, and `check --submit` says whether it is still up to date. A lab
+  without parts works as before. See `lab_tool/README.md`.
+
 ## 0.7.0
 
 - **Labs graded from a student's GitHub repository.** A question with a
