@@ -459,7 +459,7 @@ submission.
 
 **Students can use a small tool,** `llmgrader-lab`. `llmgrader_lab start` copies the
 lab into their repository, and `llmgrader_lab check` says what is missing and prints
-the link to paste. List `llmgrader-lab` in your course's `requirements.txt`, so that
+the link to paste. List `llmgrader-lab>=0.2` in your course's `requirements.txt`, so that
 nobody has to install it separately. `RUBRIC.md` and the course MCP give students
 these commands with the lab's own folder in them.
 

@@ -4,7 +4,7 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
-## Unreleased
+## 0.8.0
 
 - **`llmgrader-lab` 0.2.0: labs in parts, with checks that run.** `check --part 1`
   runs checks that the lab's author wrote on the student's code. `copy_results`
@@ -24,9 +24,19 @@ version. Read "Upgrading" for every version between yours and the new one.
 - The example lab, `example_repo/labs/kde`, is now in three parts with checks, and has
   three more submissions.
 
-**Upgrading.** Rebuild a course's package only if you add `<checks>` to it.
+### Upgrading
+
+- 0.7.0 was not tagged, so read its notes below too.
+- Nothing to change on the portal. Upgrade it before students get a lab with
+  `<checks>`: an older portal cannot load a unit that has them.
+- For a lab with checks, list `llmgrader-lab>=0.2` in the course's `requirements.txt`,
+  and tell students who have 0.1 to run `pip install --upgrade llmgrader-lab`.
+- Run `llmgrader_agent_setup` in the course repository for the new skill text.
+- Rebuild a course's package only if you add `<checks>` to it.
 
 ## 0.7.0
+
+Not tagged. Its changes are released in 0.8.0.
 
 - **Labs graded from a student's GitHub repository.** A question with a
   `<submission>` lists the files that students must have in a folder, and is
