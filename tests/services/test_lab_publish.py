@@ -1,0 +1,372 @@
+"""Skeletons and llmgrader_publish_lab (plans/lab_documents.md, step 3).
+
+The guards get as much attention as the rest: this writes into a public git
+repository, and a solution in its history cannot be taken back.
+"""
+
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+from llmgrader.scripts.llmgrader_publish_lab import main
+from llmgrader.services import lab_rules
+from llmgrader.services.authoring_check import check_unit
+from llmgrader.services.lab_publish import PublishError, make_plan, write_plan
+from llmgrader.services.lab_skeleton import MARKERS, SkeletonError, check_parses, make_skeleton
+
+REPO = Path(__file__).resolve().parents[2]
+KDE = REPO / "example_repo/labs/kde"
+sys.path.insert(0, str(REPO / "tests" / "services"))
+from test_labs import png  # noqa: E402
+
+PY = '''import numpy as np
+
+def divide(a, b, bits=16):
+    # TODO: conditional subtraction
+# BEGIN SOLUTION
+    z = np.uint32(SOLUTION_SENTINEL)
+    return z
+# BEGIN STUB
+#     return np.uint32(0)
+# END SOLUTION
+'''
+
+
+# --------------------------------------------------------------- the markers
+
+def test_a_block_goes_and_its_todo_and_stub_stay():
+    text = make_skeleton("a.py", PY + "# BEGIN SOLUTION\nx = 1\n# BEGIN TODO\n# x = ...\n# END SOLUTION\n").text
+    assert "SENTINEL" not in text and "x = 1" not in text
+    assert "    # TODO: conditional subtraction\n    return np.uint32(0)\n# x = ...\n" in text
+
+
+@pytest.mark.parametrize("path, begin, end", [
+    ("a.sv", "// BEGIN SOLUTION", "// END SOLUTION"), ("a.m", "% BEGIN SOLUTION", "% END SOLUTION"),
+    ("a.md", "<!-- BEGIN SOLUTION -->", "<!-- END SOLUTION -->"), ("a.vhd", "-- BEGIN SOLUTION", "-- END SOLUTION"),
+    ("a.py", "    # BEGIN SOLUTION\r", "    # END SOLUTION\r")])
+def test_each_language_has_its_comments(path, begin, end):
+    assert make_skeleton(path, f"keep\n{begin}\nsecret\n{end}\nkeep too\n").text == "keep\nkeep too\n"
+
+
+@pytest.mark.parametrize("text, says", [
+    ("# END SOLUTION\n", "line 1: END SOLUTION without"),
+    ("# BEGIN SOLUTION\n# BEGIN SOLUTION\n# END SOLUTION\n", "inside another block"),
+    ("x\n# BEGIN SOLUTION\nx\n", "line 2: BEGIN SOLUTION is never ended"),
+    ("# BEGIN TODO\n# END SOLUTION\n", "must follow BEGIN SOLUTION"),
+    ("# BEGIN SOLUTION\n# BEGIN STUB\n# BEGIN TODO\n# END SOLUTION\n", "must follow BEGIN SOLUTION"),
+    ("# BEGIN SOLUTION\n# BEGIN STUB\nx = 1\n# END SOLUTION\n", "must be a comment"),
+    ("# BEGIN SOLUTION:\nx = 1\n", "nearly a marker"),
+    ("# BEGIN SOLUTION\nx = 1\n# End solution\n", "nearly a marker"),
+    ("## BEGIN SOLUTION\nx = 1\n## END SOLUTION\n", "nearly a marker"),
+    ("x = 1  # BEGIN SOLUTION\n", "has no BEGIN SOLUTION"),
+])
+def test_a_malformed_marker_is_an_error(text, says):
+    with pytest.raises(SkeletonError, match=re.escape(says)):
+        make_skeleton("a.py", text)
+
+
+def test_an_unknown_type_is_refused():
+    with pytest.raises(SkeletonError, match="no comments to put markers in"):
+        make_skeleton("a.csv", "# BEGIN SOLUTION\n1\n# END SOLUTION\n")
+
+
+def test_a_skeleton_that_does_not_parse_names_the_block():
+    check_parses("a.py", PY)
+    with pytest.raises(SkeletonError, match=r"line 5: without this block.*BEGIN STUB"):
+        check_parses("a.py", PY.replace("# BEGIN STUB\n#     return np.uint32(0)\n", "") + "\nx = 2\n")
+    with pytest.raises(SkeletonError, match="the solution itself does not parse"):
+        check_parses("a.py", "def f(:\n# BEGIN SOLUTION\n# END SOLUTION\n")
+
+
+# ----------------------------------------------------------------- notebooks
+
+def notebook(*cells, **metadata) -> str:
+    return json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": metadata, "cells": [
+        {"id": f"c{n}", "metadata": {}, **cell} for n, cell in enumerate(cells)]})
+
+
+OUTPUT = [{"output_type": "display_data", "data": {"image/png": "OUTPUT_SENTINEL"}, "metadata": {}}]
+NOTEBOOK = notebook(
+    {"cell_type": "code", "source": ["%matplotlib inline\n", "x = 1\n", "# BEGIN SOLUTION\n", "y = SOLUTION_SENTINEL\n",
+                                     "# END SOLUTION"], "outputs": OUTPUT, "execution_count": 7},
+    {"cell_type": "code", "source": "z = SOLUTION_SENTINEL_2", "metadata": {"tags": ["solution"]}, "outputs": OUTPUT},
+    {"cell_type": "markdown", "source": "Why?\n<!-- BEGIN SOLUTION -->\n![](attachment:a.png)\n<!-- END SOLUTION -->",
+     "attachments": {"a.png": {"image/png": "ATTACHMENT_SENTINEL"}}},
+    {"cell_type": "code", "source": "%%bash\nls", "outputs": []},
+    widgets={"state": "OUTPUT_SENTINEL"}, kernelspec={"name": "python3", "language": "python"})
+
+
+def test_a_notebook_loses_its_solutions_and_every_output():
+    check_parses("a.ipynb", NOTEBOOK)
+    result = make_skeleton("a.ipynb", NOTEBOOK)
+    assert "SENTINEL" not in result.text
+    made = json.loads(result.text)
+    assert [("".join(c["source"])) for c in made["cells"]] == ["%matplotlib inline\nx = 1", "Why?", "%%bash\nls"]
+    assert made["cells"][0]["outputs"] == [] and made["cells"][0]["execution_count"] is None
+    assert made["metadata"] == {"kernelspec": {"name": "python3", "language": "python"}}
+    assert "y = SOLUTION_SENTINEL" in result.dropped and "z = SOLUTION_SENTINEL_2" in result.dropped
+
+
+def test_a_block_cannot_cross_cells_and_a_cell_must_still_parse():
+    begin = {"cell_type": "code", "source": "# BEGIN SOLUTION\nx = 1"}
+    with pytest.raises(SkeletonError, match="cell 1, line 1: BEGIN SOLUTION is never ended"):
+        make_skeleton("a.ipynb", notebook(begin, {"cell_type": "code", "source": "# END SOLUTION"}))
+    empty = {"cell_type": "code", "source": "def f():\n    # BEGIN SOLUTION\n    return 1\n    # END SOLUTION"}
+    with pytest.raises(SkeletonError, match=r"cell 1, line 2: without this block"):
+        check_parses("a.ipynb", notebook(empty))
+
+
+# ---------------------------------------------------------------- publishing
+
+CONFIG = """<llmgrader>
+  <course><course_id>alpha</course_id><name>Alpha</name><semester>Fall 2026</semester>
+    <portal>https://portal.example.com</portal></course>
+  <units>
+    <unit><id>one</id><name>Lab  1</name><source>labs/a/a.xml</source><destination>a.xml</destination></unit>
+  </units>
+</llmgrader>"""
+
+UNIT = """<unit id="a" title="Lab One" version="1.0">
+  <documents>
+    <document id="plot" src="plots/ref.png" mcp="open">The right plot.</document>
+    <document id="hints" src="hints.md" mcp="open">Hints for everyone.</document>
+    <document id="numbers" src="numbers.md" mcp="tutor">The expected numbers.</document>
+    <document id="code" src="soln/lab.py" student="skeleton" to="lab.py">The reference program.</document>
+    <document id="book" src="soln/more.ipynb" student="skeleton" to="more.ipynb">A notebook.</document>
+    <document id="helper" src="helper.py" mcp="open" student="full">Reads the data.</document>
+    <document id="data" src="data.npz" mcp="open" student="full">The data.</document>
+    <ignore>tests/</ignore>
+    <ignore>notes.*</ignore>
+  </documents>
+  <question qtag="Lab one">
+    <question_text><![CDATA[<p>Make a plot. <img src="plots/ref.png"/></p>]]></question_text>
+    <solution><![CDATA[<p>XML_SENTINEL <doc ref="plot"/>.</p>]]></solution>
+    <submission type="github">
+      <file id="code" path="lab.py" alt="more.ipynb">The code</file>
+      <file id="plot" path="plots/p.png">The plot</file>
+    </submission>
+    <grading_notes><![CDATA[XML_SENTINEL <doc ref="code"/>.]]></grading_notes>
+    <partial_credit>true</partial_credit>
+    <parts><part><part_label>all</part_label><points>2</points></part></parts>
+    <rubrics>
+      <item id="shape" point_adjustment="+2">
+        <display_text>Right shape</display_text>
+        <condition><file ref="plot"/> is like <doc ref="plot"/>, <doc ref="hints"/> and <doc ref="numbers"/>.</condition>
+        <notes>XML_SENTINEL</notes>
+      </item>
+    </rubrics>
+    <rubric_total>sum_positive</rubric_total>
+  </question>
+</unit>"""
+
+
+@pytest.fixture()
+def lab(tmp_path) -> Path:
+    root = tmp_path / "soln"
+    folder = root / "labs/a"
+    for name, content in {
+            "a.xml": UNIT, "hints.md": "Look at the axes.\n```\ncode\n```\n", "numbers.md": "TUTOR_SENTINEL\n",
+            "soln/lab.py": PY, "soln/more.ipynb": NOTEBOOK, "helper.py": "def load():\n    return 1\n",
+            "notes.txt": "NOTES_SENTINEL", "tests/t.xml": "TEST_SENTINEL"}.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(content, encoding="utf-8", newline="\n")
+    (folder / "plots").mkdir()
+    (folder / "plots/ref.png").write_bytes(png())
+    (folder / "data.npz").write_bytes(b"PK\0\r\n\xff")
+    (root / ".git").mkdir()
+    (root / "llmgrader_config.xml").write_text(CONFIG, encoding="utf-8")
+    return folder
+
+
+@pytest.fixture()
+def public(tmp_path) -> Path:
+    folder = tmp_path / "public"
+    (folder / ".git").mkdir(parents=True)
+    return folder
+
+
+def change(lab: Path, old: str, new: str, name: str = "a.xml") -> None:
+    text = (lab / name).read_text(encoding="utf-8")
+    assert old in text
+    (lab / name).write_text(text.replace(old, new), encoding="utf-8")
+
+
+def published(public: Path) -> dict[str, bytes]:
+    return {p.relative_to(public).as_posix(): p.read_bytes()
+            for p in public.rglob("*") if p.is_file() and ".git" not in p.relative_to(public).parts}
+
+
+def test_the_fixture_validates(lab):
+    report = check_unit(lab / "a.xml")
+    assert report.errors == [] and report.warnings == []
+
+
+def test_what_is_published(lab, public):
+    write_plan(make_plan(lab, public, repo="https://github.com/ada/course"))
+    files = published(public)
+    assert set(files) == {"docs/labs/a/images/ref.png", *(f"labs/a/{name}" for name in (
+        "RUBRIC.md", "lab.json", "lab.py", "more.ipynb", "helper.py", "data.npz"))}
+    assert files["labs/a/data.npz"] == b"PK\0\r\n\xff"
+
+    parsed = lab_rules.parse_lab(files["labs/a/lab.json"].decode())
+    assert (parsed.name, parsed.title, parsed.portal_url) == (
+        "a", "Lab One", "https://portal.example.com/c/alpha/q/one/lab-one")
+    assert [f.paths for f in parsed.files] == [("lab.py", "more.ipynb"), ("plots/p.png",)]
+
+    rubric = files["labs/a/RUBRIC.md"].decode()
+    assert "An estimate is not a grade" in rubric and "Right shape" in rubric and "+2 points" in rubric
+    assert "https://github.com/ada/course/blob/HEAD/docs/labs/a/images/ref.png" in rubric
+    assert "`llmgrader_lab start ../course/labs/a`" in rubric and "`llmgrader_lab check labs/a`" in rubric
+    assert "Look at the axes." in rubric and "The expected numbers." in rubric
+    assert "<img" not in rubric and parsed.portal_url in rubric
+    assert "`code`" not in rubric.partition("## The instructor's files")[2]     # only the grading notes name it
+
+
+def test_a_condition_of_several_lines_stays_a_list():
+    from llmgrader.services.lab_publish import _block
+    assert _block("Judge the plot.\n        - 1 point: it is round.\n          Or nearly.\n    ") == (
+        "Judge the plot.\n- 1 point: it is round.\n  Or nearly.")
+
+
+def test_nothing_private_is_published(lab, public):
+    """The leak test. Sentinels are in the solutions, both kinds of notes, the
+    tutor and private documents, a notebook's outputs and the ignored files."""
+    write_plan(make_plan(lab, public))
+    assert f"start ../{public.name}/labs/a`" in published(public)["labs/a/RUBRIC.md"].decode()
+    for path, data in published(public).items():
+        assert b"SENTINEL" not in data, path
+        assert not any(marker.encode() in data for marker in MARKERS), path
+
+
+def test_a_file_that_nobody_listed_stops_everything(lab, public):
+    (lab / "answers").mkdir()
+    (lab / "answers/key.txt").write_text("42")
+    (lab / "__pycache__").mkdir()
+    (lab / "__pycache__/x.pyc").write_bytes(b"x")
+    with pytest.raises(PublishError, match=r"not in its XML:\n  answers/key.txt\n"):
+        make_plan(lab, public)
+    assert published(public) == {}
+
+
+def test_a_solution_line_in_a_helper_is_caught_unless_it_is_allowed(lab, public):
+    change(lab, "return 1", "z = np.uint32(SOLUTION_SENTINEL)", "helper.py")
+    with pytest.raises(PublishError, match=r"labs/a/helper.py, line 2, has a line from inside"):
+        make_plan(lab, public)
+    change(lab, "</ignore>\n  </documents>",
+           "</ignore><allow_shared>z = np.uint32(SOLUTION_SENTINEL)</allow_shared>\n  </documents>")
+    make_plan(lab, public)
+
+
+def test_a_solution_line_in_an_open_document_is_caught(lab, public):
+    (lab / "hints.md").write_text("Try:\n\n    z = np.uint32(SOLUTION_SENTINEL)\n", encoding="utf-8")
+    with pytest.raises(PublishError, match="labs/a/RUBRIC.md, line .* has a line from inside"):
+        make_plan(lab, public)
+
+
+def test_an_annotated_file_given_whole_is_caught(lab, public):
+    change(lab, "def load", "# BEGIN SOLUTION\ndef load", "helper.py")
+    with pytest.raises(PublishError, match="would be published with 'BEGIN SOLUTION' in it"):
+        make_plan(lab, public)
+
+
+@pytest.mark.parametrize("old, new, says", [
+    ('mcp="open" student="full">Reads', 'student="full">Reads', 'cannot be mcp="private"'),
+    ('mcp="open" student="full">Reads', 'mcp="tutor" student="full">Reads', 'cannot be mcp="tutor"'),
+    ('src="soln/lab.py" student', 'src="soln/lab.py" mcp="open" student', "shows an assistant the whole file"),
+    ('src="helper.py" mcp="open" student="full"', 'src="helper.py" student="skeleton"', "has no BEGIN SOLUTION"),
+    ('src="helper.py" mcp="open" student="full"', 'src="helper.py" to="x.py"', "so it needs student="),
+    ('to="lab.py"', 'to="../lab.py"', "not a path inside the lab folder"),
+    ('to="lab.py"', 'to="lab.ipynb"', "must keep the extension"),
+    ('to="lab.py"', 'to="Helper.py"', "from 'code' too"),
+    ('src="hints.md" mcp="open"', 'src="hints.md" mcp="open" student="full" to="rubric.md"', "Choose another name"),
+    ('src="data.npz" mcp="open" student="full"', 'src="data.npz" mcp="open"', "not a type that can be sent"),
+])
+def test_validation_refuses(lab, public, old, new, says):
+    change(lab, old, new)
+    assert any(says in e for e in check_unit(lab / "a.xml").errors), check_unit(lab / "a.xml").errors
+    with pytest.raises(PublishError, match="The lab has errors"):
+        make_plan(lab, public)
+
+
+def test_validation_finds_a_skeleton_that_does_not_parse(lab):
+    change(lab, "# BEGIN STUB\n#     return np.uint32(0)\n", "", "soln/lab.py")
+    assert any("Add a BEGIN STUB" in e for e in check_unit(lab / "a.xml").errors)
+
+
+def test_a_skeleton_that_is_never_submitted_is_a_warning(lab):
+    change(lab, 'path="lab.py"', 'path="main.py"')
+    assert any("no question asks them to submit it" in w for w in check_unit(lab / "a.xml").warnings)
+
+
+def test_it_is_published_only_into_another_repository(lab, public, tmp_path):
+    for place in (tmp_path / "soln", lab, tmp_path):
+        with pytest.raises(PublishError, match="in the same repository"):
+            make_plan(lab, place)
+    with pytest.raises(PublishError, match="is not at"):
+        make_plan(lab, tmp_path / "gone")
+
+
+def test_the_lab_is_found_or_explained(lab, public):
+    assert make_plan(lab / "a.xml", public).unit == make_plan(lab, public).unit
+    with pytest.raises(PublishError, match="The labs in it are: a"):
+        make_plan(lab.parent, public)
+    write_plan(make_plan(lab, public))
+    with pytest.raises(PublishError, match="looks like the published copy"):
+        make_plan(public / "labs/a", public)
+
+
+def test_the_command_lists_checks_and_writes(lab, public, capsys, monkeypatch):
+    monkeypatch.chdir(lab.parents[1])
+    args = ["labs/a", "--public", str(public)]
+    assert main([*args, "--dry-run"]) == 0 and published(public) == {}
+    out = capsys.readouterr().out
+    assert "new        labs/a/lab.py  (skeleton of soln/lab.py, 1 part(s) taken out)" in out
+    assert "numbers (tutor): numbers.md" in out
+    assert main([*args, "--check"]) == 1
+    assert main(args) == 0
+    assert main([*args, "--check"]) == 0
+
+    # What git does to a checkout on Windows is not a change, and an edit is.
+    skeleton = public / "labs/a/lab.py"
+    skeleton.write_bytes(skeleton.read_bytes().replace(b"\n", b"\r\n"))
+    (public / "labs/a/old.py").write_text("x")
+    assert main([*args, "--check"]) == 0
+    assert "labs/a/old.py" in capsys.readouterr().out
+    skeleton.write_text("edited")
+    assert main([*args, "--check"]) == 1
+    assert "changed    labs/a/lab.py" in capsys.readouterr().out
+
+
+def test_the_public_repository_comes_from_the_mcp_config(lab, public, capsys, monkeypatch):
+    monkeypatch.chdir(lab.parents[1])
+    assert main(["labs/a"]) == 1
+    assert "Pass --public" in capsys.readouterr().err
+    Path("llmgrader_mcp_config.xml").write_text(
+        '<llmgrader_mcp><roots><root id="pub" path="../public"/></roots>'
+        '<code repo="https://github.com/ada/course" root="pub"/></llmgrader_mcp>', encoding="utf-8")
+    assert main(["labs/a"]) == 0
+    assert b"github.com/ada/course/blob/HEAD" in published(public)["labs/a/RUBRIC.md"]
+
+
+# --------------------------------------------------------------- the example
+
+def test_the_example_lab_publishes(public):
+    """Its students' lab.py parses, and has no line that only the solution has."""
+    unit = KDE / "kde.xml"
+    assert check_unit(unit).errors == []
+    plan = make_plan(KDE, public)
+    write_plan(plan)
+    files = published(public)
+    assert set(files) == {"labs/kde/lab.json", "labs/kde/RUBRIC.md", "labs/kde/lab.py",
+                          "docs/labs/kde/images/scatter.png", "docs/labs/kde/images/kde.png"}
+    student = files["labs/kde/lab.py"].decode()
+    ast.parse(student)
+    solution = (KDE / "soln/lab.py").read_text(encoding="utf-8")
+    blocks = re.findall(r"# BEGIN SOLUTION\n(.*?)\n *# (?:BEGIN TODO|END SOLUTION)", solution, re.S)
+    assert len(blocks) == 6
+    for line in "\n".join(blocks).splitlines():
+        assert line.strip() not in student

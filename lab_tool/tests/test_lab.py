@@ -1,6 +1,8 @@
 """Real git repositories, with a local bare one standing in for GitHub."""
 import json
+import os
 import subprocess
+import sys
 
 import pytest
 
@@ -136,6 +138,59 @@ def test_problems_in_files(world, capsys, what, says):
     assert says in out and "Paste this link" not in out
 
 
+def test_git_keeps_the_old_capitals(world, capsys):
+    """Renaming Plots to plots on Windows or a Mac does not rename it in git, nor on GitHub."""
+    d = finish(world)
+    git(d, "mv", "plots/scatter.png", "plots/Scatter.png")
+    git(d, "commit", "-m", "capitals")
+    git(d, "push")
+    (d / "plots/Scatter.png").rename(d / "plots/scatter.png")
+    assert main(["check", "labs/kde"]) == 1
+    out = capsys.readouterr().out
+    fix = 'git mv "plots/Scatter.png" "plots/scatter.png"'
+    if (d / "PLOTS").exists():      # a disk that ignores capitals, where the advice has to work
+        assert fix in out and "never added" not in out
+        git(d, "mv", "plots/Scatter.png", "plots/scatter.png")
+        git(d, "commit", "-m", "fixed")
+        git(d, "push")
+        assert main(["check", "labs/kde"]) == 0
+
+
+def test_the_link_has_the_folders_name_as_git_has_it(world, monkeypatch, capsys):
+    finish(world)
+    if not (world / "work" / "LABS").exists():
+        pytest.skip("this disk tells capitals apart")
+    (world / "work" / "labs").rename(world / "work" / "tmp")
+    (world / "work" / "tmp").rename(world / "work" / "Labs")
+    assert main(["check", "LABS/KDE"]) == 0
+    assert "/tree/main/labs/kde\n" in capsys.readouterr().out
+
+
+def test_not_pushed_in_a_folder_with_odd_characters(world, capsys):
+    d = world / "work" / "lab [1] caf\u00e9"
+    assert main(["start", "../course/labs/kde", d.name]) == 0
+    (d / "README.md").write_text("answer")
+    (d / "plots").mkdir(exist_ok=True)
+    (d / "plots/scatter.png").write_bytes(PNG)
+    git(d, "add", ".")
+    git(d, "commit", "-m", "lab")
+    git(d, "push", "-u", "origin", "main")
+    assert main(["check", d.name]) == 0
+    assert "/tree/main/lab%20%5B1%5D%20caf%C3%A9\n" in capsys.readouterr().out
+    (d / "lab.py").write_text("better")
+    git(d, "commit", "-am", "better")
+    assert main(["check", d.name]) == 1
+    assert "latest commits are not on GitHub" in capsys.readouterr().out
+
+
+def test_a_terminal_without_the_titles_letters(world):
+    lab = world / "course/labs/kde/lab.json"
+    lab.write_text(json.dumps({**LAB, "title": "\u0141ab \u03c3\u00b2"}))
+    env = {**os.environ, "PYTHONIOENCODING": "ascii", "PYTHONUTF8": "0"}
+    done = subprocess.run([sys.executable, "-m", "llmgrader_lab", "start", str(lab.parent)], env=env, capture_output=True)
+    assert done.returncode == 0, done.stderr
+
+
 def test_too_big(world, monkeypatch, capsys):
     finish(world)
     monkeypatch.setattr(rules, "MAX_FILE_BYTES", 2)
@@ -179,6 +234,13 @@ def test_private_or_offline(world, monkeypatch, capsys, public, code, says):
     monkeypatch.setattr(cli, "is_public", lambda url: public)
     assert main(["check", "labs/kde"]) == code
     assert says in capsys.readouterr().out
+
+
+def test_nothing_is_said_of_commits_when_no_file_is_there(world, capsys):
+    d = finish(world)
+    git(d, "rm", "README.md", "lab.py", "plots/scatter.png")
+    assert main(["check", "labs/kde"]) == 1
+    assert "is committed" not in capsys.readouterr().out
 
 
 def test_not_on_github(world, capsys):
@@ -249,3 +311,12 @@ def test_what_a_file_is_read_as():
     ("a.py", b"x" * (rules.MAX_TEXT_CHARS + 1), "characters"), ("a.png", b"hello", "is not a PNG")])
 def test_files_that_cannot_be_graded(path, data, says):
     assert says in rules.file_problem(path, data)
+
+
+def test_the_two_version_numbers_agree():
+    import re
+    from pathlib import Path
+
+    from llmgrader_lab import __version__
+    text = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    assert re.search(r'^version = "(.+)"$', text, re.M).group(1) == __version__

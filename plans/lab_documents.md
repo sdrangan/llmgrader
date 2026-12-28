@@ -501,7 +501,7 @@ setting hides a file and does not expose it.
 **Step 1 is built.** `services/lab_documents.py`, `lab_submission.py` and
 `lab_rules.py`, the guide page `docs/admin/buildcourse/labs.md`, and `lab.md` in
 the authoring skill. The five examples have been fetched from the real test
-repository. **No model has graded them.** What it settled:
+repository. What it settled:
 
 - `lab_rules.py` is a copy of the student tool's `rules.py`, held equal by a test,
   until `llmgrader-lab` is on PyPI and `llmgrader` can depend on it (step 4).
@@ -520,18 +520,58 @@ tool and student route and looks for sentinel text. `get_question` also returns 
 lab's file list and how to submit it; the `start` and `check` commands join them in
 step 4.
 
+**Step 3 is built.** `services/lab_skeleton.py`, `services/lab_publish.py` and
+`llmgrader_publish_lab`, the annotated example, and the `lab` blind test, **which
+has not been run**. What it settled:
+
+- The grader is sent a skeleton with the question that asks for that file, whether
+  or not the rubric refers to the document.
+- `mcp="open"` with `student="skeleton"` is refused too: an assistant could read the
+  whole file.
+- A comment that is nearly a marker, such as `BEGIN SOLUTION:`, is an error. In
+  labkit it was an ordinary line.
+- Rubric conditions are published, and an item's `<notes>` are not. `open` text
+  documents go in `RUBRIC.md`, since no other file was planned for them.
+- The example's `lab.py` also makes the `plots` folder, which a student who copies
+  the lab does not have.
+- `lab.json` has the portal's address when `llmgrader_config.xml` has `<portal>`.
+
+**Step 4 is built, except the upload.** The tool's tests run on Linux, Windows and Mac,
+`lab-tool.yml` uploads to PyPI on a tag, and the student page and the commands in
+`get_question` and `RUBRIC.md` are in. What it settled:
+
+- **A file renamed only in its capitals** (`Plots` to `plots`) keeps its old name in git
+  on Windows and Mac, and so on GitHub. `check` now compares with git's names too, and
+  gives the `git mv` to run.
+- The link has the folder's name as git has it, for the same reason.
+- `llmgrader` does not depend on `llmgrader-lab` yet. It is not on PyPI, so depending on
+  it would break every install. `lab_rules.py` stays a copy until then.
+
+Left: Sundeep sets up the PyPI publisher and pushes the first tag
+(`docs/developer/labtool.md`). Then decide whether the dependency is worth more than the
+copy, which a test already holds equal.
+
 ## State of the draft
 
 `lab_tool/` was written before step 1, so treat it as a proposal:
 
 - `start` and `check` work. Its tests use real git repositories, with a local one
-  standing in for GitHub. It has run only on Linux: add Windows and Mac to CI,
-  since `check` compares capitals in file names, which those systems ignore.
+  standing in for GitHub.
 - `rules.py` has the rules for paths and links, and runs no command, so that the
   portal can use it. `lab.json` is described in `lab_tool/README.md`.
 - `check` prints a link to the branch, not to a commit, so a student can push again
   and grade the same link. The portal records the commit.
-- Not done: the upload to PyPI, `llmgrader` depending on it,
-  `llmgrader_publish_lab`, and the annotated example, which is only in this plan.
 
-The example's plots and scores were checked by hand. **No model has graded them.**
+The example's plots and scores were checked by hand. **GPT-5.6 Terra graded them on
+2026-12-28, three times each, and every score was as expected,** with the right reason
+in the feedback. So it did for three more submissions, which are not in the test
+repository: the starting file filled in, a notebook, and a program in another style.
+Eight submissions, 24 calls, about $0.59. Claude Sonnet 5.6 graded `stale-plot`,
+`wrong-method` and `notebook` once each, as expected (about $0.12). It also said plainly
+that the plot in `wrong-method` cannot come from its code, which GPT did not. One item was not
+steady: `kde_plot` gave the notebook 1 or 2, since its plots come from the wrong width
+and still look about right. The rubric was then rewritten as a model for instructors: each
+item says which file settles it, what earns each score and what is not judged. GPT-5.6
+Terra then graded all eight three times each with it: every score was as expected, and
+the notebook got 9 each time (24 calls, about $0.58). No example has a right method with
+a missing score plot, so that 1 of 2 is untested.

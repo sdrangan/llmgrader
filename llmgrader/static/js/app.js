@@ -1626,7 +1626,12 @@ function showLabFiles(questionBox, submission) {
         item.append(`: ${f.description}`);
         list.append(item);
     });
-    box.append(intro, list);
+    const help = document.createElement("a");
+    help.href = "https://sdrangan.github.io/llmgrader/docs/student/lab.html";
+    help.target = "_blank";
+    help.rel = "noopener";
+    help.textContent = "How to do a lab";
+    box.append(intro, list, help);
     questionBox.append(box);
 }
 

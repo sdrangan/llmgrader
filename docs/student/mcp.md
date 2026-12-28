@@ -1,7 +1,7 @@
 ---
 title: Studying with Your Own AI
 parent: Student Guide
-nav_order: 5
+nav_order: 6
 has_children: false
 ---
 # Studying with Your Own AI (Course MCP)
@@ -16,6 +16,7 @@ up the course material for itself, so you can ask it things like:
 - *Where is this described in the class slides?*
 - *Show me how the class demo declares AXI4-Lite registers.*
 - *Where do I start the take-home part of the lab?*
+- *How do I start the KDE lab, and how do I submit it?*
 
 and it answers from this course's actual questions, slides, demos and labs,
 not from whatever it remembers about the topic in general.

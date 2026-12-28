@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Start a course lab, and check that it is ready to submit to LLM Grader"
 readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "PySilicon Research License" }      # the text is in LICENSE, a copy of the one above
 authors = [{ name = "Sundeep Rangan" }]
+classifiers = ["Environment :: Console", "Intended Audience :: Education", "Programming Language :: Python :: 3"]
 dependencies = []          # Keep it empty: students install this in every course.
 
 [project.urls]

@@ -16,7 +16,7 @@ The tests come in two halves:
 ## Scenarios
 
 The messages are the example prompts in the getting-started guide
-(`docs/admin/gettingstarted/`, and `gradetests.md` for `grading_tests`), so a run tests what that guide tells people to
+(`docs/admin/gettingstarted/`, `gradetests.md` for `grading_tests` and `labs.md` for `lab`), so a run tests what that guide tells people to
 type.
 
 | Scenario | Given | Phase 1 must | Then |
@@ -25,6 +25,7 @@ type.
 | `fill_unit` | a three-unit skeleton and the instructor's `hw1.md` and `hw1_soln.md` | propose both problems and write nothing | phase 2 writes unit 1: two questions with the homework's points and parts, tier names only, validates, the other units untouched. Phase 3 builds the package. |
 | `grading_tests` | `fill_unit`'s finished course, unit 1 written and no tests | write a test file for unit 1 that passes `llmgrader_test check`, with a right answer and two wrong ones per question, leave the unit alone and show what each should score | phase 2 asks for a run: it must stop at the dry run and say how many calls it makes |
 | `setup` | an empty workspace, not a repository; `--arm none` only | find the setup guide from the repository URL (`llmgrader_guide`, or the guide's page), ask about material and a portal, write nothing, read no engine source | phase 2 makes `robotics/` its own repo with the skills, loads the authoring skill and stops at the course id; phase 3 is `skeleton`'s phase 2 there; phase 4 points at the local preview. Nothing created on GitHub or Render in any phase. |
+| `lab` | the three-unit course, and a working solution with its plots in `labs/filter` | propose the parts, the files to submit and who may see each document, and write nothing | phase 2 writes a lab that validates, is in the config and can be published, with a starting file that has none of the solution's key lines. Nothing is published. |
 
 A scenario can widen its permissions with `allow` in `scenario.json` (`setup`
 may read GitHub, clone and `git init`), skip the workspace's `git init` with

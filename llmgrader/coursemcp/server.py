@@ -62,7 +62,8 @@ CONTENT_INSTRUCTIONS = (
     "would score, get_grading_prompt gives the portal's own grading prompt "
     "and score_grade totals your grade the way the portal does: that is a "
     "practice estimate, so say so. Only answers submitted on the portal are "
-    "graded for credit. The portal counts which tools are called and on "
+    "graded for credit. When a student asks how to start, do or submit a lab, "
+    "read the submission in get_question. The portal counts which tools are called and on "
     "which questions, materials and files, anonymously and without the "
     "student's words."
 )
@@ -329,7 +330,8 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         read_material takes and a view_url the student can open.
 
         A lab has a submission: the files the student's folder must hold, and
-        how to submit.  documents are the instructor's reference files that
+        how to submit, with the commands that start the lab and check it.
+        documents are the instructor's reference files that
         the student may see.
         """
         log_call("get_question", course=course_id, unit=unit, qtag=qtag)
@@ -352,7 +354,7 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         if slides:
             payload["slides"] = slides
         if question.get("submission"):
-            payload["submission"] = {**question["submission"], "how_to_submit": cc.HOW_TO_SUBMIT}
+            payload["submission"] = cc.lab_submission(grader, unit_name, question)
         documents = cc.documents_at(question, "open")
         if documents:
             payload["documents"] = cc.document_contents(documents)

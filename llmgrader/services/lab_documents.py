@@ -9,6 +9,10 @@ to, and no others.  ``<file ref="id"/>`` points to a file the student submits.
 The build copies the documents to ``DOCUMENTS_DIR`` in the package, under the
 unit's own path there, and the parser reads them back.  No route serves that
 folder: ``services/pkg_assets.py`` refuses it.
+
+A document's ``student`` attribute is about the published lab folder
+(``lab_publish.py``): students get the whole file, a skeleton of it, or nothing.
+The grader gets what they were given, so that nobody earns points for it.
 """
 
 from __future__ import annotations
@@ -22,10 +26,14 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from llmgrader.services import lab_rules
+from llmgrader.services import lab_rules, lab_skeleton
 
 DOCUMENTS_DIR = "unit_documents"
 DEFAULT_LEVEL = "private"
+
+#: Written by llmgrader_publish_lab in the student's folder, so no document may be.
+RUBRIC_FILE = "RUBRIC.md"
+PUBLISH_OWN = (lab_rules.LAB_FILE, RUBRIC_FILE)
 
 #: The longest side of an image sent to a model, and its largest size.
 MAX_IMAGE_SIDE = 2000
@@ -55,6 +63,13 @@ class Document:
     src: str
     mcp: str
     description: str
+    student: str = "none"       # none | skeleton | full
+    to: str = ""
+
+    @property
+    def given_path(self) -> str | None:
+        """Where students find it in the lab's folder, or None if they get nothing."""
+        return None if self.student == "none" else self.to or self.src
 
     @property
     def kind(self) -> str | None:
@@ -78,7 +93,8 @@ def _line(elem: ET.Element) -> str:
 
 def read_documents(root: ET.Element) -> list[Document]:
     return [Document((d.get("id") or "").strip(), (d.get("src") or "").strip(),
-                     (d.get("mcp") or DEFAULT_LEVEL).strip(), _line(d))
+                     (d.get("mcp") or DEFAULT_LEVEL).strip(), _line(d),
+                     (d.get("student") or "none").strip(), (d.get("to") or "").strip())
             for d in root.findall("documents/document")]
 
 
@@ -116,6 +132,22 @@ def question_refs(question: ET.Element) -> set[tuple[str, str]]:
     return set().union(*(refs_in(text) for _, text in _ref_texts(question)))
 
 
+def submitted_paths(question: ET.Element) -> set[str]:
+    submission = read_submission(question)
+    return {path for f in (submission["files"] if submission else [])
+            for path in (f["path"], f["alt"]) if path}
+
+
+def _graded_documents(root: ET.Element) -> list[Document]:
+    """The documents that a grader may need. The rest are only given to students,
+    and may be of any type and size, such as data."""
+    questions = root.findall("question")
+    refs = set().union(*(question_refs(q) for q in questions))
+    submitted = set().union(*(submitted_paths(q) for q in questions))
+    return [d for d in read_documents(root)
+            if d.student == "none" or ("doc", d.id) in refs or (d.given_path in submitted and d.kind == "text")]
+
+
 # ------------------------------------------------------------------ the checks
 
 def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
@@ -128,17 +160,27 @@ def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
     documents = read_documents(root)
     known = {d.id for d in documents}
     used: set[str] = set()
+    graded = {d.id for d in _graded_documents(root)}
+    submitted = set().union(*(submitted_paths(q) for q in root.findall("question")))
+    given: dict[str, str] = {}
 
     for d in documents:
         where = f"/unit/documents/document[@id='{d.id}']"
         if not d.description:
             errors.append(f"{where}: Needs a description. It tells the grader what the file is.")
-        if d.kind is None:
+        if d.kind is None and d.id in graded:
             errors.append(f"{where}: '{d.src}' is not a type that can be sent to a grader. "
                           "Use an image (PNG, JPEG, GIF, WebP), Markdown, text, code or a notebook.")
         problem = _src_problem(d.src)
         if problem:
             errors.append(f"{where}: {problem}")
+        errors += [f"{where}: {e}" for e in _student_problems(d)]
+        if d.given_path:
+            other = given.setdefault(d.given_path.lower(), d.id)
+            if other != d.id:
+                errors.append(f"{where}: students would get '{d.given_path}' from '{other}' too.")
+        if d.student == "skeleton" and submitted and d.given_path not in submitted:
+            warnings.append(f"{where}: students fill in '{d.given_path}', and no question asks them to submit it.")
 
     for question in root.findall("question"):
         path = f"/unit/question[@qtag='{(question.get('qtag') or '').strip()}']"
@@ -169,8 +211,34 @@ def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
                    for where, text in shown if refs_in(text)]
 
     warnings += [f"/unit/documents/document[@id='{d.id}']: No question refers to it, so it is never sent."
-                 for d in documents if d.id not in used]
+                 for d in documents if d.id not in used and d.student == "none"]
     return errors, warnings
+
+
+def _student_problems(d: Document) -> list[str]:
+    """What is wrong with what a document gives to students."""
+    if d.student == "none":
+        return ["to= says where students find it, so it needs student=\"skeleton\" or \"full\"."] if d.to else []
+    problems = []
+    try:
+        if lab_rules.clean_path(d.given_path) != d.given_path:
+            problems.append(f"write '{d.given_path}' as '{lab_rules.clean_path(d.given_path)}'.")
+    except lab_rules.RuleError as exc:
+        problems.append(f"{exc}. Say where students find it with to=\"...\".")
+    if d.given_path.lower() in {name.lower() for name in PUBLISH_OWN}:
+        problems.append(f"'{d.given_path}' is written by llmgrader_publish_lab. Choose another name.")
+    if PurePosixPath(d.given_path).suffix.lower() != PurePosixPath(d.src).suffix.lower():
+        problems.append(f"'{d.given_path}' must keep the extension of '{d.src}'.")
+    if d.student == "full" and d.mcp != "open":
+        problems.append(f"student=\"full\" gives the whole file to every student, so it cannot be "
+                        f"mcp=\"{d.mcp}\". Write mcp=\"open\", or give them a skeleton.")
+    if d.student == "skeleton":
+        if d.mcp == "open":
+            problems.append("mcp=\"open\" shows an assistant the whole file, with the parts that the skeleton "
+                            "leaves out. Write mcp=\"private\" or \"tutor\".")
+        if not lab_skeleton.can_mark(d.src):
+            problems.append(f"'{d.src}' is not a type that can hold markers, so it cannot be a skeleton.")
+    return problems
 
 
 def _submission_problems(submission: dict | None) -> list[str]:
@@ -210,7 +278,7 @@ def repository_root(path: Path, default: Path) -> Path:
     return next((p for p in path.resolve().parents if (p / ".git").exists()), default.resolve())
 
 
-def _source(document: Document, unit_path: Path, root: Path) -> Path:
+def document_source(document: Document, unit_path: Path, root: Path) -> Path:
     problem = _src_problem(document.src)
     if problem:
         raise DocumentError(problem)
@@ -231,9 +299,14 @@ def file_problems(unit_path: Path, *, default_root: Path) -> tuple[list[str], li
         return errors, warnings     # reported already
     repository = repository_root(unit_path, default_root)
     tokens: dict[str, int] = {}
+    graded = {d.id for d in _graded_documents(root)}
     for d in read_documents(root):
         try:
-            loaded = load_document(d, _source(d, unit_path, repository))
+            source = document_source(d, unit_path, repository)
+            given_bytes(d, source)
+            if d.id not in graded:
+                continue
+            loaded = load_document(d, source)
         except DocumentError as exc:
             errors.append(f"{unit_path}: /unit/documents/document[@id='{d.id}']: {exc}")
             continue
@@ -244,6 +317,61 @@ def file_problems(unit_path: Path, *, default_root: Path) -> tuple[list[str], li
             warnings.append(f"{unit_path}: /unit/question[@qtag='{question.get('qtag')}']: its documents add about "
                             f"{total:,} tokens to every grading call. Refer to fewer, or shorten them.")
     return errors, warnings
+
+
+# ------------------------------------------------------- what students are given
+
+def given_bytes(document: Document, source: Path) -> tuple[bytes, lab_skeleton.Skeleton | None]:
+    """``(content, skeleton)`` that students get of a file, once it is known to be usable."""
+    data = source.read_bytes()
+    if document.student == "none":
+        return b"", None
+    try:
+        text = _decode(document, data)
+        if document.student == "skeleton":
+            skeleton = lab_skeleton.make_skeleton(document.src, text)
+            lab_skeleton.check_parses(document.src, text)
+            return skeleton.text.encode("utf-8"), skeleton
+        if text is not None and document.kind == "text":
+            data = lab_skeleton.whole_file(document.src, text).encode("utf-8")
+        return data, None
+    except lab_skeleton.SkeletonError as exc:
+        raise DocumentError(str(exc)) from exc
+
+
+def _decode(document: Document, data: bytes) -> str | None:
+    """A file's text, or None for one that is not text, which only student="full" allows."""
+    try:
+        text = data.decode("utf-8-sig")
+        if "\0" not in text:
+            return text
+    except UnicodeDecodeError:
+        pass
+    if document.student == "skeleton" or lab_skeleton.is_notebook(document.src):
+        raise DocumentError(f"src '{document.src}' must be a text file in UTF-8.")
+    return None
+
+
+# ------------------------------------------------------- the student's commands
+
+def published_folder(unit_source: str) -> str | None:
+    """Where a lab is in the public course repository, from where its unit is in the
+    private one. None for a unit file that is in no folder of its own."""
+    name = PurePosixPath((unit_source or "").strip().replace("\\", "/")).parent.name
+    return f"labs/{name}" if name else None
+
+
+def student_commands(folder: str, repo: str = "") -> dict[str, str]:
+    """The commands of llmgrader-lab for a lab, run in the student's own repository,
+    with the course's repository (its GitHub address) cloned beside it."""
+    course = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git") or "COURSE_REPOSITORY"
+
+    def quoted(path: str) -> str:
+        return f'"{path}"' if " " in path else path
+
+    return {"install": "pip install llmgrader-lab",
+            "start": f"llmgrader_lab start {quoted(f'../{course}/{folder}')}",
+            "check": f"llmgrader_lab check {quoted(folder)}"}
 
 
 # ------------------------------------------------------------- in the package
@@ -260,9 +388,9 @@ def copy_documents(unit_path: Path, unit_file: str, package: Path, *, default_ro
     repository = repository_root(unit_path, default_root)
     folder = Path(package) / _package_folder(unit_file)
     sources = []
-    for d in read_documents(root):
+    for d in _graded_documents(root):
         try:
-            source = _source(d, unit_path, repository)
+            source = document_source(d, unit_path, repository)
         except DocumentError as exc:
             raise DocumentError(f"{unit_path}: document '{d.id}': {exc}") from exc
         folder.mkdir(parents=True, exist_ok=True)
@@ -274,12 +402,13 @@ def copy_documents(unit_path: Path, unit_file: str, package: Path, *, default_ro
 def document_sources(unit_path: Path, default_root: Path) -> list[Path]:
     """The files a unit's documents are copied from: what a package version hashes."""
     repository = repository_root(Path(unit_path), default_root)
-    return [_source(d, Path(unit_path), repository) for d in read_documents(ET.parse(unit_path).getroot())]
+    return [document_source(d, Path(unit_path), repository)
+            for d in _graded_documents(ET.parse(unit_path).getroot())]
 
 
 def load_package_documents(root: ET.Element, xml_path: str, package: str) -> dict[str, dict]:
     """``{id: document}`` for a unit of a built package, contents included."""
-    documents = read_documents(root)
+    documents = _graded_documents(root)
     if not documents:
         return {}
     folder = Path(package) / _package_folder(os.path.relpath(xml_path, package))
@@ -310,7 +439,30 @@ def load_document(document: Document, path: Path) -> dict:
             raise DocumentError(f"{document.src} {exc}.") from exc
     else:
         loaded["text"] = lab_rules.read_text(document.src, data)
+        if document.student != "none":
+            loaded["given"] = {"path": document.given_path, "text": _given_text(document, data)}
     return loaded
+
+
+def _given_text(document: Document, data: bytes) -> str:
+    """What students start from, as the grader reads it."""
+    try:
+        text = _decode(document, data) or ""
+        if document.student == "skeleton":
+            text = lab_skeleton.make_skeleton(document.src, text).text
+        return lab_rules.read_text(document.src, text.encode("utf-8"))
+    except lab_skeleton.SkeletonError as exc:
+        raise DocumentError(str(exc)) from exc
+
+
+def question_documents(question: ET.Element, loaded: dict[str, dict]) -> tuple[list[dict], list[dict]]:
+    """``(documents, given files)`` for one question: the documents that it refers to,
+    and what its students started from, for each file that it asks them to submit."""
+    refs, submitted = question_refs(question), submitted_paths(question)
+    documents = [{k: v for k, v in d.items() if k != "given"}
+                 for doc_id, d in loaded.items() if ("doc", doc_id) in refs]
+    given = [d["given"] for d in loaded.values() if d.get("given") and d["given"]["path"] in submitted]
+    return documents, given
 
 
 # --------------------------------------------------------------------- images

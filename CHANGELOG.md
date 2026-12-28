@@ -22,6 +22,18 @@ version. Read "Upgrading" for every version between yours and the new one.
   to `private` and a solution to `tutor`, as before.
 - `llmgrader_test` grades a folder with `<submission_dir>`, `llmgrader_answer`
   skips labs, and `llmgrader_validate` checks documents and references.
+- **Starting files for a lab.** `student="skeleton"` on a document gives students
+  the solution with its marked parts taken out, and `student="full"` the whole
+  file. The markers are `BEGIN SOLUTION`, `BEGIN TODO`, `BEGIN STUB` and
+  `END SOLUTION`, in code, Markdown and notebooks. The grader sees what students
+  were given, and awards nothing for it.
+- **`llmgrader_publish_lab`** writes a lab's starting files, its list of files to
+  submit, its rubric and its `open` images into the public course repository. It
+  stops if a file is unaccounted for or a solution's line would be published.
+- **`llmgrader-lab`, a small tool for students**, in `lab_tool/`: `llmgrader_lab start`
+  copies a lab into the student's repository, and `llmgrader_lab check` says what is
+  missing and prints the link to submit. `get_question` and `RUBRIC.md` give its
+  commands, and the student guide has a page, Doing a Lab.
 - Example: `example_repo/labs/kde`.
 - **The question page says what the grader is doing.** With a Claude model, the
   line under the answer goes from "Thinking" to "Writing the feedback" to
@@ -36,6 +48,11 @@ version. Read "Upgrading" for every version between yours and the new one.
 - The portal needs Pillow, and must be able to reach `github.com` and
   `raw.githubusercontent.com`. The submissions table gains a `submission_commit`
   column by itself.
+- Run `llmgrader_agent_setup --init` in the course repository for the new skill
+  text and the two free `llmgrader_publish_lab` commands.
+- Before releasing a lab, `llmgrader-lab` has to be on PyPI
+  (`docs/developer/labtool.md`). Then list it in the course's `requirements.txt`, and
+  build the package again: `get_question` gives students the command to install it.
 
 ## 0.6.0
 

@@ -97,7 +97,10 @@ def course(tmp_path, unit_xml) -> Path:
     (root / "llmgrader_config.xml").write_text(CONFIG, encoding="utf-8")
     (lab / "a.xml").write_text(unit_xml, encoding="utf-8")
     (lab / "plots/ref.png").write_bytes(png("blue"))
-    (lab / "soln/ref.py").write_text("PRIVATE_SENTINEL = 1\n", encoding="utf-8")
+    (lab / "soln/ref.py").write_text(
+        "GIVEN_LINE = 0\n# BEGIN SOLUTION\nPRIVATE_SENTINEL = 1\n# BEGIN TODO\n# TODO_LINE\n# END SOLUTION\n",
+        encoding="utf-8")
+    (lab / "soln/data.npz").write_bytes(b"PK\0" * 9)
     (lab / "soln/other.md").write_text("OTHER_SENTINEL\n", encoding="utf-8")
     return root
 
@@ -274,6 +277,32 @@ def test_an_open_document_comes_with_the_question(client):
     assert "public" in got["submission"]["how_to_submit"]
 
 
+def test_the_question_has_the_students_commands(client, monkeypatch):
+    got = tool(client, "get_question", unit="Lab", qtag="Lab one")[0]["submission"]
+    assert "course_repository" not in got
+    assert got["commands"]["start"] == "llmgrader_lab start ../COURSE_REPOSITORY/labs/a"
+    assert got["commands"]["check"] == "llmgrader_lab check labs/a"
+
+    from types import SimpleNamespace
+    from llmgrader.coursemcp import content
+    monkeypatch.setattr(content, "load_materials",
+                        lambda _: SimpleNamespace(code={"repo": "https://github.com/ada/course"}))
+    grader = SimpleNamespace(soln_pkg="", unit_metadata={"Lab": {"lab_folder": "labs/a"}, "Exam": {}})
+    question = {"submission": {"type": "github", "files": []}}
+    got = content.lab_submission(grader, "Lab", question)
+    assert got["course_repository"] == "https://github.com/ada/course"
+    assert got["commands"]["start"] == "llmgrader_lab start ../course/labs/a"
+    assert "commands" not in content.lab_submission(grader, "Exam", question)
+
+
+def test_the_commands_name_the_folder_that_publishing_writes():
+    assert lab_documents.published_folder("solutions/labs/my lab/kde.xml") == "labs/my lab"
+    assert lab_documents.published_folder("kde.xml") is None
+    assert lab_documents.student_commands("labs/my lab", "https://github.com/ada/c.git") == {
+        "install": "pip install llmgrader-lab", "start": 'llmgrader_lab start "../c/labs/my lab"',
+        "check": 'llmgrader_lab check "labs/my lab"'}
+
+
 def test_a_tutor_document_comes_with_the_solution_and_its_instruction(client):
     got, _ = tool(client, "get_question", unit="Lab", qtag="Typed")
     assert "documents" not in got and "submission" not in got
@@ -300,6 +329,36 @@ def test_the_practice_prompt_says_what_it_leaves_out(client):
     assert got["left_out"] == ["the reference solution", "[document: code]"]
     assert "The reference program." in got["prompt"] and "Not available here" in got["prompt"]
     assert blocks[0]["text"] == "[document: plot]" and blocks[1]["type"] == "image"
+
+
+# -------------------------------------------------------- what students are given
+
+skeleton = pytest.mark.parametrize("unit_xml", [UNIT.replace(
+    'src="soln/ref.py"', 'src="soln/ref.py" student="skeleton" to="lab.py"').replace(
+    "</documents>", '<document id="data" src="soln/data.npz" mcp="open" student="full">The data.</document></documents>')],
+    ids=["skeleton"])
+
+
+@skeleton
+def test_the_grader_sees_what_students_were_given(grader, client, package):
+    q = grader.units["Lab"]["Lab one"]
+    prompt, _ = grader.build_task_prompt(q, LINK, submission=submission())
+    given = prompt.partition("--- GIVEN CODE ---")[2].partition("--- STUDENT SOLUTION ---")[0]
+    assert "[given code: lab.py]" in given and "GIVEN_LINE = 0\n# TODO_LINE" in given
+    assert "PRIVATE_SENTINEL" not in given and prompt.count("PRIVATE_SENTINEL") == 1
+    assert "given_files" not in grader.units["Lab"]["Typed"], "it does not ask for that file"
+    assert "given" not in q["documents"][1]
+
+    page = client.get("/c/alpha/unit/Lab").get_data(as_text=True)
+    assert "GIVEN_LINE" not in page and "PRIVATE_SENTINEL" not in page
+    got, _ = tool(client, "get_grading_prompt", unit="Lab", qtag="Lab one")
+    assert "GIVEN_LINE" in got["prompt"] and "PRIVATE_SENTINEL" not in got["prompt"]
+    assert not list(package.rglob("data.*")), "data is only for students, so the portal has no use for it"
+
+
+def test_a_lab_without_a_skeleton_says_nothing_of_given_code(grader):
+    prompt, _ = grader.build_task_prompt(grader.units["Lab"]["Lab one"], LINK, submission=submission())
+    assert "given code" not in prompt.lower()
 
 
 # ------------------------------------------------------------------ the prompt
@@ -579,16 +638,24 @@ def test_the_example_submissions_make_the_right_prompts(monkeypatch, tmp_path):
 
     monkeypatch.setattr("llmgrader.services.grader.OpenAI", Client)
     run_test_files([str(KDE_TESTS)], RunOptions(api_key="k", timeout=5.0, jobs=1, repeat=1))
-    assert len(prompts) == 5
-    for name, content in zip(("good", "wrong-points", "stale-plot", "wrong-method", "missing-plot"), prompts):
+    names = ("good", "wrong-points", "stale-plot", "wrong-method", "missing-plot", "from-starter", "notebook",
+             "cross-validation")
+    assert len(prompts) == len(names)
+    for name, content in zip(names, prompts):
         folder = KDE / "students" / name
         labels = [b["text"] for b in content[1:] if b["type"] == "input_text"]
         assert labels[:3] == ["[document: ref-scatter]", "[document: ref-kde]", "[document: ref-width]"]
         shown = ["scatter", "width"] if name == "missing-plot" else ["scatter", "kde", "width"]
         assert labels[3:] == [f"[student file: {f}]" for f in shown]
         text = content[0]["text"]
-        assert (folder / "lab.py").read_text(encoding="utf-8").strip() in text
+        if name == "notebook":      # its code and text, without its saved outputs
+            assert "gaussian_kde(train.T, bw_method=width)" in text and "the kernel width as `bw_method`" in text
+            assert "(500, 2) (500, 2)" in (folder / "lab.ipynb").read_text(encoding="utf-8")
+            assert "(500, 2) (500, 2)" not in text
+        else:
+            assert (folder / "lab.py").read_text(encoding="utf-8").strip() in text
         assert ("not found at plots/kde.png" in text) == (name == "missing-plot")
+        assert "# Xtr, Xts = train_test_split(...)" in text.partition("--- GIVEN CODE ---")[2]
 
 
 @pytest.mark.parametrize("old, new, says", [
