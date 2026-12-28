@@ -15,14 +15,32 @@ Two needs:
 - **A part is a question.** Each has its own files, rubric and checks. Nothing new
   in the format.
 - **`check` also runs the author's checks**, on the student's computer, and writes
-  the outcome to `results/<part>.json`.
-- **The student commits that file, like the plots.** It has no time stamp and is
-  the same on every run, so it changes only when the work does.
-- **It records a hash of each file it was made from.** The portal sees at once when
-  a result is out of date.
+  the outcome in `results/`, with the plots. Git ignores that folder.
+- **The student chooses when to keep a run.** `copy_results` copies it to
+  `results_final/`, which is committed and graded (Sundeep, 2026-12-28).
+- **The results record a hash of each file they were made from.** The portal sees at
+  once when they are out of date.
 - **Results are evidence, not a grade.** The rubric refers to them, and the model
   still reads the code and can go further.
 - **No build DAG yet.** See the end.
+
+## Two folders
+
+```
+labs/kde/
+  lab.py
+  .gitignore          # results/   (shipped with the lab)
+  results/            # made again on every run; never committed
+    scatter.png
+    points.json       # what the checks found
+  results_final/      # copied on purpose; committed, and graded
+    scatter.png
+    points.json
+```
+
+The code always writes to `results/`. Nothing but `copy_results` writes to
+`results_final/`. So a student can experiment freely, git stays quiet, and what is
+graded is something that they chose to submit.
 
 ## What a student sees
 
@@ -30,17 +48,38 @@ Two needs:
 $ llmgrader_lab check labs/kde --part 1
 
 Part 1: Points
-  [ok]  lab.py
-  [ok]  plots/scatter.png
-Checks
+  [ok]  lab.py ran in 2.1 s
+  [ok]  results/scatter.png
   [ok]  n-points: 500 training points
   [FIX] cluster-shape: the left cluster should be tilted. Its x and y have a
         correlation of 0.03, and about 0.7 is expected
-Repository
-  [FIX] Not committed: results/part-1.json (changed)
 ```
 
-Without `--part`, it checks every part. `--no-run` looks only at files and git.
+They fix it, and run it again until they are satisfied. Then:
+
+```
+$ llmgrader_lab copy_results labs/kde --part 1
+
+Copied to results_final: scatter.png, points.json
+Now commit and push:
+  git add labs/kde && git commit -m "KDE part 1" && git push
+
+$ llmgrader_lab check labs/kde --part 1 --submit
+  [ok]  results_final is up to date with lab.py
+  [ok]  Everything is committed and pushed
+Paste this link into the portal: ...
+```
+
+- `copy_results` copies all of a part's files together: its plots and its checks
+  from the same run. Picking single files could mix two runs.
+- It refuses if `lab.py` has changed since the run, and says to run `check` again.
+- **It does copy a run with failed checks,** after saying so. A student may submit
+  for partial credit, or for the feedback.
+- `check` without `--submit` ends by saying whether `results_final/` differs from
+  `results/`. Forgetting to copy is the mistake this design invites.
+- `--submit` looks at files and git only, and runs nothing. It prints the link.
+
+Without `--part`, each command does every part.
 
 **The order is suggested, not enforced.** Nothing is locked: a student who is stuck,
 or waiting for a grade, can go on. An author can ship a known-good result, such as
@@ -53,7 +92,7 @@ document with `student="full"`.
 <question qtag="Points">
   <submission type="github">
     <file id="code" path="lab.py">All of the code</file>
-    <file id="scatter" path="plots/scatter.png">The points</file>
+    <file id="scatter" path="results_final/scatter.png">The points</file>
   </submission>
   <checks src="checks.py" function="points">
     <check id="n-points">There are 500 training points</check>
@@ -82,10 +121,10 @@ def points(checks):
   `llmgrader-lab` **without points**. Points live in the rubric only. It keeps
   `that`, `fraction`, `attempt` and `note`, and an exception in the student's code
   is a failed check with a message, never a crash.
-- `checks.run` runs a script in a fresh process, with a time limit, **on a temporary
-  copy of the lab's folder.** The script saves its plots again, and in the
-  student's folder that would replace the ones they are about to submit. A notebook
-  has its code cells run in order.
+- `checks.run` runs a script in a fresh process, in the lab's folder, with a time
+  limit. It empties the part's files from `results/` first, so that a plot the
+  code no longer makes is missing, and not left over. A notebook has its code cells
+  run in order.
 - **A check relies on names,** such as `Xtr`. A skeleton gives them. If a lab has
   none, the question must state the names, or ask for a file such as
   `results.npz` and check that.
@@ -106,7 +145,7 @@ pass there, since they would then prove nothing.
   "lab": "kde",
   "part": "points",
   "checks": "sha256:91c2...",
-  "files": {"lab.py": "sha256:5e0a...", "plots/scatter.png": "sha256:77b1..."},
+  "files": {"lab.py": "sha256:5e0a...", "scatter.png": "sha256:77b1..."},
   "results": [
     {"id": "n-points", "passed": true},
     {"id": "cluster-shape", "passed": false, "note": "the left cluster should be ..."}
@@ -114,39 +153,30 @@ pass there, since they would then prove nothing.
 }
 ```
 
-### Why it is committed
+### Why `results_final` is committed
 
-Generated files usually stay out of a repository, for three good reasons. None
-holds here:
+Generated files usually stay out of a repository, and `results/` does.
+`results_final/` is a record of a measurement, as a page in a lab notebook is, and
+the portal cannot make it again, since it runs no student code.
 
-| The usual problem | Here |
-|---|---|
-| They change on every run and fill the history | No time stamp, path, user or run time is written, and the file is left alone if nothing changed |
-| They go stale without anyone noticing | The hashes show it, to `check` and to the portal |
-| Anyone can rebuild them | The portal cannot: it runs no student code |
-
-It is a record of a measurement, as a lab notebook is, and the plots are committed
-for the same reason. A lock file is a familiar example of a generated file that
-belongs in a repository.
-
+- No time stamp, path, user or run time is written, so copying the same result
+  again changes nothing.
 - **Text is hashed after line endings are made the same.** Git changes them on
   Windows, and every result would look stale.
-- `check` writes the file **before** it looks at git, and then says that it needs
-  committing. Run again after the commit, nothing changes and all is well.
 - Notes hold rounded numbers. The guide says so, since the last digits differ
   between computers.
-- After a merge conflict, run `check` again.
+- After a merge conflict, run `check` and `copy_results` again.
 
 ## What the portal does
 
-It fetches `results/<part>.json` with the listed files, and compares hashes at that
+It fetches `results_final/<part>.json` with the listed files, and compares hashes at that
 commit. **Before any paid call** it tells the student which it is:
 
 | State | Meaning | Grading |
 |---|---|---|
 | current | Made from these files and these checks | sent to the model |
-| stale | A file or `checks.py` has changed since | not sent; "run check again" |
-| missing | Never made, or not committed | not sent |
+| stale | `lab.py`, a plot or `checks.py` has changed since | not sent; "run check and copy_results again" |
+| missing | Never copied, or not committed | not sent |
 
 The student may grade anyway in every case.
 
@@ -165,15 +195,17 @@ machine. That is a larger setup for each student, and it is left out.
 ## The example
 
 Split `example_repo/labs/kde` into three parts, one for each question it asks now,
-and give it a `checks.py`. Its submissions already test the idea:
+and give it a `checks.py`. Its plots move to `results/` and `results_final/`. Its submissions already test the idea:
 
 | Submission | The checks | The model |
 |---|---|---|
 | `wrong-points` | fail `cluster-shape` | agrees |
 | `wrong-method` | fail: the chosen width is the smallest one tried | reads why in the code |
-| `stale-plot` | **pass** | **sees the wrong plot** |
+| `stale-plot` | the plot's hash does not match: stale | sees the wrong plot |
+| `wrong-plot` (new) | **pass** | **sees the wrong plot** |
 
-`stale-plot` shows why the model is still needed. Add two more: `stale-results`,
+`wrong-plot` shows why the model is still needed: the numbers are right, but the
+code draws the same width in every panel. Add two more: `stale-results`,
 whose code changed after the check, and `edited-results`, whose file says that
 everything passed when the code is wrong.
 
@@ -183,6 +215,10 @@ those that the checks need.
 ## Tests
 
 - Two runs give the same bytes, on Linux, Windows and Mac.
+- `check` never writes to `results_final/`. `copy_results` refuses after `lab.py`
+  changes, and copies a failed run.
+- `start` ships the `.gitignore`.
+- A lab with no parts and no checks still works with `check` alone.
 - A checkout with CRLF line endings is current, not stale.
 - A script that raises, runs forever or prints a great deal gives a failed check.
 - Publishing stops when the reference fails a check.
@@ -192,8 +228,8 @@ those that the checks need.
 
 ## Order of work
 
-1. **Parts and checks in `llmgrader-lab`:** `--part`, the runner, `Checks`, the
-   results file. Useful with no change to the portal.
+1. **Parts and checks in `llmgrader-lab`:** `--part`, the runner, `Checks`, the two
+   folders, `copy_results` and `--submit`. Useful with no change to the portal.
 2. **The portal:** states, `<check ref>`, the prompt.
 3. **Publishing, the example, the guide pages and the skill.**
 
