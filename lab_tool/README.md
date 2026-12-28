@@ -1,8 +1,8 @@
 # llmgrader-lab
 
 For students in a course that grades labs with
-[LLM Grader](https://github.com/sdrangan/llmgrader). Two commands: one copies a lab's starting files into
-your repository, and one checks that your work is ready to submit.
+[LLM Grader](https://github.com/sdrangan/llmgrader). It copies a lab's starting files into
+your repository, runs the lab's own checks on your code, and tells you whether your work is ready to submit.
 
 It needs Python 3.10 or later and [Git](https://git-scm.com/). Your course may install it for you.
 
@@ -36,6 +36,26 @@ the link to paste into the portal. It does not check that your answers are right
 The names have to match exactly, capitals included. Windows and Macs ignore capitals, but GitHub does not, so
 `check` compares with the names that Git has.
 
+## A lab with checks
+
+Some labs come in parts, with checks that run your code. Your code writes its plots to `results/`. Run the
+checks as often as you like, on one part or on all of them:
+
+```bash
+llmgrader_lab check labs/kde --part 1
+```
+
+When you want to keep a run, copy it to `results_final/`. Then commit and push, and get the link:
+
+```bash
+llmgrader_lab copy_results labs/kde --part 1
+llmgrader_lab check labs/kde --part 1 --submit
+```
+
+Git ignores `results/`. The portal grades `results_final/`, so nothing is submitted until you copy it. If you
+change your code after that, `--submit` says that the results are out of date: run `check` and `copy_results`
+again. You can submit a run in which some checks failed.
+
 If `llmgrader_lab` is not found, use `python -m llmgrader_lab`. A longer guide is
 [Doing a Lab](https://sdrangan.github.io/llmgrader/docs/student/lab.html).
 
@@ -58,5 +78,39 @@ A lab is a folder with a `lab.json`:
 
 `start` copies everything else in the folder too. It replaces `lab.json` and `RUBRIC.md` each time, since those
 are yours, and leaves any other file that is already there.
+
+### Parts and checks
+
+A lab with parts has `"format": 2`, and `parts` in place of `files`:
+
+```json
+"parts": [
+  {"id": "points", "title": "Points",
+   "files": [{"id": "code", "path": "lab.py"},
+             {"id": "scatter", "path": "results_final/scatter.png"}],
+   "checks": {"src": "checks.py", "function": "points", "time_limit": 120,
+              "items": [{"id": "n-points", "description": "There are 500 training points"}]}}
+]
+```
+
+```python
+# checks.py
+def points(checks):
+    v = checks.run("lab.py")            # runs the program, and gives the variables it leaves
+    checks.that("n-points", len(v["Xtr"]) == 500, f"there are {len(v['Xtr'])} points, not 500")
+```
+
+| Call | Passes when |
+|---|---|
+| `checks.that(id, ok, note)` | `ok` is true. The note says what is wrong, and is shown only when it fails |
+| `checks.fraction(id, frac, note)` | `frac` is 1. Otherwise it says how far it got |
+| `with checks.attempt(id):` | the block raises nothing |
+| `checks.note(text)` | it adds a remark, and neither passes nor fails |
+
+- An error in the student's code fails the checks that had not been reached, with the line it stopped at.
+- `checks.py` runs in the student's Python, with the student's packages. **Students can read it,** so test a
+  property, and not the answer itself.
+- Round the numbers in a note. The last digits differ between computers.
+- The checks have no points. The rubric does.
 
 `llmgrader_lab.rules` holds the rules for paths and links. The portal uses the same module.

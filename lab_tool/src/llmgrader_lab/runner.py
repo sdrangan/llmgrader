@@ -1,0 +1,206 @@
+"""Runs one part's checks, in a process of its own.
+
+`check` starts this file as a script, with the lab's folder as the current one. The
+checks and the student's code share the process, so that a check can use any variable
+the code leaves. It imports only the standard library, and does so before the lab's
+folder goes on the path: a student's own `random.py` must not break it.
+"""
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import os
+import re
+import sys
+import time
+import traceback
+import types
+from contextlib import contextmanager
+
+
+class StudentError(Exception):
+    """The student's code could not be checked. The message is for them."""
+
+
+class LabError(Exception):
+    """The author's checks have a mistake."""
+
+
+class Tail(io.TextIOBase):
+    """Keeps the end of what the code prints. A loop that prints forever must not fill the disk."""
+
+    def __init__(self, limit: int = 2000):
+        self.limit, self.text = limit, ""
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, s) -> int:
+        self.text = (self.text + s)[-self.limit:]
+        return len(s)
+
+
+class Variables(dict):
+    """The variables a program leaves."""
+
+    def __init__(self, values: dict, name: str):
+        super().__init__(values)
+        self.name = name
+
+    def __missing__(self, key):
+        raise StudentError(f"{self.name} has no variable named {key}")
+
+
+def notebook_code(text: str) -> str:
+    """The code cells in order. Lines for Jupyter alone, such as %matplotlib, are dropped."""
+    out = []
+    for cell in json.loads(text)["cells"]:
+        source = cell.get("source", "")
+        source = "".join(source) if isinstance(source, list) else source
+        if cell.get("cell_type") != "code" or re.match(r"\s*%%(?!time\b|timeit\b|capture\b)", source):
+            continue
+        out.append(re.sub(r"(?m)^(\s*)[%!].*$", r"\1pass", source))
+    return "\n\n".join(out)
+
+
+def describe(error: BaseException, name: str) -> str:
+    """An error in the student's file, with its line."""
+    line = None
+    if isinstance(error, SyntaxError) and error.filename == name:
+        line, what = error.lineno, error.msg
+    else:
+        what = str(error)
+        for frame in traceback.extract_tb(error.__traceback__):
+            if frame.filename == name:
+                line = frame.lineno
+    where = f" at line {line}" if line and not name.endswith(".ipynb") else ""
+    return f"{name} stopped{where}: {type(error).__name__}" + (f": {what}" if what else "")
+
+
+class Checks:
+    """What the author's function is given."""
+
+    def __init__(self, ids: list[str], files: dict[str, list[str]], send):
+        self._ids, self._files, self._send = ids, files, send
+        self._done: set[str] = set()
+        self._ran: list[str] = []
+
+    def _report(self, id: str, passed: bool, note: str) -> bool:
+        if id not in self._ids:
+            raise LabError(f"it reports '{id}', which is not in the lab's list of checks")
+        if id in self._done:
+            raise LabError(f"it reports '{id}' twice")
+        self._done.add(id)
+        self._send(check=id, passed=passed, note="" if passed else str(note))
+        return passed
+
+    def that(self, id: str, ok, note: str = "") -> bool:
+        """Pass if *ok*. The note says what is wrong, and is shown only when it fails."""
+        return self._report(id, bool(ok), note)
+
+    def fraction(self, id: str, frac: float, note: str = "") -> float:
+        """Pass if *frac* is 1, and say how far it got if not."""
+        frac = min(1.0, max(0.0, float(frac)))
+        self._report(id, frac >= 1.0, f"{int(frac * 100)}% passed" + (f". {note}" if note else ""))
+        return frac
+
+    @contextmanager
+    def attempt(self, id: str):
+        """Pass if the block raises nothing. For calls into the student's code."""
+        try:
+            yield
+        except LabError:
+            raise
+        except Exception as e:
+            self._report(id, False, str(e) if isinstance(e, StudentError) else f"it raised {type(e).__name__}: {e}")
+        else:
+            self._report(id, True, "")
+
+    def note(self, message: str) -> None:
+        """Say something that is not a pass or a fail."""
+        self._send(note=str(message))
+
+    def run(self, path: str) -> Variables:
+        """Run a program of the student's, and return the variables it leaves."""
+        names = self._files.get(path, [path])
+        name = next((n for n in names if os.path.isfile(n)), None)
+        if name is None:
+            raise StudentError(f"{' or '.join(names)} was not found")
+        self._ran.append(name)
+        with open(name, "rb") as f:
+            source = f.read()
+        module = types.ModuleType("__main__")
+        module.__file__ = os.path.abspath(name)
+        module.__builtins__ = __builtins__
+        if name.endswith(".ipynb"):
+            module.display = print
+            try:
+                source = notebook_code(source.decode("utf-8-sig"))
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                raise StudentError(f"{name} is not a notebook that can be read") from e
+        sys.modules["__main__"] = module
+        sys.argv = [name]
+        began = time.monotonic()
+        try:
+            exec(compile(source, name, "exec"), module.__dict__)
+        except SystemExit as e:
+            if e.code not in (None, 0):
+                raise StudentError(f"{name} ended early, with exit code {e.code}") from e
+        except Exception as e:
+            raise StudentError(describe(e, name)) from e
+        self._send(ran=name, seconds=time.monotonic() - began)
+        return Variables(module.__dict__, name)
+
+
+def local_modules(folder: str, checks_file: str) -> list[str]:
+    """The student's own modules that the code imported."""
+    found = []
+    for module in list(sys.modules.values()):
+        path = getattr(module, "__file__", None)
+        if not isinstance(path, str) or not path.endswith(".py"):
+            continue
+        path = os.path.abspath(path)
+        rel = os.path.relpath(path, folder) if os.path.splitdrive(path)[0] == os.path.splitdrive(folder)[0] else ".."
+        if not rel.startswith("..") and "site-packages" not in rel and rel != os.path.normpath(checks_file):
+            found.append(rel.replace(os.sep, "/"))
+    return found
+
+
+def main(spec_file: str) -> None:
+    with open(spec_file, encoding="utf-8") as f:
+        spec = json.load(f)
+    folder = os.getcwd()
+    report = open(spec["report"], "a", encoding="utf-8")
+
+    def send(**line) -> None:
+        report.write(json.dumps(line) + "\n")
+        report.flush()                  # what was found before a crash still counts
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path[:] = [folder] + [p for p in sys.path if os.path.abspath(p or ".") not in (here, folder)]
+    sys.stdout = sys.stderr = tail = Tail()
+    checks = Checks(spec["ids"], spec["files"], send)
+    try:
+        module_spec = importlib.util.spec_from_file_location("_lab_checks", os.path.abspath(spec["src"]))
+        module = importlib.util.module_from_spec(module_spec)
+        try:
+            module_spec.loader.exec_module(module)
+        except ModuleNotFoundError as e:
+            raise StudentError(f"the checks need {e.name}, which is not installed") from e
+        function = getattr(module, spec["function"], None)
+        if function is None:
+            raise LabError(f"{spec['src']} has no function named {spec['function']}")
+        function(checks)
+    except StudentError as e:
+        send(stopped=str(e), printed=tail.text)
+    except LabError as e:
+        send(lab_error=str(e))
+    except Exception as e:
+        # Such as an array of the wrong shape, which the check did not expect.
+        send(stopped=f"this could not be checked: {type(e).__name__}: {e}", printed=tail.text)
+    send(done=True, sources=sorted({*checks._ran, *local_modules(folder, spec["src"])}))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

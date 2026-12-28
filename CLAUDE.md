@@ -635,6 +635,12 @@ its tests run on three systems, since only GitHub tells capitals apart. `check` 
 names with git's index, and not only the disk. Its commands for a lab are written once, in
 `lab_documents.student_commands`, for `RUBRIC.md` and `get_question`.
 
+**Parts and checks** (`plans/lab_checks.md`) are in the tool: `runner.py` runs the author's
+checks and the student's code in one new process, and imports nothing but the standard library,
+before the lab's folder is on the path; `parts.py` saves the outcome in `results/` and copies it
+to `results_final/`, which alone is submitted. The saved record has no time, user or folder, so
+the same outcome gives the same bytes. It is the student's file: evidence, never proof.
+
 **Skeletons and publishing.** `services/lab_skeleton.py` turns an annotated
 solution into the students' file: hwdesign's `labkit` markers, plus notebooks,
 whose outputs never survive. `lab_documents.given_bytes` is what students get, and

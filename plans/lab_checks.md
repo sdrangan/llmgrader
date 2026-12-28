@@ -233,6 +233,25 @@ those that the checks need.
 2. **The portal:** states, `<check ref>`, the prompt.
 3. **Publishing, the example, the guide pages and the skill.**
 
+## State of the steps
+
+**Step 1 is built,** as `llmgrader-lab` 0.2.0: `runner.py`, `parts.py` and additions to
+`rules.py`. It is not on PyPI until the tag `lab-tool-v0.2.0` is pushed. What it settled:
+
+- **A lab with parts has `"format": 2` in `lab.json`,** so that version 0.1.0 asks for an
+  upgrade and does not pass a lab it cannot check.
+- The checks and the student's code share one process, so a check can use any variable. The
+  process is new for each part, and is ended with all that it started when time runs out.
+- **Running one part leaves the other parts' results alone.** The code makes every plot on
+  each run, from other random numbers, so part 1 would go out of date whenever part 2 ran.
+  For the same reason, one result file cannot belong to two parts.
+- The record names files as they are submitted (`results_final/scatter.png`), and has the
+  student's own modules that the code imported. A README is not in it, since it is not run.
+- **A notebook's hash covers its cells only.** Saving it changes its outputs.
+- A note loses folders, the user's name and memory addresses, which differ between runs.
+- When a run did not make a plot, `copy_results` removes the older one and says so.
+- `start` writes the `.gitignore` if the lab has none, and refreshes `checks.py`.
+
 ## Left out: a build DAG
 
 hwdesign's labs use waveflow's `BuildDag`, which reruns only the steps that are out
