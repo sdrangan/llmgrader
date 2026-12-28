@@ -21,7 +21,7 @@ import shutil
 from pathlib import Path
 
 from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FALLBACK
-from llmgrader.services.grader import preferred_model_for
+from llmgrader.services.grader import GRADE_STAGES, preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
 from llmgrader.services.lab_rules import RuleError, parse_link
 from llmgrader.services import lab_submission
@@ -350,7 +350,7 @@ class APIController:
         # it, was unusable in the one mode meant for working without OAuth.
         return {
             "authenticated": user is not None,
-            "is_admin": bool(user and user.get("is_admin")) or self.is_dev_open_mode(),
+            "is_admin": self.is_admin_request(),
             "user": {
                 "email": user.get("email"),
                 "name": user.get("name"),
@@ -465,7 +465,37 @@ class APIController:
 
         print(f"Sent grader input {fn}")
 
-    def serialize_grade_job(self, job: dict, *, include_result: bool = False) -> dict:
+    def is_admin_request(self) -> bool:
+        """Whether whoever is asking may see what only an admin may."""
+        user = self.current_user()
+        return bool(user and user["is_admin"]) or self.is_dev_open_mode()
+
+    @staticmethod
+    def count_rubric_items(question_dict: dict, part_label: str) -> int:
+        """How many rubric items the prompt lists for *part_label*."""
+        return sum(
+            part_label == "all" or rubric.get("part", "all") in ("all", part_label)
+            for rubric in (question_dict.get("rubrics") or {}).values()
+        )
+
+    def note_grade_progress(self, job_id: str, **fields) -> None:
+        """Record what a running job is doing, for the next poll.
+
+        In memory only.  A job that has ended is left alone: a timed-out
+        request's stream can still be arriving.
+        """
+        with self.grade_job_lock:
+            job = self.grade_jobs.get(job_id)
+            if job and job["status"] == "running":
+                job.update(fields)
+
+    def serialize_grade_job(self, job: dict, *, include_result: bool = False,
+                            include_thinking: bool = False) -> dict:
+        """A job as the browser sees it.
+
+        ``include_thinking`` is for an admin's request only: the thinking can
+        quote the solution, the rubric and a lab's private documents.
+        """
         payload = {
             "job_id": job["job_id"],
             "status": job["status"],
@@ -482,12 +512,20 @@ class APIController:
             started_ts = job.get("started_at_ts") or job.get("created_at_ts")
             if started_ts is not None:
                 payload["elapsed_seconds"] = max(0, int(time.time() - started_ts))
+            stage, item = job.get("progress") or (None, 0)
+            if stage in GRADE_STAGES:
+                payload["progress"] = {"stage": stage}
+                if item:
+                    items = self.count_rubric_items(job["question_dict"], job["part_label"])
+                    payload["progress"].update(item=int(item), items=max(int(item), items))
         if job.get("error"):
             payload["error"] = job["error"]
         if job.get("file_problems"):
             payload["file_problems"] = job["file_problems"]
         if include_result and job.get("result"):
             payload.update(job["result"])
+        if include_thinking and job.get("thinking"):
+            payload["thinking"] = job["thinking"]
         return payload
 
     def mark_job_timed_out_locked(self, job: dict, *, message: str) -> None:
@@ -574,9 +612,15 @@ class APIController:
         # default course's, and the grade would be filed under it.
         grader = job["grader"]
         lab = {}
+        watch = {"on_progress": lambda stage, item:
+                 self.note_grade_progress(job_id, progress=(stage, item))}
+        if job["show_thinking"]:
+            watch["on_thinking"] = lambda text: self.note_grade_progress(job_id, thinking=text)
         try:
             if job["question_dict"].get("submission"):
+                self.note_grade_progress(job_id, progress=("files", 0))
                 lab["submission"] = self.fetch_lab_files(job_id, job)
+                self.note_grade_progress(job_id, progress=None)
                 with self.grade_job_lock:
                     expired = self.grade_jobs.get(job_id, {}).get("status") != "running"
                 if lab["submission"] is None or expired:
@@ -605,6 +649,7 @@ class APIController:
                 solution_images=job["solution_images"],
                 session_id=job["session_id"],
                 **lab,
+                **watch,
             )
         except Exception as exc:
             self.stop_grade_job(job_id, "error", "Grading job failed.", error=str(exc))
@@ -1063,6 +1108,7 @@ class APIController:
             # An explicitly chosen model always wins; preferred_model only sets
             # the default for a client that sent none.
             model = requested_model or preferred_model_for(qdata, qtag) or DEFAULT_MODEL_SIMPLE
+            show_thinking = self.is_admin_request()
             session_key = self.grade_job_session_key(session_id)
             with self.grade_job_lock:
                 self.expire_stale_active_jobs_locked()
@@ -1108,6 +1154,9 @@ class APIController:
                     "allow_missing": data.get("allow_missing") is True,
                     "session_id": session_id,
                     "tools": tools,
+                    # Decided once, here: for anyone else the thinking is never
+                    # requested, so the portal does not have it to leak.
+                    "show_thinking": show_thinking,
                 }
                 self.grade_jobs[job_id] = job
                 self.active_job_by_session[session_key] = job_id
@@ -1119,6 +1168,8 @@ class APIController:
 
         @course_bp.get("/grade/jobs/<job_id>")
         def grade_job_status(job_id):
+            # Asked again at every poll: a job id is all it takes to read one.
+            is_admin = self.is_admin_request()
             with self.grade_job_lock:
                 self.expire_stale_active_jobs_locked()
                 self.prune_old_grade_jobs_locked()
@@ -1131,7 +1182,8 @@ class APIController:
                     if deadline_ts is not None and time.time() > deadline_ts:
                         self.mark_job_timed_out_locked(job, message="Grading job timed out before completion.")
 
-                payload = self.serialize_grade_job(job, include_result=(job["status"] == "done"))
+                payload = self.serialize_grade_job(job, include_result=(job["status"] == "done"),
+                                                   include_thinking=is_admin)
 
             return jsonify(payload)
 

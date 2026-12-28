@@ -35,6 +35,13 @@ version. Read "Upgrading" for every version between yours and the new one.
   missing and prints the link to submit. `get_question` and `RUBRIC.md` give its
   commands, and the student guide has a page, Doing a Lab.
 - Example: `example_repo/labs/kde`.
+- **The question page says what the grader is doing.** With a Claude model, the
+  line under the answer goes from "Thinking" to "Writing the feedback" to
+  "Checking rubric item 2 of 5" as the reply is written, and a lab says when its
+  files are being read. An administrator also sees a summary of Claude's
+  thinking. It can quote the solution, so the portal does not request it for
+  anyone else, and never stores it. OpenAI models show "Thinking" throughout, as
+  before. Prompts, scores and timeouts are unchanged.
 
 ### Upgrading
 

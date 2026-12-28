@@ -417,15 +417,23 @@ def _build_message_content(task, ref_images, student_images):
     return text, [*ref_images, *student_images]
 
 
+#: What a grading job can say it is doing.  This and a rubric item's number are
+#: all that a student is told, so no text the model wrote can be among it.
+#: "files" is a lab's fetch, which the job itself reports.
+GRADE_STAGES = ("files", "thinking", "explanation", "feedback", "rubric")
+
+
 class ProviderTimeoutError(Exception):
     """A provider's SDK gave up waiting, whatever that SDK calls it."""
 
 
 def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
-                        student_images, supported_tools, rubric_ids=(), labeled_images=()):
+                        student_images, supported_tools, rubric_ids=(), labeled_images=(),
+                        on_progress=None, on_thinking=None):
     """Build the callable that grades one request through the Responses API.
 
-    ``rubric_ids`` is part of the interface callers share and is not used here.
+    ``rubric_ids``, ``on_progress`` and ``on_thinking`` are part of the
+    interface callers share and are not used here.
     """
     client = OpenAI(api_key=api_key)
     requested_tools = [tool for tool in (tools or []) if tool in supported_tools]
@@ -590,9 +598,40 @@ def claude_text(resp) -> str:
     return "".join(block.text for block in resp.content if block.type == "text")
 
 
+#: Errors that can arrive inside a stream, after its 200, for which the SDK
+#: would have retried an ordinary request.
+_CLAUDE_BUSY_ERRORS = {"api_error", "overloaded_error", "rate_limit_error", "timeout_error"}
+
+
+def claude_reply_progress(text: str, rubric_ids) -> tuple[str, int]:
+    """How far a partly written :data:`CLAUDE_REPLY_SCHEMA` reply has got.
+
+    Returns ``(stage, item)``, a stage of :data:`GRADE_STAGES` and the number
+    of the rubric item being written.  Nothing the model wrote is returned,
+    since a student sees this.  A key is told from the same words inside a
+    string by its quotes, which would be escaped there.
+    """
+    rubric = re.search(r'(?<!\\)"rubric_eval"\s*:', text)
+    if rubric:
+        ids = re.findall(r'(?<!\\)"id"\s*:\s*"([^"]*)"', text[rubric.end():])
+        item = len({i for i in ids if i in rubric_ids})
+        if item:
+            return "rubric", item
+    if re.search(r'(?<!\\)"feedback"\s*:', text):
+        return "feedback", 0
+    return "explanation", 0
+
+
 def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
-                           student_images, supported_tools, rubric_ids=(), labeled_images=()):
-    """Build the callable that grades one request through Claude's Messages API."""
+                           student_images, supported_tools, rubric_ids=(), labeled_images=(),
+                           on_progress=None, on_thinking=None):
+    """Build the callable that grades one request through Claude's Messages API.
+
+    The reply is streamed, so that ``on_progress(stage, item)`` can follow it.
+    ``on_thinking(text)`` gets all of Claude's summarized thinking so far.  The
+    summary is asked for only when ``on_thinking`` is given; otherwise Claude
+    sends none.  Asking changes neither the grade nor the bill.
+    """
     # Imported here so that an environment without the package still grades
     # with OpenAI.
     import anthropic
@@ -604,7 +643,20 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
 
     # One retry, for a busy server.  The SDK's default of two also retries
     # timeouts, and would keep making paid calls after grade() has given up.
-    client = anthropic.Anthropic(api_key=api_key, max_retries=1)
+    #
+    # A streamed read timeout starts again at every event, so ``timeout`` is
+    # also held to from when each request was sent, as it was for a reply that
+    # came all at once.  The hook sees the SDK's own retries too.
+    requests = {"count": 0, "sent": time.monotonic()}
+
+    def note_request(_request):
+        requests.update(count=requests["count"] + 1, sent=time.monotonic())
+
+    client = anthropic.Anthropic(
+        api_key=api_key,
+        max_retries=1,
+        http_client=anthropic.DefaultHttpxClient(event_hooks={"request": [note_request]}),
+    )
 
     content = claude_content(*_build_message_content(task, ref_images, student_images))
     for label, data_uri in labeled_images:
@@ -615,15 +667,64 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
     if spec is not None and spec.effort is not None:
         output_config["effort"] = spec.effort
 
+    request = {
+        "model": model,
+        "max_tokens": CLAUDE_MAX_TOKENS,
+        "messages": [{"role": "user", "content": content}],
+        "output_config": output_config,
+        "timeout": timeout,
+    }
+    if on_thinking is not None:
+        # "adaptive" is what these models do when the field is left out.
+        request["thinking"] = {"type": "adaptive", "display": "summarized"}
+
+    def stream_reply(max_retries):
+        """One streamed reply, as a whole message."""
+        text = thinking = ""
+        progress = None
+
+        def report(stage, item=0):
+            nonlocal progress
+            if on_progress is not None and progress != (stage, item):
+                progress = (stage, item)
+                on_progress(stage, item)
+
+        report("thinking")
+        if on_thinking is not None:
+            on_thinking("")
+        with client.with_options(max_retries=max_retries).messages.stream(**request) as stream:
+            for event in stream:
+                if time.monotonic() - requests["sent"] > timeout:
+                    raise ProviderTimeoutError(f"No whole reply after {timeout:g}s.")
+                if event.type == "content_block_start":
+                    if event.content_block.type == "thinking" and thinking:
+                        thinking += "\n\n"
+                elif event.type == "content_block_delta":
+                    if event.delta.type == "thinking_delta" and event.delta.thinking:
+                        thinking += event.delta.thinking
+                        if on_thinking is not None:
+                            on_thinking(thinking)
+                    elif event.delta.type == "text_delta" and on_progress is not None:
+                        text += event.delta.text
+                        report(*claude_reply_progress(text, rubric_ids))
+            return stream.get_final_message()
+
+    def is_retryable(exc):
+        if isinstance(exc, anthropic.APIStatusError):
+            return exc.status_code == 200 and exc.type in _CLAUDE_BUSY_ERRORS
+        return True
+
     def call_claude():
         try:
-            resp = client.messages.create(
-                model=model,
-                max_tokens=CLAUDE_MAX_TOKENS,
-                messages=[{"role": "user", "content": content}],
-                output_config=output_config,
-                timeout=timeout,
-            )
+            try:
+                resp = stream_reply(max_retries=1)
+            except (ProviderTimeoutError, anthropic.APIConnectionError,
+                    anthropic.APIStatusError) as exc:
+                # The SDK retries only until a reply starts, and most of the
+                # wait is after that.  Never more than two requests in all.
+                if requests["count"] > 1 or not is_retryable(exc):
+                    raise
+                resp = stream_reply(max_retries=0)
         except anthropic.APITimeoutError as exc:
             raise ProviderTimeoutError(str(exc)) from exc
 
@@ -1640,7 +1741,7 @@ class Grader:
         )
 
 
-    def _make_llm_caller(self, provider, model, api_key, task, timeout, tools=None, solution_images=None, ref_solution_images=None, rubric_ids=(), labeled_images=()):
+    def _make_llm_caller(self, provider, model, api_key, task, timeout, tools=None, solution_images=None, ref_solution_images=None, rubric_ids=(), labeled_images=(), on_progress=None, on_thinking=None):
         """
         Creates a function that calls the specified LLM provider with the given parameters.
 
@@ -1670,6 +1771,8 @@ class Grader:
         labeled_images: list[tuple[str, str]]
             A lab's images, as (label, data URI), sent last, each directly after
             its label.
+        on_progress, on_thinking: callable | None
+            See :meth:`grade`.
 
         Returns
         -------
@@ -1705,6 +1808,8 @@ class Grader:
             supported_tools=self.SUPPORTED_TOOLS,
             rubric_ids=rubric_ids,
             **({"labeled_images": labeled_images} if labeled_images else {}),
+            **({"on_progress": on_progress} if on_progress else {}),
+            **({"on_thinking": on_thinking} if on_thinking else {}),
         )
 
     def get_admin_key(self, model: str) -> tuple[str | None, str | None]:
@@ -1820,7 +1925,9 @@ class Grader:
             timeout: float = 20.,
             solution_images: list[str] | None = None,
             session_id: str | None = None,
-            submission=None) -> GradeResult:
+            submission=None,
+            on_progress=None,
+            on_thinking=None) -> GradeResult:
         """
         Grades a student's solution with the requested model.
         
@@ -1854,6 +1961,15 @@ class Grader:
         submission: Submission | None
             The files of a lab (services/lab_submission.py), which a question
             with a <submission> needs; student_soln is then their link.
+        on_progress: callable | None
+            Called on a worker thread as ``on_progress(stage, item)`` while
+            Claude replies, with a stage of GRADE_STAGES.  Safe
+            to show a student.  OpenAI models report nothing.
+        on_thinking: callable | None
+            Called as ``on_thinking(text)`` with Claude's summarized thinking
+            so far.  **It can quote the solution, the rubric and a lab's
+            private documents**: pass it only for an admin, and do not store
+            the text.  Without it, the thinking is never requested.
 
         Returns
         -------
@@ -1955,6 +2071,8 @@ class Grader:
                     ref_solution_images=question_dict.get("solution_images", []),
                     rubric_ids=set(rubrics or {}),
                     **({"labeled_images": labeled_images} if labeled_images else {}),
+                    **({"on_progress": on_progress} if on_progress else {}),
+                    **({"on_thinking": on_thinking} if on_thinking else {}),
                 )
             except Exception as e:
                 detail = f"Failed to initialize LLM client: {e}"

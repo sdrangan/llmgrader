@@ -2,16 +2,18 @@
 
 import json
 import sqlite3
-import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
+from fake_claude import FakeClaude
+from fake_claude import grade_reply as reply
+from fake_claude import rubric_entry as entry
 from llmgrader.services.grader import (
     API_KEY_WALKTHROUGH_TOKEN,
     CLAUDE_REPLY_SCHEMA,
+    GRADE_STAGES,
     Grader,
     GraderRawResult,
     _build_message_content,
@@ -37,57 +39,6 @@ QUESTION = {
 }
 
 
-def entry(rubric_id, points):
-    return {"id": rubric_id, "evidence": "seen", "point_awarded": points, "result": None}
-
-
-def reply(**overrides) -> dict:
-    return {
-        "full_explanation": "why", "feedback": "good", "result": None, "points": 5,
-        "point_parts": None, "result_parts": None,
-        "rubric_eval": [entry("setup", 2), entry("final", 1)], **overrides,
-    }
-
-
-class FakeClaude:
-    def __init__(self) -> None:
-        self.requests: list[tuple[dict, dict]] = []
-        self.stop_reason = "end_turn"
-        self.delay = 0.0
-        self.text = json.dumps(reply())
-        fake = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def log_message(self, *args):
-                pass
-
-            def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                fake.requests.append((dict(self.headers), body))
-                time.sleep(fake.delay)
-                data = json.dumps({
-                    "id": "msg", "type": "message", "role": "assistant", "model": body["model"],
-                    "content": [
-                        {"type": "thinking", "thinking": "", "signature": "x"},
-                        {"type": "text", "text": fake.text},
-                    ],
-                    "stop_reason": fake.stop_reason, "stop_sequence": None,
-                    "usage": {"input_tokens": 100, "output_tokens": 40},
-                }).encode()
-                try:
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/json")
-                    self.send_header("Content-Length", str(len(data)))
-                    self.end_headers()
-                    self.wfile.write(data)
-                except OSError:
-                    pass  # the client timed out
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.server.server_port}"
-
-
 @pytest.fixture()
 def claude(monkeypatch):
     fake = FakeClaude()
@@ -95,8 +46,7 @@ def claude(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "server-key")
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "server-token")
     yield fake
-    fake.server.shutdown()
-    fake.server.server_close()
+    fake.close()
 
 
 @pytest.fixture()
@@ -130,7 +80,7 @@ def test_a_grade_comes_back_scored_from_the_rubric(claude, grader, model) -> Non
     assert body["output_config"] == {
         "format": {"type": "json_schema", "schema": CLAUDE_REPLY_SCHEMA}, "effort": "medium",
     }
-    assert set(body) == {"model", "max_tokens", "messages", "output_config"}
+    assert set(body) == {"model", "max_tokens", "messages", "output_config", "stream"}
 
 
 def test_the_prompt_and_images_are_the_shared_builders(claude, grader) -> None:
@@ -195,6 +145,76 @@ def test_a_timeout_is_recorded_as_one(claude, grader) -> None:
     assert "too long" in grade["feedback"]
     assert last_row(grader)["timed_out"] == 1
     assert len(claude.requests) == 2  # one retry, not the SDK's default of two
+
+
+def test_the_timeout_is_for_the_whole_reply(claude, grader) -> None:
+    """Events that keep arriving must not extend it, as they do the SDK's."""
+    claude.think_seconds = 3.0
+
+    started = time.monotonic()
+    grade = grader.grade(QUESTION, "answer", model=HAIKU, api_key="k", timeout=0.3)
+
+    assert time.monotonic() - started < 2.0
+    assert "too long" in grade["feedback"]
+    assert last_row(grader)["timed_out"] == 1
+    assert len(claude.requests) == 2
+
+
+@pytest.mark.parametrize("errors, calls, result", [
+    (["overloaded_error"], 2, "partial"),
+    (["overloaded_error", "overloaded_error"], 2, "error"),
+    (["invalid_request_error"], 1, "error"),
+])
+def test_an_error_inside_the_stream_is_retried_once_if_it_can_help(
+        claude, grader, errors, calls, result) -> None:
+    claude.stream_errors = errors
+
+    grade = grader.grade(QUESTION, "answer", model=HAIKU, api_key="k")
+
+    assert (grade["result"], len(claude.requests)) == (result, calls)
+
+
+# -- following the reply -----------------------------------------------------
+
+
+def test_progress_is_a_stage_and_a_rubric_item(claude, grader) -> None:
+    claude.text = json.dumps(reply(
+        full_explanation='It says "feedback": and "id": "final" here.',
+        rubric_eval=[entry("setup", 2), entry("made_up", 1), entry("final", 1)]))
+    seen = []
+
+    grader.grade(QUESTION, "answer", model=HAIKU, api_key="k",
+                 on_progress=lambda *step: seen.append(step))
+
+    assert seen == [("thinking", 0), ("explanation", 0), ("feedback", 0),
+                    ("rubric", 1), ("rubric", 2)]
+    assert {stage for stage, _ in seen} <= set(GRADE_STAGES)
+
+
+def test_thinking_is_requested_only_for_someone_who_may_see_it(claude, grader) -> None:
+    claude.thinking = ["first", "second"]
+    seen = []
+
+    plain = grader.grade(QUESTION, "answer", model=HAIKU, api_key="k")
+    watched = grader.grade(QUESTION, "answer", model=HAIKU, api_key="k", on_thinking=seen.append)
+
+    (_, first), (_, second) = claude.requests
+    assert "thinking" not in first
+    assert second.pop("thinking") == {"type": "adaptive", "display": "summarized"}
+    assert first == second, "watching must not change what is graded"
+    assert plain == watched
+    assert seen[-1] == "first\n\nsecond"
+    assert "second" not in json.dumps(last_row(grader))
+
+
+def test_a_retry_starts_the_thinking_again(claude, grader) -> None:
+    claude.thinking = ["first", "second"]
+    claude.stream_errors = ["overloaded_error"]
+    seen = []
+
+    grader.grade(QUESTION, "answer", model=HAIKU, api_key="k", on_thinking=seen.append)
+
+    assert seen[-1] == "first\n\nsecond" and seen.count("") == 2
 
 
 @pytest.mark.parametrize("api_key", [None, "k"])
