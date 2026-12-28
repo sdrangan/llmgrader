@@ -1,6 +1,6 @@
 # Plan: labs in parts, with the author's own checks
 
-**Status: proposed (2026-12-28).** It comes after `lab_documents.md`, steps 1 to 4,
+**Status: built (2026-12-28), not yet graded with a model.** See "State of the steps". It comes after `lab_documents.md`, steps 1 to 4,
 and changes none of them for a lab that does not use it.
 
 Two needs:
@@ -264,6 +264,22 @@ those that the checks need.
   results are stale goes to the student, and not to the model.
 - **Missing results cost no points by themselves.** The model is told so.
 - The build copies `checks.py` into the package, so a new version makes old results stale.
+
+**Step 3 is built:** `llmgrader_publish_lab`, the KDE lab in three parts, the guide, the
+student page and the skill. What it settled:
+
+- **`--dry-run` and `--check` do not run the checks.** An agent may use both without
+  asking, and must not run code that way. Publishing runs them, and `--run-checks` only
+  tries them. `--python` names the environment that has the lab's packages.
+- Publishing also stops if the solution does not make a file that students must submit.
+- `example_repo/labs/kde/tests/make_results.py` makes the submissions' results, since a
+  change to `checks.py` puts all of them out of date.
+- `wrong-method` now shows an honest plot, whose best width is the smallest one tried. Its
+  old plot could only come from other code, and the hash would give it away.
+- **The checks failed none of 120 right answers** with different seeds.
+
+Not done: grading the 14 cases of `kde_tests.xml` with a model, which costs money, and
+updating the example submissions in `llmgrader-lab-test`, which have the old layout.
 
 ## Left out: a build DAG
 

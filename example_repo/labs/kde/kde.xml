@@ -4,7 +4,11 @@
      minutes, and it uses every feature.  The student gives a link to a public
      repository.  <submission> says where each file must be in it, <documents>
      lists the reference files, and the rubric points to both.  Students start
-     from a skeleton of soln/lab.py: llmgrader_publish_lab makes it. -->
+     from a skeleton of soln/lab.py: llmgrader_publish_lab makes it.
+
+     Each question is a part of the lab, which students can submit by itself
+     (plans/lab_checks.md).  <checks> names a function of checks.py, which
+     llmgrader_lab runs on the student's computer. -->
 
 <unit id="kde" title="Lab: Density Estimation" version="1.0">
 
@@ -30,69 +34,106 @@
         <ignore>tests/</ignore>
     </documents>
 
-    <question qtag="Density estimation" preferred_model="standard">
+    <question qtag="Points" preferred_model="standard">
         <question_text><![CDATA[
-        <p>Draw 1000 points in the plane, and estimate their density. Use 500 of them to fit, and keep 500 for part (c). Each point comes from one of two Gaussian clusters:</p>
+        <p>This lab estimates the density of points in the plane. In this part, you make the points.</p>
+        <p>Draw 1000 points. Each comes from one of two Gaussian clusters:</p>
         <ul>
             <li>With probability 0.6: mean \((-1.5, 0)\), covariance \(\begin{bmatrix}0.6&0.4\\0.4&0.5\end{bmatrix}\)</li>
             <li>With probability 0.4: mean \((1.5, 1)\), covariance \(\begin{bmatrix}0.2&0\\0&0.2\end{bmatrix}\)</li>
         </ul>
-        <ol type="a">
-            <li>Draw the points, and show the 500 that you fit in a scatter plot.</li>
-            <li>Fit a 2D Gaussian kernel density estimate. Plot it for kernel widths (standard deviations) 0.1, 0.25 and 1.5.</li>
-            <li>Choose the best width, using points that were not used in the fit. Plot your score against the width, and say in two or three sentences what goes wrong when the width is too small and too large.</li>
-        </ol>
-        <p>The lab's folder has a <code>lab.py</code> to start from, with a <code>TODO</code> at each part that you write. It uses scikit-learn's <code>KernelDensity</code>. You may also write your own from scratch, with any library. Submit a link to the folder in your public GitHub repository.</p>
+        <p>Keep 500 of them in <code>Xtr</code>, with one point in each row, to fit in the next part. The other 500 are for the last part. Show the points of <code>Xtr</code> in a scatter plot.</p>
+        <p>The lab's folder has a <code>lab.py</code> to start from, with a <code>TODO</code> at each part that you write. You may also write your own from scratch, with any library, if you keep the variable names in the questions: the lab's checks look for them. Submit a link to the folder in your public GitHub repository.</p>
         ]]></question_text>
 
-        <!-- The files that the portal fetches from the student's folder. -->
         <submission type="github">
-            <file id="readme" path="README.md">How to run it, and the answer to part (c)</file>
             <file id="code" path="lab.py" alt="lab.ipynb">All of the code</file>
-            <file id="scatter" path="plots/scatter.png">The points</file>
-            <file id="kde" path="plots/kde.png">The KDE at three widths, with each width labeled</file>
-            <file id="width" path="plots/width.png">Score against width</file>
+            <file id="scatter" path="results_final/scatter.png">The points</file>
         </submission>
 
+        <checks src="checks.py" function="points">
+            <check id="n-points">Xtr has 500 points</check>
+            <check id="cluster-sizes">About 60% of the points are in the left cluster</check>
+            <check id="cluster-shape">The left cluster is tilted</check>
+        </checks>
+
         <solution mcp="tutor"><![CDATA[
-        <p><b>(a)</b> First pick a cluster for each point, then draw from that Gaussian. The left cluster is tilted, because its covariance has 0.4 off the diagonal. See <doc ref="ref-scatter"/>.</p>
-        <p><b>(b)</b> Put a Gaussian of standard deviation \(h\) on every point, and average. See <doc ref="ref-kde"/>.</p>
-        <p><b>(c)</b> Fit on one set of points and score another. The best width is about 0.2, as in <doc ref="ref-width"/>. Too small, and the estimate follows single points. Too large, and the clusters blur into one.</p>
+        <p>First pick a cluster for each point, then draw from that Gaussian. The left cluster is tilted, because its covariance has 0.4 off the diagonal. See <doc ref="ref-scatter"/>.</p>
         ]]></solution>
 
         <partial_credit>true</partial_credit>
         <required>false</required>
         <parts>
-            <part><part_label>a</part_label><points>3</points></part>
-            <part><part_label>b</part_label><points>4</points></part>
-            <part><part_label>c</part_label><points>3</points></part>
+            <part><part_label>all</part_label><points>3</points></part>
         </parts>
         <rubrics>
             <!-- Each item has the same shape, so that a student and the grader read it the same way: which file settles it,
                  what earns each number of points, and what is not judged. The label names what earns the points. -->
-            <item id="points_code" part="a" point_adjustment="+2">
+            <item id="points_code" point_adjustment="+2">
                 <display_text>The code draws each point from the two clusters given</display_text>
                 <condition>Judge <file ref="code"/>.
                     - 2 points: it uses the probabilities 0.6 and 0.4, and both means and covariances of the question.
                     - 1 point: exactly one of these is wrong, such as a missing correlation or swapped probabilities.
                     - 0 points: two or more are wrong.
-                    - Also right: a fixed number of points from each, in that ratio.</condition>
+                    - Also right: a fixed number of points from each, in that ratio.
+                    - <check ref="cluster-sizes"/> and <check ref="cluster-shape"/> are evidence, but the code decides.</condition>
             </item>
-            <item id="points_plot" part="a" point_adjustment="+1">
+            <item id="points_plot" point_adjustment="+1">
                 <display_text>The scatter plot shows a tilted cluster on the left and a round one on the right</display_text>
                 <condition>Judge <file ref="scatter"/>, and not the code. Compare it with <doc ref="ref-scatter"/>.
                     - 1 point: the left cluster is long and rises to the right, and the right cluster is round.
                     - 0 points: either one has another shape or is in another place.
                     - Not judged: the points themselves, how many are in each cluster, colors, markers and axis limits.</condition>
             </item>
-            <item id="kde_code" part="b" point_adjustment="+2">
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+
+        <grading_notes><![CDATA[
+        - Every student has a different seed, so compare the plots by shape and not by point.
+        - Use <doc ref="ref-code"/> to suggest a fix, but do not quote it.
+        - Students start from a lab.py with parts to fill in. One who rewrote it from scratch, with other names or another library, loses nothing for that.
+        - All three parts of the lab are in one program. Judge only this part, and ignore what is missing or wrong in the others.
+        - If a plot does not match what the code would draw, say so in the feedback.
+        - If a file is missing, name it and its path, and award 0 for the items that need it.
+        ]]></grading_notes>
+    </question>
+
+    <question qtag="Density" preferred_model="standard">
+        <question_text><![CDATA[
+        <p>Fit a 2D Gaussian kernel density estimate to the 500 points of <code>Xtr</code>, for kernel widths (standard deviations) 0.1, 0.25 and 1.5. Plot the three densities, and label each with its width.</p>
+        <p>Evaluate them on a regular grid that covers the points. Keep the grid in <code>G</code>, with one grid point in each row, and the three densities in the list <code>density</code>, in the order of the widths. The starting file uses scikit-learn's <code>KernelDensity</code>.</p>
+        ]]></question_text>
+
+        <submission type="github">
+            <file id="code" path="lab.py" alt="lab.ipynb">All of the code</file>
+            <file id="kde" path="results_final/kde.png">The KDE at three widths, with each width labeled</file>
+        </submission>
+
+        <checks src="checks.py" function="density">
+            <check id="one-per-width">There are three densities, on the points of the grid</check>
+            <check id="sums-to-one">Each density adds up to 1 over the plane</check>
+            <check id="width-is-std">The width is the standard deviation of the kernel</check>
+        </checks>
+
+        <solution mcp="tutor"><![CDATA[
+        <p>Put a Gaussian of standard deviation \(h\) on every point, and average. See <doc ref="ref-kde"/>.</p>
+        ]]></solution>
+
+        <partial_credit>true</partial_credit>
+        <required>false</required>
+        <parts>
+            <part><part_label>all</part_label><points>4</points></part>
+        </parts>
+        <rubrics>
+            <item id="kde_code" point_adjustment="+2">
                 <display_text>The code computes a Gaussian KDE whose standard deviation is the width asked for</display_text>
                 <condition>Judge <file ref="code"/>.
                     - 2 points: each kernel is a round Gaussian with a standard deviation equal to the width. Any library is fine, and so is a hand-written sum.
                     - 1 point: it is a Gaussian KDE, but the width means something else, such as SciPy's bw_method, which multiplies the spread of the data.
-                    - 0 points: it is not a Gaussian KDE, or it uses one width for all three plots.</condition>
+                    - 0 points: it is not a Gaussian KDE, or it computes the density for one width only.
+                    - <check ref="width-is-std"/> is evidence, but the code decides.</condition>
             </item>
-            <item id="kde_plot" part="b" point_adjustment="+2">
+            <item id="kde_plot" point_adjustment="+2">
                 <display_text>The three plots are labeled, and go from spiky, to two smooth clusters, to one wide blob</display_text>
                 <condition>Judge <file ref="kde"/>, and not what the code should draw. Compare it with <doc ref="ref-kde"/>.
                     - 2 points: each plot is labeled with its width. Width 0.1 has many small spikes, 0.25 has two smooth clusters, and 1.5 has one wide blob.
@@ -100,14 +141,57 @@
                     - 0 points: two or more plots do not look like this, or the file is missing.
                     - Not judged: the height of the peaks, the outline of the wide blob, and whether contours, colors or 3D surfaces are used. A width used wrongly in the code loses its point for the code, and not here again.</condition>
             </item>
-            <item id="width_method" part="c" point_adjustment="+2">
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+
+        <grading_notes><![CDATA[
+        - Compare numbers with the ranges in <doc ref="ref-results"/>, not with single values. Every student has a different seed.
+        - Use <doc ref="ref-code"/> to suggest a fix, but do not quote it.
+        - Students start from a lab.py with parts to fill in. One who rewrote it from scratch, with other names or another library, loses nothing for that.
+        - All three parts of the lab are in one program. Judge only this part, and ignore what is missing or wrong in the others.
+        - If a plot does not match what the code would draw, say so in the feedback.
+        - If a file is missing, name it and its path, and award 0 for the items that need it.
+        ]]></grading_notes>
+    </question>
+
+    <question qtag="Best width" preferred_model="standard">
+        <question_text><![CDATA[
+        <p>Choose the best kernel width, using points that were not used in the fit. Try a range of widths, <code>htest</code>, and score each with the average log-likelihood per point, <code>loglike</code>. Set <code>hbest</code> to the best width.</p>
+        <p>Plot the score against the width. In the README, say in two or three sentences what goes wrong when the width is too small and too large.</p>
+        ]]></question_text>
+
+        <submission type="github">
+            <file id="readme" path="README.md">How to run it, and what goes wrong at small and large widths</file>
+            <file id="code" path="lab.py" alt="lab.ipynb">All of the code</file>
+            <file id="width" path="results_final/width.png">Score against width</file>
+        </submission>
+
+        <checks src="checks.py" function="width">
+            <check id="one-score-per-width">Every width has a score</check>
+            <check id="best-has-top-score">The best width has the top score</check>
+            <check id="best-is-inside">The best width is not the smallest or the largest one tried</check>
+            <check id="score-per-point">The score is an average for each point</check>
+        </checks>
+
+        <solution mcp="tutor"><![CDATA[
+        <p>Fit on one set of points and score another. The best width is about 0.2, as in <doc ref="ref-width"/>. Too small, and the estimate follows single points. Too large, and the clusters blur into one.</p>
+        ]]></solution>
+
+        <partial_credit>true</partial_credit>
+        <required>false</required>
+        <parts>
+            <part><part_label>all</part_label><points>3</points></part>
+        </parts>
+        <rubrics>
+            <item id="width_method" point_adjustment="+2">
                 <display_text>The width is scored on points that were not used in the fit</display_text>
                 <condition>Judge <file ref="code"/>, and then <file ref="width"/>.
                     - 2 points: the code fits on one set of points and scores another, or uses cross-validation, and the plot shows the score against the width.
                     - 1 point: the code does this, but the plot is missing or shows something else.
-                    - 0 points: the code scores the points used in the fit. This holds even if the plot and the README show a reasonable width.</condition>
+                    - 0 points: the code scores the points used in the fit. This holds even if the plot and the README show a reasonable width.
+                    - <check ref="best-is-inside"/> is evidence, but the code decides.</condition>
             </item>
-            <item id="width_explained" part="c" point_adjustment="+1">
+            <item id="width_explained" point_adjustment="+1">
                 <display_text>The README says what goes wrong at small widths and at large widths</display_text>
                 <condition>Judge <file ref="readme"/>.
                     - 1 point: it says both that a small width follows single points, and that a large width blurs the clusters together. Other words are fine.
@@ -120,6 +204,7 @@
         - Compare numbers with the ranges in <doc ref="ref-results"/>, not with single values. Every student has a different seed.
         - Use <doc ref="ref-code"/> to suggest a fix, but do not quote it.
         - Students start from a lab.py with parts to fill in. One who rewrote it from scratch, with other names or another library, loses nothing for that.
+        - All three parts of the lab are in one program. Judge only this part, and ignore what is missing or wrong in the others.
         - If a plot does not match what the code would draw, say so in the feedback.
         - If a file is missing, name it and its path, and award 0 for the items that need it.
         ]]></grading_notes>

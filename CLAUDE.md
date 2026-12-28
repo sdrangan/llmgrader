@@ -66,6 +66,8 @@ llmgrader_validate units/unit02_fsm/prob/fsm.xml
 
 # Write a lab's starting files, rubric and open images into the public repo (free; run in the solutions repo)
 llmgrader_publish_lab labs/kde --dry-run     # or --check; --public ../course without an MCP config
+llmgrader_publish_lab labs/kde --run-checks  # try the lab's own checks: runs the solution (--python for its environment)
+python example_repo/labs/kde/tests/make_results.py    # after a change to that lab's checks.py or submissions
 
 # Validate, build and upload a course to its portal, and read the version back
 # (run in the solutions repo; the token comes from LLMGRADER_UPLOAD_TOKEN only)
@@ -654,6 +656,9 @@ checks it before it writes a byte: every file in the lab's folder is settled, no
 marker is left, and no line of a solution block is in any output. It never
 publishes `<solution>`, `<grading_notes>` or an item's `<notes>`. A document that
 only students need (`_graded_documents` leaves it out) is not packaged.
+A lab with `<checks>` is published only if they pass on the solution and not all on the
+starting files, which needs `llmgrader-lab`. **`--dry-run` and `--check` must never run a
+lab's code:** they are in `FREE_COMMANDS`, which an agent runs without asking.
 
 ### Practice grading in the MCP
 

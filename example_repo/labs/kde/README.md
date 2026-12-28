@@ -4,27 +4,29 @@ A small lab for testing and for learning the format. See `plans/lab_documents.md
 
 | Path | What it is |
 |---|---|
-| `kde.xml` | The lab: question, reference documents, files to submit, rubric |
-| `soln/lab.py` | Reference program, with the parts that students write marked. To make `plots/`: `python soln/lab.py` |
-| `plots/`, `results.md` | Expected plots and numbers |
-| `students/` | Eight submissions, laid out as a student's repository folder would be |
+| `kde.xml` | The lab: three questions, one for each part, with files to submit, checks and rubric. Also the reference documents |
+| `checks.py` | What `llmgrader_lab check` tests on the student's computer |
+| `soln/lab.py` | Reference program, with the parts that students write marked. It writes `results/` |
+| `plots/`, `results.md` | Expected plots, copied from `results/`, and expected numbers |
+| `students/` | Eleven submissions, laid out as a student's repository folder would be |
 | `tests/kde_tests.xml` | The score each one should get |
+| `tests/make_results.py` | Makes each submission's `results_final/`. Run it after a change to `checks.py` |
 
 `llmgrader_publish_lab labs/kde --public <public repository> --dry-run`, run in `example_repo/`, lists what
-students would get: a `lab.py` with those parts taken out, the rubric, and the two `open` plots.
+students would get: a `lab.py` with those parts taken out, the checks, the rubric, and the two `open` plots.
 
 Do not write what is wrong with a submission inside its folder: the grader would read it.
 
-| Submission | In [the test repository](https://github.com/sdrangan/llmgrader-lab-test) | Score | What catches the mistake |
-|---|---|---|---|
-| `good` | `student-a` | 10 | |
-| `wrong-points` | `student-b` | 8 | Comparing with the question and the reference plot |
-| `stale-plot` | `student-c` | 8 | **Looking at the plot.** The code is right |
-| `wrong-method` | `student-d` | 8 | **Reading the code.** The plot and text look right |
-| `missing-plot` | `student-e` | 8 | Checking that the file is there |
-| `from-starter` | | 9 | Reading the explanation: it covers only one of two cases |
-| `notebook` | | 9 | Reading the code: SciPy's `bw_method` is not the width |
-| `cross-validation` | | 9 | **Reading the code closely.** One comparison is the wrong way around |
-
-The last three are in styles closer to what students write: the starting `lab.py` filled in, a notebook, and a
-program with classes, 3D plots and cross-validation.
+| Submission | Part | Score | The checks | What catches the mistake |
+|---|---|---|---|---|
+| `good` | all | 3, 4, 3 | pass | |
+| `wrong-points` | Points | 1 of 3 | fail | The checks, and comparing with the question |
+| `wrong-method` | Best width | 1 of 3 | fail | **Reading the code** says why the smallest width wins |
+| `notebook` | Density | 3 of 4 | fail | SciPy's `bw_method` is not the width |
+| `cross-validation` | Points | 2 of 3 | fail | One comparison in the code is the wrong way around |
+| `wrong-plot` | Density | 2 of 4 | **pass** | **Looking at the plot.** The numbers are right |
+| `stale-plot` | Density | 2 of 4 | out of date | The plot is not the one that the run made |
+| `missing-plot` | Density | 2 of 4 | out of date | Checking that the file is there |
+| `stale-results` | Points | 2 of 3 | out of date | The code changed after the run |
+| `edited-results` | Points | 1 of 3 | **say they pass** | Believing the code, and not the results file |
+| `from-starter` | Best width | 2 of 3 | pass | Reading the explanation: it covers only one of two cases |

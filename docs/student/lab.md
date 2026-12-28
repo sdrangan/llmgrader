@@ -70,6 +70,8 @@ on the portal. It is an estimate, and only the portal's score counts.
 
 ## 3. Commit, push and check
 
+If the lab has [checks that run your code](#a-lab-with-checks), do those first.
+
 ```bash
 git add labs/kde
 git commit -m "KDE lab"
@@ -100,7 +102,49 @@ Paste this link into the portal:
 ```
 
 A line that starts with `[FIX]` says what is wrong and what to do. `check` does not
-look at whether your answers are right.
+look at whether your answers are right, unless the lab has checks of its own.
+
+## A lab with checks
+
+Some labs come in parts, with checks that run your code and tell you early what is
+wrong. Your code writes its plots to `results/`. Run the checks as often as you like:
+
+```bash
+llmgrader_lab check labs/kde --part 1
+```
+
+```
+Part 1: Points
+  [ok]  lab.py ran in 2.1 s
+  [ok]  results/scatter.png
+  [ok]  n-points: Xtr has 500 points
+  [FIX] cluster-shape: the left cluster should be tilted. Its x and y have a
+        correlation of 0.03, and about 0.7 is expected
+```
+
+You don't have to write part 2 first. If your code stops there, part 1 is checked with
+what it had done by then.
+
+**`results/` is yours to play with. `results_final/` is what you submit.** When you want
+to keep a run, copy it, and then commit and push:
+
+```bash
+llmgrader_lab copy_results labs/kde --part 1
+git add labs/kde
+git commit -m "KDE part 1"
+git push
+llmgrader_lab check labs/kde --part 1 --submit
+```
+
+The last command says whether all is there, and prints the link. Then submit part 1, and
+go on to part 2 while you wait.
+
+- **After any change to your code, run `check` and `copy_results` again.** The portal
+  can tell that the results are from older code, and says so before it grades.
+- **You can submit a run with failed checks,** for partial credit or for the feedback.
+- The checks are a first look. The grader reads your code and plots itself, so passing
+  them all is not a full score.
+- Without `--part`, a command does every part.
 
 ## 4. Submit
 
@@ -128,4 +172,6 @@ folder, and copy the address from your browser.
 | `is private, or does not exist` | On GitHub, open your repository's **Settings**, and make it public under **Danger Zone** |
 | `GitHub tells capitals apart` | Run the `git mv` command that it shows, then commit and push |
 | `skipped by .gitignore` | Add the file with `git add -f` |
+| `changed since the last run`, or `out of date` | Run `check` and `copy_results` again, then commit and push |
+| `No module named` | The code ran with the Python that has `llmgrader-lab`. Install the package there, or activate your course's environment |
 | `GitHub has commits that you do not` | Run `git pull`, then `git push` |

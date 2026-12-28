@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "lab": "kde",
+  "part": "points",
+  "checks": "sha256:68ddfa9bdca0821abe218a96b3a420c12b7a6fa9bd077ce599cbe0d521ff0f80",
+  "files": {
+    "lab.py": "sha256:102e8e3b99f09a3a5823f007ed78db7a7c891de22c0e2fe0510963ac11272280",
+    "results_final/scatter.png": "sha256:8ebdc234047245e6fd7677dc20b839c5c7be58e5624aaebbbaaa52037e81bf22"
+  },
+  "results": [
+    {
+      "id": "n-points",
+      "passed": true
+    },
+    {
+      "id": "cluster-sizes",
+      "passed": false,
+      "note": "42% of the points are in the left cluster, and about 60% is expected"
+    },
+    {
+      "id": "cluster-shape",
+      "passed": true
+    }
+  ]
+}

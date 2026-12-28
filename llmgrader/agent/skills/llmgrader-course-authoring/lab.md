@@ -2,7 +2,8 @@
 
 In a lab, students submit one link, to a folder in their public GitHub
 repository. The portal reads the files the lab lists, and a model grades them on
-the rubric. Nothing is run. The goal is a lab whose rubric says which file
+the rubric. The portal runs nothing, but the lab can have checks that run on the
+student's computer. The goal is a lab whose rubric says which file
 settles each item, with reference documents that show the grader a right answer.
 
 The manual is `docs/admin/buildcourse/labs.md`. The sections cited below are in
@@ -23,7 +24,10 @@ Never take material from a student's submission.
 
 Propose, in one message:
 
-- the parts and points, and what each asks;
+- the parts and points, and what each asks. **Suggest a question for each part**
+  (`#a-lab-in-parts`), so that students get feedback on part 1 before part 2;
+- **a few checks for each part** (`#checks-that-run-the-students-code`), if a program can
+  tell a wrong answer: what each looks for, and what it tells the student;
 - **the files that students submit**, with their exact paths
   (`#the-files-students-submit`). Ask for each plot as a file: a notebook is read
   without its saved outputs. Offer `alt="lab.ipynb"` if notebooks are fine;
@@ -70,6 +74,27 @@ axis set-up in, so that students' plots land where `<submission>` wants them.
 Put a `TODO` before each block that says what to compute and the names to use, and
 not how. The skeleton is generated, so never write one by hand.
 
+**Checks** (`#checks-that-run-the-students-code`). In a lab with parts, the code writes
+to `results/`, and `<submission>` asks for `results_final/`.
+
+- Test a property that every right answer has, whatever its library or seed. Students can
+  read `checks.py`, so never put the answer in it, or a line of the solution.
+- Name the variables that the checks use in the question and in the starting file.
+- Write each note for a student who is stuck: what was found, and what was expected,
+  rounded.
+- **Run the solution with about a hundred seeds**, and widen any check that fails a right
+  answer.
+- In the rubric, point to a check as evidence, with the file that decides. Never give
+  points for a check alone.
+
+Then try them. This writes nothing, runs the instructor's solution, and has to pass:
+
+```
+llmgrader_publish_lab <lab folder> --run-checks
+```
+
+Add `--python <path>` if the lab's packages are in another environment.
+
 Give every other file in the lab's folder a `<document>` or an `<ignore>`, or
 publishing stops.
 
@@ -83,7 +108,8 @@ file with a case for each (`#testing-the-lab`). Make at least:
 - a right answer written differently from the reference;
 - a plot that does not match the code;
 - a wrong method with a right-looking plot;
-- a missing file.
+- a missing file;
+- with checks, a wrong plot whose checks all pass, and results that a student edited.
 
 One mistake in each. Run the code to make each folder's plots, so that they show
 what they claim to.
@@ -93,6 +119,9 @@ llmgrader_validate <unit file>
 llmgrader_test check <test file>
 ```
 
+With checks, make each folder's `results_final/` by a script (`#testing-the-lab`), and
+run it again after any change to `checks.py`: the results hold a hash of it.
+
 Fix every `ERROR`. Read the warnings: a document that no question refers to, and
 a question whose documents are large.
 
@@ -101,7 +130,7 @@ a question whose documents are large.
 Show the lab, the rubric and the table of submissions with the score each should
 get. List each document with its level again, and the solution's. Say that it validates, and what you
 weren't sure of. Show each starting file as students will get it, with what every
-block takes out: a comment left outside a block may give the answer away.
+block takes out, and `checks.py` with the notes that a student could see: a comment left outside a block may give the answer away.
 
 Grading the submissions costs money (stop 4 in [SKILL.md](SKILL.md)). Offer it,
 and go on with the `llmgrader-grading-tests` skill.
@@ -121,6 +150,8 @@ history. Wait for their go-ahead, then run it without `--dry-run`.
 
 If it stops, fix the cause:
 
+- **A check that fails on the solution.** Find out which of the two is wrong, and tell the
+  instructor. Never loosen a check only to get past this.
 - **A file that is not in the XML.** Ask whether students should have it, unless
   that is plain, as it is for `tests/` and `students/`.
 - **A line from a solution block.** Move the line into the block, or out of the
