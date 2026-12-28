@@ -177,9 +177,11 @@ next to a unit XML file and copies it to `<destination-stem>_images/`, unless an
 Contains the reference solution.  Also supports HTML and CDATA.
 This is what the grader uses to evaluate student responses.
 
-`mcp` is optional: `open`, `tutor` or `private`. It will say what a student's
-assistant may see of the solution through the course MCP. **It has no effect
-yet.**
+`mcp` is optional, and says what a student's assistant may do with the solution
+through the course MCP. `tutor`, the default, lets it read the solution, and asks
+it to help the student reason and to show the solution only if asked. `private`
+withholds it. A solution marked `open` is treated as `tutor`. The portal's grader
+always sees the solution.
 
 ### Labs
 

@@ -25,6 +25,7 @@ from pydantic import ValidationError
 from llmgrader.coursemcp.materials import UnitResolver, load_materials
 from llmgrader.coursemcp.questions import CourseQuestions
 from llmgrader.services.grader import GraderRawResult, _build_message_content
+from llmgrader.services.prompt import document_label
 from llmgrader.services.question_refs import QuestionRefs
 from llmgrader.services.unit_parser import DEFAULT_UNIT_TYPE
 
@@ -364,33 +365,99 @@ def resolve_part(question: dict, qtag: str, part: str) -> str:
     )
 
 
-def _without_hidden(question: dict) -> dict:
-    """The question with what a student's assistant may not have taken out.
+# ---------------------------------------------------------------------------
+# Labs: what a student's assistant may see (plans/lab_documents.md)
+# ---------------------------------------------------------------------------
 
-    A private document keeps its description and says that it is not available.
-    An image is described too, since this prompt is text.
+READABLE_LEVELS = ("open", "tutor")
+
+PRIVATE_SOLUTION_NOTE = (
+    "The instructor keeps this solution private, so it is not available here. "
+    "Help the student from the question, the rubric and the course's materials, "
+    "and say so if they ask to see it."
+)
+
+LEFT_OUT_NOTE = (
+    "These are not available to an assistant, and the portal's grader has them. "
+    "Tell the student that this estimate is less exact because of it."
+)
+
+HOW_TO_SUBMIT = (
+    "The student puts these files at these paths, in one folder of a public "
+    "GitHub repository of their own, commits and pushes them, and pastes the "
+    "link to that folder into the answer box on the portal (portal_url). The "
+    "portal reads the latest commit. A notebook is read without its saved "
+    "outputs, so its plots must be saved as the files listed."
+)
+
+LESS_EXACT = "The portal's grader has it, so this estimate is less exact."
+
+
+def solution_readable(question: dict) -> bool:
+    return question.get("solution_mcp", "tutor") in READABLE_LEVELS
+
+
+def documents_at(question: dict, *levels: str) -> list[dict]:
+    return [d for d in question.get("documents") or [] if d["mcp"] in levels]
+
+
+def document_entries(question: dict) -> list[dict]:
+    """Every document a question refers to: what it is, and which tool has it.
+
+    A private one is named, since the rubric refers to it, and nothing more.
     """
-    if not question.get("documents"):
-        return question
-    documents = []
-    for d in question["documents"]:
-        if d["mcp"] not in ("open", "tutor"):
-            d = {**d, "text": None, "image": None,
-                 "withheld": "Not available here. The portal's grader has it, so this estimate is less exact."}
-        elif d.get("image"):
-            d = {**d, "image": None, "withheld": "An image, which this prompt does not include."}
-        documents.append(d)
-    return {**question, "documents": documents}
+    where = {"open": "get_question", "tutor": "get_solution"}
+    return [{"id": d["id"], "description": d["description"],
+             "available": d["mcp"] in where,
+             **({"read_with": where[d["mcp"]]} if d["mcp"] in where else {})}
+            for d in question.get("documents") or []]
+
+
+def document_contents(documents: list[dict]) -> list[dict]:
+    """Documents that may be read, with their text. An image is attached apart."""
+    return [{"id": d["id"], "name": d["name"], "description": d["description"],
+             **({"text": d["text"]} if d.get("text") else
+                {"image": f"attached, after the label {document_label(d)}"
+                 if document_figure(d) else "too large to send"})}
+            for d in documents]
+
+
+def document_figure(document: dict) -> Figure | None:
+    figure = _decode_data_uri(document.get("image") or "")
+    return figure if figure and len(figure.data) <= MAX_FIGURE_BYTES else None
+
+
+def _for_assistant(question: dict) -> dict:
+    """The question with what a student's assistant may not see taken out."""
+    changed = dict(question)
+    if not solution_readable(question):
+        changed["solution"] = f"(The instructor keeps the solution private. {LESS_EXACT})"
+        changed["solution_images"] = []
+    if question.get("documents"):
+        changed["documents"] = [
+            d if d["mcp"] in READABLE_LEVELS and (d.get("text") or document_figure(d))
+            else {**d, "text": None, "image": None, "withheld": f"Not available here. {LESS_EXACT}"}
+            for d in question["documents"]]
+    return changed
+
+
+def withheld_from_prompt(question: dict) -> list[str]:
+    """What the grading prompt an assistant gets leaves out, by name."""
+    withheld = [] if solution_readable(question) else ["the reference solution"]
+    return withheld + [document_label(d) for d in _for_assistant(question).get("documents") or []
+                       if d.get("withheld")]
 
 
 def grading_prompt(grader, question: dict, part: str) -> tuple[str, str, object]:
     """``(prompt, grading_mode, max_points)``: what ``Grader.grade`` sends.
 
     The same ``build_task_prompt`` and the same image annotation, with the
-    placeholder where the student's answer goes.  The portal annotates
+    placeholder where the student's answer goes, and without anything the
+    instructor keeps from a student's assistant.  The portal annotates
     student images too; the AI has those itself.
     """
-    task, max_points = grader.build_task_prompt(_without_hidden(question), STUDENT_ANSWER_PLACEHOLDER,
+    question = _for_assistant(question)
+    task, max_points = grader.build_task_prompt(question, STUDENT_ANSWER_PLACEHOLDER,
                                                 part_label=part)
     text, _uris = _build_message_content(task, question.get("solution_images") or [], [])
     partial_credit = question.get("partial_credit", False) is True

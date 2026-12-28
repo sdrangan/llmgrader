@@ -15,15 +15,17 @@ version. Read "Upgrading" for every version between yours and the new one.
 - **Reference documents.** A unit's `<documents>` lists plots, numbers and code
   for the grader, and `<doc ref="..."/>` in a rubric, solution or note points to
   one. They are packaged in a folder that is never served.
+- **`mcp` levels.** A document, and now a question's `<solution>`, can be `open`,
+  `tutor` or `private`. The course MCP gives `open` documents with `get_question`
+  and `tutor` ones with `get_solution`, and withholds what is `private`,
+  `get_grading_prompt` included, which says what it left out. A document defaults
+  to `private` and a solution to `tutor`, as before.
 - `llmgrader_test` grades a folder with `<submission_dir>`, `llmgrader_answer`
   skips labs, and `llmgrader_validate` checks documents and references.
 - Example: `example_repo/labs/kde`.
 
 ### Upgrading
 
-- **Do not put a lab on a live portal yet** if it has a `private` document or
-  anything in its `<solution>` that students should not read: the course MCP still
-  returns the whole solution.
 - The portal needs Pillow, and must be able to reach `github.com` and
   `raw.githubusercontent.com`. The submissions table gains a `submission_commit`
   column by itself.

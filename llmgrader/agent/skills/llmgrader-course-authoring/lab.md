@@ -9,11 +9,6 @@ The manual is `docs/admin/buildcourse/labs.md`. The sections cited below are in
 it. Everything in [question.md](question.md) about solutions, rubrics and grading
 notes applies here too.
 
-**Not for students yet.** The course MCP still gives a student's assistant the
-whole `<solution>`, whatever its `mcp` says. Tell the instructor before a lab goes
-into a package for a live portal if it has a `private` document, or anything in
-its solution that students should not read.
-
 ## 1. Gather the instructor's material
 
 Ask for a working solution and the plots it makes. Look at each plot. If there is
@@ -36,6 +31,9 @@ Propose, in one message:
   (`#reference-documents`): the level is the instructor's decision. Suggest
   `open` for a plot students may compare with, `tutor` for expected numbers, and
   `private` for code;
+- **the solution's level** (`#the-solutions-level`). Say that a student's
+  assistant can read it unless it is `mcp="private"`, and that it can always read
+  the rubric and the grading notes;
 - the rubric, one line per item, with the file that settles it;
 - the model tier: `standard` unless there is reason for another.
 
@@ -87,7 +85,7 @@ a question whose documents are large.
 ## 5. Stop 2: show the instructor
 
 Show the lab, the rubric and the table of submissions with the score each should
-get. List each document with its level again. Say that it validates, and what you
+get. List each document with its level again, and the solution's. Say that it validates, and what you
 weren't sure of.
 
 Grading the submissions costs money (stop 4 in [SKILL.md](SKILL.md)). Offer it,

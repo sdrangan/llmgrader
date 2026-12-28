@@ -509,10 +509,16 @@ repository. **No model has graded them.** What it settled:
 - The commit comes from git's own listing of the repository, not GitHub's API,
   which limits requests by address.
 - The leaks that step 1 itself would open are closed: `/unit` leaves documents out,
-  and `get_grading_prompt` leaves out private ones. `<solution mcp="...">` is read
-  but has no effect until step 2.
+  and `get_grading_prompt` leaves out private ones.
 - The blind skill test waits for step 3, since it ends with a skeleton. The page
   for students waits for step 4, which has the commands that it describes.
+
+**Step 2 is built.** No new tool: `get_question` carries the `open` documents,
+`get_solution` the `tutor` ones with its instruction, `get_rubric` says which can
+be read, and `get_grading_prompt` names what it left out. A test calls every MCP
+tool and student route and looks for sentinel text. `get_question` also returns a
+lab's file list and how to submit it; the `start` and `check` commands join them in
+step 4.
 
 ## State of the draft
 
