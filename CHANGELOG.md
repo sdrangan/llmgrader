@@ -4,7 +4,7 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
-## Unreleased
+## 0.7.0
 
 - **Labs graded from a student's GitHub repository.** A question with a
   `<submission>` lists the files that students must have in a folder, and is
@@ -30,7 +30,7 @@ version. Read "Upgrading" for every version between yours and the new one.
 - **`llmgrader_publish_lab`** writes a lab's starting files, its list of files to
   submit, its rubric and its `open` images into the public course repository. It
   stops if a file is unaccounted for or a solution's line would be published.
-- **`llmgrader-lab`, a small tool for students**, in `lab_tool/`: `llmgrader_lab start`
+- **`llmgrader-lab`, a small tool for students**, on PyPI: `llmgrader_lab start`
   copies a lab into the student's repository, and `llmgrader_lab check` says what is
   missing and prints the link to submit. `get_question` and `RUBRIC.md` give its
   commands, and the student guide has a page, Doing a Lab.
@@ -42,17 +42,19 @@ version. Read "Upgrading" for every version between yours and the new one.
   thinking. It can quote the solution, so the portal does not request it for
   anyone else, and never stores it. OpenAI models show "Thinking" throughout, as
   before. Prompts, scores and timeouts are unchanged.
+- **Fixed: text over the answer.** With a long question, the answer box covered
+  the status line below it. The question now scrolls instead.
 
 ### Upgrading
 
-- The portal needs Pillow, and must be able to reach `github.com` and
-  `raw.githubusercontent.com`. The submissions table gains a `submission_commit`
-  column by itself.
+- Nothing to change on the portal. For labs it must be able to reach `github.com`
+  and `raw.githubusercontent.com`. The new version also installs Pillow, and the
+  submissions table gains a `submission_commit` column by itself.
 - Run `llmgrader_agent_setup --init` in the course repository for the new skill
   text and the two free `llmgrader_publish_lab` commands.
-- Before releasing a lab, `llmgrader-lab` has to be on PyPI
-  (`docs/developer/labtool.md`). Then list it in the course's `requirements.txt`, and
-  build the package again: `get_question` gives students the command to install it.
+- Before releasing a lab, list `llmgrader-lab` in the course's `requirements.txt`,
+  and build the package again: `get_question` gives students the command to
+  install it.
 
 ## 0.6.0
 
