@@ -566,6 +566,8 @@ The example's plots and scores were checked by hand. **GPT-5.6 Terra graded them
 2026-12-28, three times each, and every score was as expected,** with the right reason
 in the feedback. So it did for three more submissions, which are not in the test
 repository: the starting file filled in, a notebook, and a program in another style.
-Eight submissions, 24 calls, about $0.59. Claude has not graded them. One item is not
+Eight submissions, 24 calls, about $0.59. Claude Sonnet 5.6 graded `stale-plot`,
+`wrong-method` and `notebook` once each, as expected (about $0.12). It also said plainly
+that the plot in `wrong-method` cannot come from its code, which GPT did not. One item is not
 steady: `kde_plot` gives the notebook 1 or 2, since its plots come from the wrong width
 and still look about right.
