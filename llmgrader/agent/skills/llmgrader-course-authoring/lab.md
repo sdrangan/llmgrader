@@ -126,6 +126,10 @@ If it stops, fix the cause:
   published file. Use `<allow_shared>` only for a line that says nothing about the
   answer, and show the instructor which.
 
+For the first lab, offer to add `llmgrader-lab` to the public repository's
+`requirements.txt`: it is the student's tool for starting a lab and checking it before
+submitting (`docs/student/lab.md`).
+
 Never copy a lab's file into the public repository by hand, and never commit or push
 there: that is the instructor's. After a later change to the lab, run
 `llmgrader_publish_lab <lab folder> --check`, and say if the public copy is out of

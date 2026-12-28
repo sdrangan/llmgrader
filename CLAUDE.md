@@ -617,7 +617,11 @@ prompt is unchanged, byte for byte.
 
 `services/lab_rules.py` is a copy of `lab_tool/src/llmgrader_lab/rules.py`, so
 that the portal and the student's tool agree; edit the latter and copy it. A test
-holds them equal.
+holds them equal. The tool goes to PyPI as `llmgrader-lab` from
+`.github/workflows/lab-tool.yml` on a `lab-tool-v*` tag (`docs/developer/labtool.md`);
+its tests run on three systems, since only GitHub tells capitals apart. `check` compares
+names with git's index, and not only the disk. Its commands for a lab are written once, in
+`lab_documents.student_commands`, for `RUBRIC.md` and `get_question`.
 
 **Skeletons and publishing.** `services/lab_skeleton.py` turns an annotated
 solution into the students' file: hwdesign's `labkit` markers, plus notebooks,

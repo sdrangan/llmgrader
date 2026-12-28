@@ -1,0 +1,79 @@
+name: Lab tool
+
+# The student's tool (lab_tool/) is a package of its own, and students run it on
+# their own computers. Windows and Macs ignore capitals in file names and GitHub
+# does not, so its tests run on all three systems.
+#
+# Pushing a tag such as lab-tool-v0.1.0 also uploads it to PyPI, by trusted
+# publishing: PyPI checks that the upload comes from this file and the `pypi`
+# environment, so there is no token. See docs/developer/labtool.md.
+
+on:
+  push:
+    branches: [main]
+    paths: ["lab_tool/**", ".github/workflows/lab-tool.yml"]
+    tags: ["lab-tool-v*"]
+  pull_request:
+    paths: ["lab_tool/**", ".github/workflows/lab-tool.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install it alone, with no other package
+        run: |
+          pip install --no-deps ./lab_tool
+          llmgrader_lab --version
+          llmgrader-lab check --help
+      - name: Run its tests
+        working-directory: lab_tool
+        run: |
+          pip install pytest
+          pytest -v
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build it, and check its description for PyPI
+        run: |
+          pip install build twine
+          python -m build lab_tool --outdir dist
+          twine check --strict dist/*
+      - name: The tag and the version agree
+        if: github.ref_type == 'tag'
+        run: test -f "dist/llmgrader_lab-${GITHUB_REF_NAME#lab-tool-v}-py3-none-any.whl"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

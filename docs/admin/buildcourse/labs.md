@@ -319,7 +319,15 @@ It writes into your clone of the public repository, and commits nothing:
 | `labs/kde/lab.py`, ... | What `student` gives them |
 | `docs/labs/kde/images/` | The `open` images, for the lab's page |
 
-The lab's page on the course site is yours to write.
+The lab's page on the course site is yours to write. Point students to
+[Doing a Lab](../../student/lab.md), which explains the two repositories and the
+submission.
+
+**Students can use a small tool,** `llmgrader-lab`. `llmgrader_lab start` copies the
+lab into their repository, and `llmgrader_lab check` says what is missing and prints
+the link to paste. List `llmgrader-lab` in your course's `requirements.txt`, so that
+nobody has to install it separately. `RUBRIC.md` and the course MCP give students
+these commands with the lab's own folder in them.
 
 The public repository is the one that `<code repo="..." root="...">` names in
 [`llmgrader_mcp_config.xml`](../mcp/sources.md). Without one, add

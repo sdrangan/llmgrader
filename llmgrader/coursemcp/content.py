@@ -25,6 +25,7 @@ from pydantic import ValidationError
 from llmgrader.coursemcp.materials import UnitResolver, load_materials
 from llmgrader.coursemcp.questions import CourseQuestions
 from llmgrader.services.grader import GraderRawResult, _build_message_content
+from llmgrader.services.lab_documents import student_commands
 from llmgrader.services.prompt import document_label
 from llmgrader.services.question_refs import QuestionRefs
 from llmgrader.services.unit_parser import DEFAULT_UNIT_TYPE
@@ -389,6 +390,28 @@ HOW_TO_SUBMIT = (
     "portal reads the latest commit. A notebook is read without its saved "
     "outputs, so its plots must be saved as the files listed."
 )
+
+HOW_TO_USE_COMMANDS = (
+    "Run these in the student's own repository, with the course repository "
+    "cloned beside it. start copies the lab's starting files and its rubric, "
+    "and never overwrites the student's work. check, after they commit and "
+    "push, says what is missing and prints the link to paste. They save time "
+    "and are not required. RUBRIC.md in the lab's folder has the rubric, for "
+    "an assistant that reads the student's files."
+)
+
+
+def lab_submission(grader, unit_name: str, question: dict) -> dict:
+    """What to submit for a lab, how, and the commands that help."""
+    submission = {**question["submission"], "how_to_submit": HOW_TO_SUBMIT}
+    folder = (grader.unit_metadata.get(unit_name) or {}).get("lab_folder")
+    if folder:
+        materials = load_materials(grader.soln_pkg)
+        repo = ((materials.code if materials else None) or {}).get("repo") or ""
+        if repo:
+            submission["course_repository"] = repo
+        submission["commands"] = {**student_commands(folder, repo), "how_to_use": HOW_TO_USE_COMMANDS}
+    return submission
 
 LESS_EXACT = "The portal's grader has it, so this estimate is less exact."
 

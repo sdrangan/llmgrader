@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -154,21 +155,42 @@ def check_files(folder: Path, lab: rules.Lab) -> tuple[list[tuple[bool, str]], l
     return report, found
 
 
+def key(path: str) -> str:
+    """Equal for two paths that differ only in capitals, or in how accents are stored."""
+    return unicodedata.normalize("NFC", path).casefold()
+
+
 def check_git(folder: Path, found: list[str]) -> tuple[list[tuple[bool | None, str]], str | None]:
     """What to print for the repository, and the link to paste if there is one."""
     root = top(folder)
     if root is None:
         return [(False, "This folder is not in a git repository")], None
     out: list[tuple[bool | None, str]] = []
+    rel_folder = folder.relative_to(root).as_posix()
+    rel_folder = "" if rel_folder == "." else rel_folder
 
-    waiting = []
+    # The names that git has, and not the ones on the disk: GitHub shows git's. On
+    # Windows and a Mac, a file renamed from Plots to plots is still Plots to git.
+    tracked = [p for p in (git("ls-files", "-z", cwd=root) or "").split("\0") if p]
+    names = {key(p): p for p in tracked}
+    names.update({p: p for p in tracked})
+    waiting, renamed = [], []
     for rel in found:
-        if git("ls-files", "--error-unmatch", "--", rel, cwd=folder) is None:
+        full = f"{rel_folder}/{rel}" if rel_folder else rel
+        name = names.get(full) or names.get(key(full))
+        if name is None:
             ignored = git("check-ignore", "-q", "--", rel, cwd=folder) is not None
             waiting.append(f"{rel} (skipped by .gitignore: use git add -f)" if ignored else f"{rel} (never added)")
-        elif git("status", "--porcelain", "--", rel, cwd=folder):
-            waiting.append(f"{rel} (changed)")
-    out.append((not waiting, "Not committed: " + ", ".join(waiting) if waiting else "Everything is committed"))
+        elif not unicodedata.normalize("NFC", name).endswith(unicodedata.normalize("NFC", rel)):
+            renamed.append((False, f"Git has {rel} as {name[-len(rel):]}, and GitHub tells capitals apart. In {shown(folder)}, "
+                                   f'run: git mv "{name[-len(rel):]}" "{rel}", then commit'))
+        else:
+            rel_folder = name[:-len(rel)].rstrip("/")       # the folder's own capitals, for the link
+            if git("--literal-pathspecs", "status", "--porcelain", "--", name, cwd=root):
+                waiting.append(f"{rel} (changed)")
+    out += renamed
+    if waiting or (found and not renamed):
+        out.append((not waiting, "Not committed: " + ", ".join(waiting) if waiting else "Everything is committed"))
 
     url = git("remote", "get-url", "origin", cwd=folder)
     # Undo a local url.<x>.insteadOf, which changes what get-url prints
@@ -185,14 +207,14 @@ def check_git(folder: Path, found: list[str]) -> tuple[list[tuple[bool | None, s
 
     remote = git("ls-remote", "origin", f"refs/heads/{branch}", cwd=folder)
     head = git("rev-parse", "HEAD", cwd=folder)
-    rel_folder = folder.relative_to(root).as_posix()
     if remote is None:
         out.append((None, "Could not reach GitHub, so could not tell whether your work is pushed"))
     elif not remote:
         out.append((False, f"Branch '{branch}' is not on GitHub yet. Run: git push -u origin {branch}"))
     else:
         sha = remote.split()[0]
-        if sha == head or git("diff", "--quiet", sha, "HEAD", "--", ".", cwd=folder) is not None:
+        if sha == head or git("--literal-pathspecs", "diff", "--quiet", sha, "HEAD", "--",
+                              rel_folder or ".", cwd=root) is not None:
             out.append((True, "Everything is pushed"))
         elif git("cat-file", "-e", sha, cwd=folder) is None:
             out.append((False, "GitHub has commits that you do not. Run: git pull, then git push"))
@@ -205,7 +227,7 @@ def check_git(folder: Path, found: list[str]) -> tuple[list[tuple[bool | None, s
         False: f"{link.repo_url} is private, or does not exist. The portal cannot read it. Make it public in "
                "Settings, under Danger Zone",
         None: "Could not tell whether the repository is public"}[public]))
-    return out, rules.folder_link(link, branch, "" if rel_folder == "." else rel_folder)
+    return out, rules.folder_link(link, branch, rel_folder)
 
 
 def check(folder: Path) -> int:
@@ -248,6 +270,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("check", help="check that the files are there, committed and pushed")
     p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="your lab's folder (default: this one)")
     a = ap.parse_args(argv)
+    # A Windows terminal may not have every letter of a title or a file's name.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     try:
         return start(a.lab, a.folder) if a.command == "start" else check(a.folder)
     except (Stop, RuleError) as e:

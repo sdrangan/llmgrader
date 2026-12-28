@@ -220,6 +220,7 @@ def test_what_is_published(lab, public):
     rubric = files["labs/a/RUBRIC.md"].decode()
     assert "An estimate is not a grade" in rubric and "Right shape" in rubric and "+2 points" in rubric
     assert "https://github.com/ada/course/blob/HEAD/docs/labs/a/images/ref.png" in rubric
+    assert "`llmgrader_lab start ../course/labs/a`" in rubric and "`llmgrader_lab check labs/a`" in rubric
     assert "Look at the axes." in rubric and "The expected numbers." in rubric
     assert "<img" not in rubric and parsed.portal_url in rubric
     assert "`code`" not in rubric.partition("## The instructor's files")[2]     # only the grading notes name it
@@ -229,6 +230,7 @@ def test_nothing_private_is_published(lab, public):
     """The leak test. Sentinels are in the solutions, both kinds of notes, the
     tutor and private documents, a notebook's outputs and the ignored files."""
     write_plan(make_plan(lab, public))
+    assert f"start ../{public.name}/labs/a`" in published(public)["labs/a/RUBRIC.md"].decode()
     for path, data in published(public).items():
         assert b"SENTINEL" not in data, path
         assert not any(marker.encode() in data for marker in MARKERS), path
