@@ -1537,7 +1537,7 @@ function displayQuestion(qtag) {
 
     // Update question text
     questionBox.innerHTML = qdata.question_text || "";
-    showLabFiles(questionBox, qdata.submission);
+    showLabFiles(questionBox, qdata.submission, qdata.checks);
     
     // Trigger MathJax rendering if it actually loaded
     typesetMath();
@@ -1598,7 +1598,7 @@ function displayQuestion(qtag) {
 
 // A lab is answered with one link, to a folder holding the files it lists:
 // show the list under the question, and make the answer box a link field.
-function showLabFiles(questionBox, submission) {
+function showLabFiles(questionBox, submission, checks) {
     document.getElementById("solution-composer")?.classList.toggle("lab", Boolean(submission));
     const solBox = document.getElementById("student-solution");
     if (solBox) {
@@ -1631,7 +1631,20 @@ function showLabFiles(questionBox, submission) {
     help.target = "_blank";
     help.rel = "noopener";
     help.textContent = "How to do a lab";
-    box.append(intro, list, help);
+    box.append(intro, list);
+    if (checks) {
+        const about = document.createElement("p");
+        about.textContent = "This part has checks that run on your computer. The portal reads what they found from "
+            + `results_final/${checks.part}.json, so run check and copy_results before you push. They look at:`;
+        const items = document.createElement("ul");
+        checks.items.forEach(c => {
+            const item = document.createElement("li");
+            item.textContent = c.description;
+            items.append(item);
+        });
+        box.append(about, items);
+    }
+    box.append(help);
     questionBox.append(box);
 }
 

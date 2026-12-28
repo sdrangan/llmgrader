@@ -10,6 +10,10 @@ The build copies the documents to ``DOCUMENTS_DIR`` in the package, under the
 unit's own path there, and the parser reads them back.  No route serves that
 folder: ``services/pkg_assets.py`` refuses it.
 
+A question of a lab with ``<checks>`` is a *part* of it (plans/lab_checks.md):
+llmgrader-lab runs the author's checks on the student's computer, and
+``<check ref="id"/>`` points to what one found.
+
 A document's ``student`` attribute is about the published lab folder
 (``lab_publish.py``): students get the whole file, a skeleton of it, or nothing.
 The grader gets what they were given, so that nobody earns points for it.
@@ -17,8 +21,10 @@ The grader gets what they were given, so that nobody earns points for it.
 
 from __future__ import annotations
 
+import ast
 import base64
 import io
+import json
 import os
 import re
 import shutil
@@ -27,9 +33,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from llmgrader.services import lab_rules, lab_skeleton
+from llmgrader.services.question_refs import slugify
 
 DOCUMENTS_DIR = "unit_documents"
 DEFAULT_LEVEL = "private"
+#: Under a unit's documents in the package. No document id starts with "_".
+CHECKS_DIR = "_checks"
 
 #: Written by llmgrader_publish_lab in the student's folder, so no document may be.
 RUBRIC_FILE = "RUBRIC.md"
@@ -44,9 +53,9 @@ MAX_IMAGE_PIXELS = 50_000_000
 WARN_TOKENS = 30_000
 IMAGE_TOKENS = 1_500
 
-_REF_RE = re.compile(r"""<(doc|file)\s+ref\s*=\s*(["'])(.*?)\2\s*(?:/>|>\s*</\1\s*>)""", re.S)
-_TAG_RE = re.compile(r"<(doc|file)\b[^>]*>")
-_LABELS = {"doc": "document", "file": "student file"}
+_REF_RE = re.compile(r"""<(doc|file|check)\s+ref\s*=\s*(["'])(.*?)\2\s*(?:/>|>\s*</\1\s*>)""", re.S)
+_TAG_RE = re.compile(r"<(doc|file|check)\b[^>]*>")
+_LABELS = {"doc": "document", "file": "student file", "check": "check"}
 
 #: The parts of a question that may hold references, and those that students see.
 _REF_FIELDS = ("solution", "grading_notes")
@@ -109,8 +118,40 @@ def read_submission(question: ET.Element) -> dict | None:
                       for f in elem.findall("file")]}
 
 
+def read_checks(question: ET.Element) -> dict | None:
+    """A question's ``<checks>``, as lab.json has them, or None."""
+    elem = question.find("checks")
+    if elem is None:
+        return None
+    limit = (elem.get("time_limit") or "").strip()
+    return {"src": (elem.get("src") or "").strip(), "function": (elem.get("function") or "").strip(),
+            **({"time_limit": int(limit)} if limit.isdigit() else {}),
+            "items": [{"id": (c.get("id") or "").strip(), "description": _line(c)} for c in elem.findall("check")]}
+
+
+def part_id(question: ET.Element) -> str:
+    """The name of a question in ``--part`` and in ``results_final/<part>.json``."""
+    return slugify(question.get("qtag") or "")
+
+
+def lab_parts(root: ET.Element) -> list[dict]:
+    """The parts of a lab, as lab.json lists them. Empty for a lab that has no use for
+    them: one with no checks, and no files in ``results_final``."""
+    parts, used = [], False
+    for question in root.findall("question"):
+        submission = read_submission(question)
+        if submission is None:
+            continue
+        checks = read_checks(question)
+        used = used or bool(checks) or any(lab_rules.is_result(p) for p in submitted_paths(question))
+        parts.append({"id": part_id(question), "title": (question.get("qtag") or "").strip(),
+                      "files": [{k: v for k, v in f.items() if v} for f in submission["files"]],
+                      **({"checks": checks} if checks else {})})
+    return parts if used else []
+
+
 def refs_in(text: str) -> set[tuple[str, str]]:
-    """``{("doc" | "file", id)}`` for every well-formed reference in *text*."""
+    """``{("doc" | "file" | "check", id)}`` for every well-formed reference in *text*."""
     return {(m.group(1), m.group(3).strip()) for m in _REF_RE.finditer(text or "")}
 
 
@@ -182,11 +223,17 @@ def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
         if d.student == "skeleton" and submitted and d.given_path not in submitted:
             warnings.append(f"{where}: students fill in '{d.given_path}', and no question asks them to submit it.")
 
+    errors += [f"/unit: {e}" for e in _part_problems(lab_parts(root))]
+
     for question in root.findall("question"):
         path = f"/unit/question[@qtag='{(question.get('qtag') or '').strip()}']"
         submission = read_submission(question)
         file_ids = {f["id"] for f in submission["files"]} if submission else set()
         errors += [f"{path}: {e}" for e in _submission_problems(submission)]
+        checks = read_checks(question)
+        check_ids = {c["id"] for c in checks["items"]} if checks else set()
+        if checks:
+            errors += [f"{path}: <checks>: {e}" for e in _checks_problems(checks, question)]
         if submission and question.find("tool") is not None:
             warnings.append(f"{path}: <tool> is not needed with <submission>: the portal fetches the files.")
 
@@ -197,6 +244,12 @@ def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
                 if kind == "file" and ref not in file_ids:
                     errors.append(f"{path}: {where}: <file ref=\"{ref}\"/> names no <file> of this "
                                   "question's <submission>.")
+                if kind == "check" and ref not in check_ids:
+                    errors.append(f"{path}: {where}: <check ref=\"{ref}\"/> names no <check> of this "
+                                  "question's <checks>.")
+            if where.endswith("<condition>") and {k for k, _ in refs_in(text)} & {"check", "file"} == {"check"}:
+                warnings.append(f"{path}: {where}: points to a check and to no file. A student can edit what a "
+                                "check found, so name the file to read as well.")
             for tag in _TAG_RE.finditer(_REF_RE.sub("", text)):
                 if (tag.group(1) == "doc" and documents) or re.search(r"\bref\b", tag.group(0)):
                     errors.append(f"{path}: {where}: {tag.group(0)} is not a reference. "
@@ -239,6 +292,58 @@ def _student_problems(d: Document) -> list[str]:
         if not lab_skeleton.can_mark(d.src):
             problems.append(f"'{d.src}' is not a type that can hold markers, so it cannot be a skeleton.")
     return problems
+
+
+def _part_problems(parts: list[dict]) -> list[str]:
+    """What stops the student's tool from reading the lab's parts."""
+    if not parts:
+        return []
+    nameless = [p["title"] for p in parts if not p["id"]]
+    if nameless:
+        return [f"The question '{nameless[0]}' is a part of the lab, which is named by its letters a-z and digits. "
+                "Give it a qtag that has some."]
+    try:
+        lab_rules.parse_lab(json.dumps({"format": lab_rules.PARTS_FORMAT, "lab": "lab", "parts": parts}))
+    except lab_rules.RuleError as exc:
+        return [f"{exc}."]
+    return []
+
+
+def _checks_problems(checks: dict, question: ET.Element) -> list[str]:
+    problems = []
+    if question.find("submission") is None:
+        problems.append("needs a <submission>: the checks run on the files that a student submits.")
+    try:
+        if lab_rules.clean_path(checks["src"]) != checks["src"] or not checks["src"].endswith(".py"):
+            problems.append(f"src '{checks['src']}' must be a Python file in the lab's folder.")
+    except lab_rules.RuleError as exc:
+        problems.append(f"src: {exc}.")
+    problems += [f"<check id=\"{c['id']}\"> needs a description, which students and the grader see."
+                 for c in checks["items"] if not c["description"]]
+    problems += [f"'{p}' is in {lab_rules.RESULTS}/, which is made again on every run and never committed. "
+                 f"Ask for it in {lab_rules.FINAL}/."
+                 for p in sorted(submitted_paths(question)) if p.startswith(lab_rules.RESULTS + "/")]
+    return problems
+
+
+def checks_source(checks: dict, unit_path: Path) -> Path:
+    """The file that holds a question's checks, once it is known to have them."""
+    source = Path(unit_path).resolve().parent / checks["src"]
+    if not source.is_file():
+        raise DocumentError(f"<checks>: src '{checks['src']}' does not exist.")
+    try:
+        tree = ast.parse(source.read_bytes())
+    except (SyntaxError, ValueError) as exc:
+        raise DocumentError(f"<checks>: '{checks['src']}' is not a Python program that can be read: {exc}.") from exc
+    if checks["function"] not in {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}:
+        raise DocumentError(f"<checks>: '{checks['src']}' has no function named '{checks['function']}'.")
+    return source
+
+
+def _all_checks(root: ET.Element) -> dict[str, dict]:
+    """``{src: checks}``, each file once."""
+    found = [c for c in map(read_checks, root.findall("question")) if c]
+    return {c["src"]: c for c in found}
 
 
 def _submission_problems(submission: dict | None) -> list[str]:
@@ -312,6 +417,12 @@ def file_problems(unit_path: Path, *, default_root: Path) -> tuple[list[str], li
             continue
         tokens[d.id] = IMAGE_TOKENS if d.kind == "image" else len(loaded["text"]) // 4
     for question in root.findall("question"):
+        checks = read_checks(question)
+        if checks:
+            try:
+                checks_source(checks, unit_path)
+            except DocumentError as exc:
+                errors.append(f"{unit_path}: /unit/question[@qtag='{question.get('qtag')}']: {exc}")
         total = sum(tokens.get(ref, 0) for kind, ref in question_refs(question) if kind == "doc")
         if total > WARN_TOKENS:
             warnings.append(f"{unit_path}: /unit/question[@qtag='{question.get('qtag')}']: its documents add about "
@@ -361,17 +472,23 @@ def published_folder(unit_source: str) -> str | None:
     return f"labs/{name}" if name else None
 
 
-def student_commands(folder: str, repo: str = "") -> dict[str, str]:
+def student_commands(folder: str, repo: str = "", part: str | None = None, results: bool = False) -> dict[str, str]:
     """The commands of llmgrader-lab for a lab, run in the student's own repository,
-    with the course's repository (its GitHub address) cloned beside it."""
+    with the course's repository (its GitHub address) cloned beside it.
+
+    With *results*, the lab has checks to run or results to copy, and *part* is
+    the part that the commands are for."""
     course = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git") or "COURSE_REPOSITORY"
 
     def quoted(path: str) -> str:
         return f'"{path}"' if " " in path else path
 
+    where = quoted(folder) + (f" --part {part}" if part else "")
     return {"install": "pip install llmgrader-lab",
             "start": f"llmgrader_lab start {quoted(f'../{course}/{folder}')}",
-            "check": f"llmgrader_lab check {quoted(folder)}"}
+            "check": f"llmgrader_lab check {where}",
+            **({"copy_results": f"llmgrader_lab copy_results {where}",
+                "submit": f"llmgrader_lab check {where} --submit"} if results else {})}
 
 
 # ------------------------------------------------------------- in the package
@@ -396,14 +513,41 @@ def copy_documents(unit_path: Path, unit_file: str, package: Path, *, default_ro
         folder.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, folder / d.package_name)
         sources.append(source)
+    for src, checks in _all_checks(root).items():
+        try:
+            source = checks_source(checks, unit_path)
+        except DocumentError as exc:
+            raise DocumentError(f"{unit_path}: {exc}") from exc
+        target = folder / CHECKS_DIR / src
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        sources.append(source)
     return sources
 
 
 def document_sources(unit_path: Path, default_root: Path) -> list[Path]:
     """The files a unit's documents are copied from: what a package version hashes."""
     repository = repository_root(Path(unit_path), default_root)
-    return [document_source(d, Path(unit_path), repository)
-            for d in _graded_documents(ET.parse(unit_path).getroot())]
+    root = ET.parse(unit_path).getroot()
+    return ([document_source(d, Path(unit_path), repository) for d in _graded_documents(root)]
+            + [checks_source(c, Path(unit_path)) for c in _all_checks(root).values()])
+
+
+def load_checks(root: ET.Element, xml_path: str, package: str) -> dict[str, dict]:
+    """``{qtag: checks}`` for a unit of a built package. ``hash`` is of the author's
+    file, to tell whether a student ran the checks as they are now."""
+    folder = Path(package) / _package_folder(os.path.relpath(xml_path, package)) / CHECKS_DIR
+    loaded = {}
+    for question in root.findall("question"):
+        checks = read_checks(question)
+        if not checks:
+            continue
+        path = folder / checks["src"]
+        if not path.is_file():
+            raise DocumentError(f"the checks '{checks['src']}' are not in the package. Build it with create_soln_pkg.")
+        loaded[question.get("qtag")] = {**checks, "part": part_id(question),
+                                        "hash": lab_rules.file_hash(checks["src"], path.read_bytes())}
+    return loaded
 
 
 def load_package_documents(root: ET.Element, xml_path: str, package: str) -> dict[str, dict]:

@@ -640,6 +640,10 @@ checks and the student's code in one new process, and imports nothing but the st
 before the lab's folder is on the path; `parts.py` saves the outcome in `results/` and copies it
 to `results_final/`, which alone is submitted. The saved record has no time, user or folder, so
 the same outcome gives the same bytes. It is the student's file: evidence, never proof.
+On the portal, `lab_submission.read_results` calls the record current, stale or missing before any
+paid call. Only a current one is sent, fenced as the student's text, and no item is met by a result
+alone. A lab's part is a question, named by its qtag's slug (`lab_documents.part_id`). The build
+copies `checks.py` to `unit_documents/<unit>/_checks/`, to compare its hash.
 
 **Skeletons and publishing.** `services/lab_skeleton.py` turns an annotated
 solution into the students' file: hwdesign's `labkit` markers, plus notebooks,

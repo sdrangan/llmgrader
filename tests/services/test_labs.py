@@ -78,6 +78,13 @@ UNIT = """<unit id="a" title="Lab" version="1.0">
   </question>
 </unit>"""
 
+#: Used by test_lab_checks.py; UNIT does not mention it.
+CHECKS_PY = """def one(checks):
+    v = checks.run("lab.py")
+    checks.that("value", v["x"] == 1, f"x is {v['x']}")
+    checks.that("shape", True)
+"""
+
 FILES = [{"id": "code", "path": "lab.py", "alt": "lab.ipynb", "description": "The code"},
          {"id": "plot", "path": "plots/p.png", "alt": "", "description": "The plot"}]
 
@@ -101,6 +108,7 @@ def course(tmp_path, unit_xml) -> Path:
         "GIVEN_LINE = 0\n# BEGIN SOLUTION\nPRIVATE_SENTINEL = 1\n# BEGIN TODO\n# TODO_LINE\n# END SOLUTION\n",
         encoding="utf-8")
     (lab / "soln/data.npz").write_bytes(b"PK\0" * 9)
+    (lab / "checks.py").write_text(CHECKS_PY, encoding="utf-8")
     (lab / "soln/other.md").write_text("OTHER_SENTINEL\n", encoding="utf-8")
     return root
 

@@ -1425,14 +1425,14 @@ def load_case_images(case: TestCase, test_file_path: str) -> list[str]:
     return data_uris
 
 
-def load_case_submission(case: TestCase, test_file_path: str, submission: dict):
+def load_case_submission(case: TestCase, test_file_path: str, submission: dict, checks: dict | None = None):
     """The files of a case's ``<submission_dir>``, read as a repository's would be."""
     folder = os.path.normpath(os.path.join(
         os.path.dirname(os.path.abspath(test_file_path)), case.submission_dir or ""))
     if not case.submission_dir or not os.path.isdir(folder):
         raise GradeTestError(f"<submission_dir> '{case.submission_dir or ''}' is not a folder.")
     try:
-        return lab_submission.read_folder(folder, submission["files"])
+        return lab_submission.read_folder(folder, submission["files"], checks)
     except lab_submission.SubmissionError as exc:
         raise GradeTestError(f"<submission_dir> '{case.submission_dir}': {exc}") from exc
 
@@ -2030,7 +2030,8 @@ def _plan_run(paths, options: RunOptions, env: RunEnvironment, pkg_context, mode
             submission = None
             if question_dict.get("submission"):
                 try:
-                    submission = load_case_submission(case, path, question_dict["submission"])
+                    submission = load_case_submission(case, path, question_dict["submission"],
+                                                      question_dict.get("checks"))
                 except GradeTestError as exc:
                     raise GradeTestError(f"{path}: case `{case.case_id}`: {exc}") from exc
 
