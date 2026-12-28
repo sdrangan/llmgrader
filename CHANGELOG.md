@@ -4,7 +4,7 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
-## Unreleased
+## 0.6.0
 
 - **Lectures written as HTML pages.** The course MCP reads reveal.js decks from
   the public repository `<code>` names: each slide's title, text, equations,
