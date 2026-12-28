@@ -604,8 +604,10 @@ shared by a class. It follows no redirect. Missing files end the job as
 `services/lab_documents.py` owns `<documents>` and the references. `<doc ref>`
 also decides what is sent: the parser puts only the documents a question refers to
 in its dict, contents included, so **`documents` must stay in
-`STUDENT_EXCLUDED_FIELDS`**, and `coursemcp/content.py` takes private ones out of
-`get_grading_prompt`. The build copies them to `unit_documents/`, which
+`STUDENT_EXCLUDED_FIELDS`**. In the MCP, `get_question` gives the `open` ones,
+`get_solution` the `tutor` ones, and `content._for_assistant` takes what is
+`private`, a `<solution mcp="private">` included, out of `get_grading_prompt`; the
+sentinel test in `tests/services/test_labs.py` calls every tool and route. The build copies them to `unit_documents/`, which
 `pkg_assets.py` refuses to serve. `Grader.grade` takes the files as `submission`;
 a lab's images go last, each directly after its label. An ordinary question's
 prompt is unchanged, byte for byte.

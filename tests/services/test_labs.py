@@ -1,4 +1,4 @@
-"""Labs graded from a student's repository (plans/lab_documents.md, step 1).
+"""Labs graded from a student's repository (plans/lab_documents.md).
 
 No test here reaches GitHub or a model: ``lab_submission.http_get`` and the
 providers' clients are replaced.
@@ -83,13 +83,19 @@ FILES = [{"id": "code", "path": "lab.py", "alt": "lab.ipynb", "description": "Th
 
 
 @pytest.fixture()
-def course(tmp_path) -> Path:
+def unit_xml() -> str:
+    """The unit; a test parametrizes this to change it before the package is built."""
+    return UNIT
+
+
+@pytest.fixture()
+def course(tmp_path, unit_xml) -> Path:
     root = tmp_path / "course"
     lab = root / "labs/a"
     (lab / "plots").mkdir(parents=True)
     (lab / "soln").mkdir()
     (root / "llmgrader_config.xml").write_text(CONFIG, encoding="utf-8")
-    (lab / "a.xml").write_text(UNIT, encoding="utf-8")
+    (lab / "a.xml").write_text(unit_xml, encoding="utf-8")
     (lab / "plots/ref.png").write_bytes(png("blue"))
     (lab / "soln/ref.py").write_text("PRIVATE_SENTINEL = 1\n", encoding="utf-8")
     (lab / "soln/other.md").write_text("OTHER_SENTINEL\n", encoding="utf-8")
@@ -215,29 +221,85 @@ def test_the_clean_unit_has_no_problems(course):
 
 # --------------------------------------------------------------- what is hidden
 
-def test_a_private_document_reaches_no_student(client, grader):
+def tool(client, name, **args):
+    """``(payload, content blocks)`` of an MCP call."""
+    reply = client.post("/mcp", headers=HEADERS, json={
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": name, "arguments": {"course_id": "alpha", **args}}})
+    assert reply.status_code == 200
+    blocks = reply.get_json()["result"]["content"]
+    return json.loads(blocks[-1]["text"]), blocks
+
+
+private_solution = pytest.mark.parametrize("unit_xml", [UNIT.replace(
+    '<solution><![CDATA[<p>As in', '<solution mcp="private"><![CDATA[<p>SOLUTION_SENTINEL as in', 1)], ids=["private"])
+
+
+@private_solution
+def test_nothing_private_reaches_a_student(client, grader):
     """Sentinel text: in no page, route or MCP tool."""
-    seen = []
-    for path in ("/units", "/unit/Lab", "/api/question/a/lab-one", "/pkg_assets/unit_documents/units/a/code.py",
-                 "/pkg_assets/Unit_Documents/units/a/code.py", "/q/a/lab-one"):
-        seen.append(client.get(f"/c/alpha{path}", follow_redirects=True).get_data(as_text=True))
+    assert "SOLUTION_SENTINEL" in grader.units["Lab"]["Lab one"]["solution"]
+    seen = [client.get(f"/c/alpha{path}", follow_redirects=True).get_data(as_text=True) for path in (
+        "/units", "/unit/Lab", "/api/question/a/lab-one", "/q/a/lab-one",
+        "/pkg_assets/unit_documents/units/a/code.py", "/pkg_assets/Unit_Documents/units/a/code.py")]
     assert client.get("/c/alpha/pkg_assets/unit_documents/units/a/code.py").status_code == 404
     assert "plots/p.png" in seen[1], "the page gets the file list"
 
-    where = {"course_id": "alpha", "unit": "Lab", "qtag": "Lab one"}
-    for tool, args in [("list_units", {"course_id": "alpha"}), ("list_questions", {"course_id": "alpha"}),
-                       ("get_question", where), ("get_rubric", where), ("get_solution", where),
-                       ("get_grading_prompt", where), ("list_materials", {"course_id": "alpha"}),
-                       ("search_materials", {"course_id": "alpha", "query": "PRIVATE_SENTINEL"})]:
+    listed = client.post("/mcp", headers=HEADERS, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    names = {t["name"] for t in listed.get_json()["result"]["tools"]}
+    question = {"unit": "Lab", "qtag": "Lab one"}
+    calls = {"list_courses": None, "list_units": {}, "list_unit_types": {}, "list_questions": {},
+             "get_question": question, "get_rubric": question, "get_solution": question,
+             "get_grading_prompt": question, "list_materials": {}, "get_material": {"id": "code"},
+             "read_material": {"id": "code"}, "search_materials": {"query": "reference program"},
+             "score_grade": {**question, "grade": {
+                 "full_explanation": "x", "feedback": "x", "point_parts": [2],
+                 "rubric_eval": {"shape": {"evidence": "x", "point_awarded": 2}}}}}
+    assert names == set(calls), "a new tool needs a call here"
+    for name, args in calls.items():
         reply = client.post("/mcp", headers=HEADERS, json={
-            "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}})
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": name, "arguments": {} if args is None else {"course_id": "alpha", **args}}})
         assert reply.status_code == 200
-        text = json.dumps(reply.get_json()["result"].get("content"))
-        if tool == "get_grading_prompt":
-            assert "The reference program." in text and "Not available here" in text
-        if tool != "search_materials":      # which repeats the query
-            seen.append(text)
-    assert not [s for s in seen if "PRIVATE_SENTINEL" in s]
+        seen.append(reply.get_data(as_text=True))
+    for text in seen:
+        assert "PRIVATE_SENTINEL" not in text and "SOLUTION_SENTINEL" not in text
+
+
+def test_an_open_document_comes_with_the_question(client):
+    got, blocks = tool(client, "get_question", unit="Lab", qtag="Lab one")
+    assert [d["id"] for d in got["documents"]] == ["plot"]
+    assert [b.get("text", "image") for b in blocks[:-1]] == ["[document: plot]", "image"]
+    assert [f["path"] for f in got["submission"]["files"]] == ["lab.py", "plots/p.png"]
+    assert "public" in got["submission"]["how_to_submit"]
+
+
+def test_a_tutor_document_comes_with_the_solution_and_its_instruction(client):
+    got, _ = tool(client, "get_question", unit="Lab", qtag="Typed")
+    assert "documents" not in got and "submission" not in got
+    got, _ = tool(client, "get_solution", unit="Lab", qtag="Typed")
+    assert "OTHER_SENTINEL" in got["documents"][0]["text"] and got["instruction"]
+
+
+def test_the_rubric_says_which_documents_can_be_read(client):
+    got, _ = tool(client, "get_rubric", unit="Lab", qtag="Lab one")
+    assert got["documents"] == [
+        {"id": "plot", "description": "The right plot.", "available": True, "read_with": "get_question"},
+        {"id": "code", "description": "The reference program.", "available": False}]
+
+
+@private_solution
+def test_a_private_solution_is_said_to_be_private(client):
+    got, _ = tool(client, "get_solution", unit="Lab", qtag="Lab one")
+    assert "private" in got["solution_private"] and "solution" not in got and "instruction" not in got
+
+
+@private_solution
+def test_the_practice_prompt_says_what_it_leaves_out(client):
+    got, blocks = tool(client, "get_grading_prompt", unit="Lab", qtag="Lab one")
+    assert got["left_out"] == ["the reference solution", "[document: code]"]
+    assert "The reference program." in got["prompt"] and "Not available here" in got["prompt"]
+    assert blocks[0]["text"] == "[document: plot]" and blocks[1]["type"] == "image"
 
 
 # ------------------------------------------------------------------ the prompt

@@ -26,6 +26,7 @@ from llmgrader.coursemcp.code import (
 from llmgrader.coursemcp.materials import PAGE, PAGED_FORMATS, TEXT, load_materials
 from llmgrader.services.course_registry import CourseRegistry
 from llmgrader.services.grader import GraderRawResult
+from llmgrader.services.prompt import document_label
 from llmgrader.services.unit_parser import DEFAULT_UNIT_TYPE
 
 INSTRUCTIONS = (
@@ -223,11 +224,12 @@ def _payload_last(payload: dict, images: list) -> list:
     return [*images, json.dumps(payload, indent=2, ensure_ascii=False)]
 
 
-def _with_figures(payload: dict, figures: list) -> list:
+def _with_figures(payload: dict, figures: list, documents: list = ()) -> list:
     """A tool result: each figure after its own label, then the JSON payload.
 
     Each image is preceded by "Figure n:", so the [Figure n] placeholders in
     the text map onto images unambiguously even when one could not be sent.
+    A lab's *documents* that are images follow, each after its own name.
     """
     payload = dict(payload)
     notes = cc.figure_notes(figures)
@@ -237,6 +239,11 @@ def _with_figures(payload: dict, figures: list) -> list:
     for number, figure in enumerate(figures, start=1):
         if figure is not None and len(figure.data) <= cc.MAX_FIGURE_BYTES:
             blocks.append(f"Figure {number}:")
+            blocks.append(Image(data=figure.data, format=figure.mime.split("/", 1)[1]))
+    for document in documents:
+        figure = cc.document_figure(document)
+        if figure is not None:
+            blocks.append(document_label(document))
             blocks.append(Image(data=figure.data, format=figure.mime.split("/", 1)[1]))
     return _payload_last(payload, blocks)
 
@@ -320,6 +327,10 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         portal_url opens the question on the course portal, where the student
         answers it.  slides are the lecture slides about it, with the ids
         read_material takes and a view_url the student can open.
+
+        A lab has a submission: the files the student's folder must hold, and
+        how to submit.  documents are the instructor's reference files that
+        the student may see.
         """
         log_call("get_question", course=course_id, unit=unit, qtag=qtag)
         grader = require_course(course_id)
@@ -340,7 +351,12 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         slides = slides_for(course_id, grader, unit_name, tag)
         if slides:
             payload["slides"] = slides
-        return _with_figures(payload, figures)
+        if question.get("submission"):
+            payload["submission"] = {**question["submission"], "how_to_submit": cc.HOW_TO_SUBMIT}
+        documents = cc.documents_at(question, "open")
+        if documents:
+            payload["documents"] = cc.document_contents(documents)
+        return _with_figures(payload, figures, documents)
 
     @mcp.tool()
     def get_rubric(course_id: str, unit: str, qtag: str) -> dict:
@@ -353,6 +369,10 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         the question's grading notes, which describe common mistakes and what
         is accepted.  Use it to see what counts and to aim feedback or hints at
         it; it does not contain the worked solution.
+
+        In a lab, [document: id] is an instructor's reference file and
+        [student file: id] one the student submits.  documents says which of
+        the first can be read, and with which tool.
         """
         log_call("get_rubric", course=course_id, unit=unit, qtag=qtag)
         grader = require_course(course_id)
@@ -372,7 +392,7 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
             }
             for item_id, item in (question.get("rubrics") or {}).items()
         ]
-        return {
+        payload = {
             "unit": unit_name,
             "qtag": tag,
             "parts": cc.parts_summary(question),
@@ -381,22 +401,33 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
             "rubric": items,
             "grading_notes": question.get("grading_notes", ""),
         }
+        if question.get("documents"):
+            payload["documents"] = cc.document_entries(question)
+        return payload
 
     @mcp.tool(description=(
         "Get the instructor's worked solution to one question, with its "
         "figures. unit and qtag come from list_questions.\n\n"
-        + cc.TUTOR_INSTRUCTION + " The result carries this as its instruction."))
+        + cc.TUTOR_INSTRUCTION + " The result carries this as its instruction. "
+        "An instructor can keep a solution private; the result then says so. "
+        "For a lab, documents are the reference files that go with it."))
     def get_solution(course_id: str, unit: str, qtag: str):
         log_call("get_solution", course=course_id, unit=unit, qtag=qtag)
         grader = require_course(course_id)
         unit_name, tag, question = cc.resolve_question(grader, unit, qtag)
-        figures = cc.solution_figures(question, grader.soln_pkg)
-        return _with_figures({
-            "unit": unit_name,
-            "qtag": tag,
-            "solution": cc.tidy_html(question.get("solution", "")),
-            "instruction": cc.TUTOR_INSTRUCTION,
-        }, figures)
+        payload = {"unit": unit_name, "qtag": tag}
+        figures = []
+        if cc.solution_readable(question):
+            figures = cc.solution_figures(question, grader.soln_pkg)
+            payload["solution"] = cc.tidy_html(question.get("solution", ""))
+        else:
+            payload["solution_private"] = cc.PRIVATE_SOLUTION_NOTE
+        documents = cc.documents_at(question, "tutor")
+        if documents:
+            payload["documents"] = cc.document_contents(documents)
+        if documents or "solution" in payload:
+            payload["instruction"] = cc.TUTOR_INSTRUCTION
+        return _with_figures(payload, figures, documents)
 
     # Practice grading, plans/mcp_grading.md.  Neither tool calls a model:
     # the student's AI grades, and the portal's own prompt and scoring make
@@ -419,7 +450,8 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         unit_name, tag, question = cc.resolve_question(grader, unit, qtag)
         label = cc.resolve_part(question, tag, part)
         prompt, mode, max_points = cc.grading_prompt(grader, question, label)
-        figures = cc.solution_figures(question, grader.soln_pkg)
+        figures = cc.solution_figures(question, grader.soln_pkg) if cc.solution_readable(question) else []
+        withheld = cc.withheld_from_prompt(question)
         return _with_figures({
             "unit": unit_name,
             "qtag": tag,
@@ -429,7 +461,8 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
             "prompt": prompt,
             "response_schema": GraderRawResult.model_json_schema(),
             "instruction": cc.GRADING_INSTRUCTION,
-        }, figures)
+            **({"left_out": withheld, "left_out_note": cc.LEFT_OUT_NOTE} if withheld else {}),
+        }, figures, cc.documents_at(question, *cc.READABLE_LEVELS))
 
     @mcp.tool()
     def score_grade(course_id: str, unit: str, qtag: str, grade: dict | str,

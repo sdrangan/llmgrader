@@ -16,13 +16,6 @@ This page follows a small lab that ships with LLM Grader,
 students draw points from two clusters, estimate their density, and choose the
 best kernel width.
 
-{: .warning }
-> **Not ready for students yet.** The course MCP does not follow a solution's
-> `mcp` level yet, so a student's assistant can read the whole `<solution>` of a
-> lab. Until it does, do not put a lab on your live portal if it has a `private`
-> document, or anything in its solution that students should not read. Testing
-> one on your own computer is fine.
-
 ## Ask the agent
 
 > Make a lab from labs/kde: students draw points from two clusters, plot them,
@@ -48,7 +41,9 @@ parts, the files to submit and the rubric before it writes anything.
 
 ## What to check yourself
 
-- **Who may see each document.** `private` is the default. Read the list.
+- **Who may see each document, and the solution.** `private` is the default for
+  a document, but **not for the solution**: see
+  [The solution's level](#the-solutions-level).
 - **The plots.** Open the reference plots. A grader compares students' plots
   with them, so a wrong one marks right answers wrong.
 - **What the rubric reads.** An item about a plot should name the plot's file,
@@ -121,6 +116,9 @@ files that the grader compares with:
 | `tutor` | may read it, and is asked to use it for hints |
 | `private` (default) | is told that it exists, and what it is |
 
+In the [course MCP](../mcp/overview.md), `get_question` gives a student's
+assistant the `open` documents, and `get_solution` the `tutor` ones.
+
 An assistant can be talked into showing whatever it can read, so make anything
 that must not reach a student `private`. The portal's grader always sees the
 document.
@@ -128,6 +126,21 @@ document.
 **Never list a document under `<assets>`** in `llmgrader_config.xml`. Anyone can
 open those. `create_soln_pkg` copies documents into a folder of the package that
 the portal never serves.
+
+### The solution's level
+
+`<solution>` takes the same attribute. **Its default is `tutor`**, as for every
+question: a student's assistant can read it. If the solution shows what students
+must work out, write:
+
+```xml
+<solution mcp="private">...</solution>
+```
+
+The assistant is then told that the solution is private. It can still read the
+rubric and the grading notes, so don't put the answer in those. A practice
+estimate from the student's own assistant is made without anything `private`, and
+says so.
 
 ## Pointing to files in the rubric
 

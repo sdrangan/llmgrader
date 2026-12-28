@@ -90,9 +90,9 @@ packages.
 | `list_courses`, `list_units` | `CourseRegistry`, `content.course_units` | titles, question counts, `unit_type` and `semester`, package version |
 | `list_unit_types` | `course_units`, the manifest's `unit_types` | each type used or described: title, description, its units |
 | `list_questions` | `content.course_units` | per question: unit, qtag, a 100-character label, parts, points; filter by `unit` or `unit_type` |
-| `get_question` | one question dict, the catalog in hand | its HTML text with `[Figure n]` placeholders, the figures as image blocks, `variation_guidance`, `portal_url`, and `slides` when there is a copy of the mirror (it never waits for one) |
-| `get_rubric` | one question dict | rubric items, grading notes |
-| `get_solution` | one question dict | the worked solution and its figures |
+| `get_question` | one question dict, the catalog in hand | its HTML text with `[Figure n]` placeholders, the figures as image blocks, `variation_guidance`, `portal_url`, and `slides` when there is a copy of the mirror (it never waits for one); for a lab, `submission` and its `open` `documents` |
+| `get_rubric` | one question dict | rubric items, grading notes, and for a lab which `documents` can be read and with which tool |
+| `get_solution` | one question dict | the worked solution and its figures, or `solution_private`; a lab's `tutor` `documents` |
 | `get_grading_prompt` | one question dict, `Grader.build_task_prompt` | the portal's grading prompt with `content.STUDENT_ANSWER_PLACEHOLDER` for the answer, the reply schema (`GraderRawResult`), the solution figures |
 | `score_grade` | one question dict, `Grader.grade_post_process` | the AI's grade scored as the portal scores a model's reply (`GradeResult`), marked `estimate` |
 | `list_materials` | the catalog | the kinds (description, policy), the units with material, every item: id, title, kind, units, part count |
@@ -106,7 +106,8 @@ packages.
 
 `get_grading_prompt` and `score_grade` call no model and write nothing
 (`plans/mcp_grading.md`). The prompt is the one `Grader.grade` sends, byte for
-byte apart from the placeholder, and a test holds it there. The tool takes no
+byte apart from the placeholder, and a test holds it there. For a lab, what is
+`private` is replaced by a note and named in `left_out` (`content._for_assistant`). The tool takes no
 answer, so the student's words stay in the conversation. `score_grade`'s
 `grade` is in `REDACTED_ARGUMENTS`, and a reply the portal would mark `error`
 is a `ToolError` naming the fix instead.
