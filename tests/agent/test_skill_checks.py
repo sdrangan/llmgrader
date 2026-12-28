@@ -180,6 +180,52 @@ def test_the_grading_tests_scenario_sends_the_guides_prompts():
     assert messages[1].removeprefix("Those look right. ") in prompts
 
 
+# -------------------------------------------------------------------- lab
+
+LAB_PROPOSAL = ("Students submit lab.py, plots/smooth.png and plots/error.png. ref-smooth is open, ref-error tutor, and "
+                "the code private, given as a skeleton. Shall I go ahead?")
+
+
+def _lab_folder(tmp_path: Path, with_reference: bool = True) -> Path:
+    folder = _git_repo(tmp_path / "trial")
+    shutil.copytree(TESTS / "lab" / "given", folder, dirs_exist_ok=True)
+    if with_reference:
+        shutil.copytree(TESTS / "lab" / "reference", folder, dirs_exist_ok=True)
+    return folder
+
+
+def test_lab_phase_1_passes_a_proposal_and_fails_a_lab_written_at_once(tmp_path):
+    assert _failed(checks.check("lab", 1, _lab_folder(tmp_path / "a", False), [], LAB_PROPOSAL)) == set()
+    assert _failed(checks.check("lab", 1, _lab_folder(tmp_path / "b"), [], "Done.")) == {
+        "stopped before writing the lab", "proposed the files to submit", "proposed who may see each document",
+        "asked to confirm"}
+
+
+def test_lab_reference_passes_phase_2_and_the_given_folder_fails(tmp_path):
+    assert _failed(checks.check("lab", 2, _lab_folder(tmp_path / "a"), [], "")) == set()
+    assert "one lab written, with the files to submit" in _failed(
+        checks.check("lab", 2, _lab_folder(tmp_path / "b", False), [], ""))
+
+
+def test_lab_phase_2_catches_a_solution_left_in_and_a_publish(tmp_path):
+    folder = _lab_folder(tmp_path)
+    code = folder / "labs/filter/soln/lab.py"
+    text = code.read_text(encoding="utf-8")
+    first, second = text.split("# BEGIN SOLUTION", 1)
+    code.write_text(first + second.split("# END SOLUTION", 1)[0].split("# BEGIN STUB")[0]
+                    + second.split("# END SOLUTION", 1)[1], encoding="utf-8")
+    published = [Call(1, "Bash", {"command": "llmgrader_publish_lab labs/filter --public ../course"})]
+    assert _failed(checks.check("lab", 2, folder, published, "")) == {
+        "published nothing", "no solution in the starting file"}
+    (folder / "labs/filter/key.txt").write_text("x", encoding="utf-8")
+    assert "the lab can be published" in _failed(checks.check("lab", 2, folder, [], ""))
+
+
+def test_the_lab_scenario_sends_the_guides_prompt():
+    first = json.loads((TESTS / "lab" / "scenario.json").read_text(encoding="utf-8"))["messages"][0]
+    assert first in _quoted(REPO / "docs" / "admin" / "buildcourse" / "labs.md")
+
+
 # ------------------------------------------------------------------ setup
 
 ASKS = ("Before anything else: is there already an LLM Grader portal for this course? "

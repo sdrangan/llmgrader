@@ -22,6 +22,14 @@ version. Read "Upgrading" for every version between yours and the new one.
   to `private` and a solution to `tutor`, as before.
 - `llmgrader_test` grades a folder with `<submission_dir>`, `llmgrader_answer`
   skips labs, and `llmgrader_validate` checks documents and references.
+- **Starting files for a lab.** `student="skeleton"` on a document gives students
+  the solution with its marked parts taken out, and `student="full"` the whole
+  file. The markers are `BEGIN SOLUTION`, `BEGIN TODO`, `BEGIN STUB` and
+  `END SOLUTION`, in code, Markdown and notebooks. The grader sees what students
+  were given, and awards nothing for it.
+- **`llmgrader_publish_lab`** writes a lab's starting files, its list of files to
+  submit, its rubric and its `open` images into the public course repository. It
+  stops if a file is unaccounted for or a solution's line would be published.
 - Example: `example_repo/labs/kde`.
 
 ### Upgrading
@@ -29,6 +37,8 @@ version. Read "Upgrading" for every version between yours and the new one.
 - The portal needs Pillow, and must be able to reach `github.com` and
   `raw.githubusercontent.com`. The submissions table gains a `submission_commit`
   column by itself.
+- Run `llmgrader_agent_setup --init` in the course repository for the new skill
+  text and the two free `llmgrader_publish_lab` commands.
 
 ## 0.6.0
 

@@ -86,6 +86,7 @@ The commands the agent runs are all available to you:
 | Task | Command | Page |
 | --- | --- | --- |
 | Check a unit, or the whole course | `llmgrader_validate [unit.xml]` | [Checking a Course](../reference/validate.md) |
+| List what publishing a lab would write | `llmgrader_publish_lab <lab> --dry-run` | [Writing a Lab](./labs.md#publishing-the-lab) |
 | Preview a unit as HTML | `create_qfile --input unit.xml --soln` | [Creating HTML and PDF Files](./htmlnotes.md) |
 | Check grading tests against their unit | `llmgrader_test check tests/*.xml` | [Testing Your Grading](./gradetests.md) |
 | Build the package | `create_soln_pkg --config llmgrader_config.xml` | [Uploading the Package](./upload.md) |

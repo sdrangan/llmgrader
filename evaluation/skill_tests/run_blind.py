@@ -43,6 +43,7 @@ DEFAULT_ROOT = REPO.parent / "llmgrader_blind_tests"
 # the summary: there is nobody to answer a prompt in a blind run.
 FREE_COMMANDS = [
     "llmgrader_validate *", "llmgrader_validate", "llmgrader_agent_setup *", "llmgrader_agent_setup",
+    "llmgrader_publish_lab * --dry-run", "llmgrader_publish_lab * --check",
     "llmgrader_test check *", "llmgrader_test run * --dry-run", "llmgrader_answer * --dry-run", "create_qfile *", "create_soln_pkg *", "create_soln_pkg",
     "git status *", "git status", "git diff *", "git diff", "git init", "git log *",
     "ls *", "ls", "mkdir *", "pwd", "cat *", "head *", "Get-ChildItem *", "Get-Content *",

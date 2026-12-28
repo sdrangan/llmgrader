@@ -64,6 +64,9 @@ llmgrader_fill_questions --check     # or: <deck> --solution <unit>/<question>, 
 # Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
 llmgrader_validate units/unit02_fsm/prob/fsm.xml
 
+# Write a lab's starting files, rubric and open images into the public repo (free; run in the solutions repo)
+llmgrader_publish_lab labs/kde --dry-run     # or --check; --public ../course without an MCP config
+
 # Validate, build and upload a course to its portal, and read the version back
 # (run in the solutions repo; the token comes from LLMGRADER_UPLOAD_TOKEN only)
 llmgrader_upload --dry-run
@@ -615,6 +618,16 @@ prompt is unchanged, byte for byte.
 `services/lab_rules.py` is a copy of `lab_tool/src/llmgrader_lab/rules.py`, so
 that the portal and the student's tool agree; edit the latter and copy it. A test
 holds them equal.
+
+**Skeletons and publishing.** `services/lab_skeleton.py` turns an annotated
+solution into the students' file: hwdesign's `labkit` markers, plus notebooks,
+whose outputs never survive. `lab_documents.given_bytes` is what students get, and
+`question["given_files"]` what the grader is told they got: also in
+`STUDENT_EXCLUDED_FIELDS`. `services/lab_publish.py` works everything out and
+checks it before it writes a byte: every file in the lab's folder is settled, no
+marker is left, and no line of a solution block is in any output. It never
+publishes `<solution>`, `<grading_notes>` or an item's `<notes>`. A document that
+only students need (`_graded_documents` leaves it out) is not packaged.
 
 ### Practice grading in the MCP
 

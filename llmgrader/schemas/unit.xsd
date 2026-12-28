@@ -68,6 +68,19 @@
         <xs:attribute name="src" type="xs:string" use="required"/>
         <!-- Omitted means private, so that a forgotten attribute hides a file. -->
         <xs:attribute name="mcp" type="mcpLevelEnum" use="optional"/>
+        <!-- What students get in the published lab folder.  skeleton: the file
+             with its marked parts removed.  Omitted means none. -->
+        <xs:attribute name="student" use="optional">
+          <xs:simpleType>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="none"/>
+              <xs:enumeration value="skeleton"/>
+              <xs:enumeration value="full"/>
+            </xs:restriction>
+          </xs:simpleType>
+        </xs:attribute>
+        <!-- Where it goes in that folder, if not at src. -->
+        <xs:attribute name="to" type="xs:string" use="optional"/>
       </xs:extension>
     </xs:simpleContent>
   </xs:complexType>
@@ -266,6 +279,12 @@
           <xs:complexType>
             <xs:sequence>
               <xs:element name="document" type="documentType" maxOccurs="unbounded"/>
+              <!-- For llmgrader_publish_lab: files in the lab's folder that are
+                   not documents and stay private, as a path or a pattern. -->
+              <xs:element name="ignore" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+              <!-- A line that may appear in a published file although a
+                   solution block has it too, such as library boilerplate. -->
+              <xs:element name="allow_shared" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
             </xs:sequence>
           </xs:complexType>
           <xs:unique name="uniqueDocumentId">

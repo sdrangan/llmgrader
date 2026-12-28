@@ -118,8 +118,8 @@ go-ahead. A go-ahead covers what it was given for, and nothing larger.
    for it, you may release to the portal, but only when the instructor asks
    for a release ([release.md](release.md)). Otherwise uploading is theirs,
    in a browser, and so is uploading an autograder to Gradescope. Never ask
-   for the portal's upload token. Adding a solution to the public slides counts too: it stays
-   in that repository's git history.
+   for the portal's upload token. Adding a solution to the public slides, or publishing a lab
+   ([lab.md](lab.md)), counts too: it stays in that repository's git history.
 
 Every stop is one of three kinds: before money is spent, before students
 see something, or at a judgment that's the instructor's. If you reach such a

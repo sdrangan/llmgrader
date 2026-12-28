@@ -41,6 +41,8 @@ FREE_COMMANDS = [
     "llmgrader_test run * --dry-run",
     "llmgrader_answer * --dry-run",
     "llmgrader_agent_setup --list",
+    "llmgrader_publish_lab * --dry-run",
+    "llmgrader_publish_lab * --check",
     "create_qfile *",
     "llmgrader_exam status *",
     "llmgrader_exam review *",

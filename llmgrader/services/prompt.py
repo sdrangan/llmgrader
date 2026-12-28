@@ -527,6 +527,17 @@ name]" anywhere in this prompt means the file with that name here.
   rubric item needs it, name its path, and do not guess what it held."""
 
 
+GIVEN_RULES = """\
+Students started from the instructor's version of these files. What is already in
+them is not the student's work. Award nothing for it, and judge what the student
+added or changed: a rubric item that only given code would meet is not met. A
+student may also have rewritten a file from scratch, which is fine."""
+
+
+def _given_section(given: list[dict]) -> str:
+    return "\n\n".join([GIVEN_RULES, *(f"[given code: {g['path']}]\n{_fenced(g['path'], g['text'])}" for g in given)])
+
+
 def document_label(document: dict) -> str:
     return f"[document: {document['id']}]"
 
@@ -929,6 +940,8 @@ class PromptBuilder:
         prompt += "\n\n--- GRADING NOTES ---\n" + grading_notes
         if question_dict.get("documents"):
             prompt += "\n\n--- REFERENCE DOCUMENTS ---\n" + _documents_section(question_dict["documents"])
+        if question_dict.get("given_files"):
+            prompt += "\n\n--- GIVEN CODE ---\n" + _given_section(question_dict["given_files"])
         prompt += "\n\n--- STUDENT SOLUTION ---\n"
         if submission is not None:
             prompt += _submission_section(submission)

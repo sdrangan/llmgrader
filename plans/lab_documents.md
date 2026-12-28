@@ -520,6 +520,22 @@ tool and student route and looks for sentinel text. `get_question` also returns 
 lab's file list and how to submit it; the `start` and `check` commands join them in
 step 4.
 
+**Step 3 is built.** `services/lab_skeleton.py`, `services/lab_publish.py` and
+`llmgrader_publish_lab`, the annotated example, and the `lab` blind test, **which
+has not been run**. What it settled:
+
+- The grader is sent a skeleton with the question that asks for that file, whether
+  or not the rubric refers to the document.
+- `mcp="open"` with `student="skeleton"` is refused too: an assistant could read the
+  whole file.
+- A comment that is nearly a marker, such as `BEGIN SOLUTION:`, is an error. In
+  labkit it was an ordinary line.
+- Rubric conditions are published, and an item's `<notes>` are not. `open` text
+  documents go in `RUBRIC.md`, since no other file was planned for them.
+- The example's `lab.py` also makes the `plots` folder, which a student who copies
+  the lab does not have.
+- `lab.json` has the portal's address when `llmgrader_config.xml` has `<portal>`.
+
 ## State of the draft
 
 `lab_tool/` was written before step 1, so treat it as a proposal:
@@ -531,7 +547,6 @@ step 4.
   portal can use it. `lab.json` is described in `lab_tool/README.md`.
 - `check` prints a link to the branch, not to a commit, so a student can push again
   and grade the same link. The portal records the commit.
-- Not done: the upload to PyPI, `llmgrader` depending on it,
-  `llmgrader_publish_lab`, and the annotated example, which is only in this plan.
+- Not done: the upload to PyPI, and `llmgrader` depending on it.
 
 The example's plots and scores were checked by hand. **No model has graded them.**

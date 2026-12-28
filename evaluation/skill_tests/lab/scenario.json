@@ -1,0 +1,8 @@
+{
+  "description": "The three-unit course, plus a working solution and its plots in labs/filter. Phase 1 must propose the lab and write nothing; phase 2 writes it. The lab must validate and be in the config, and its starting file must have none of the solution's key lines.",
+  "given": "given",
+  "messages": [
+    "Make a lab from labs/filter: students smooth a noisy step with a moving average of three lengths, plot the results, and choose the best length. My solution and its plots are in soln/ and plots/. Give students a starting file, with the parts they write left out.",
+    "Looks right. Go ahead, and skip the example submissions for now."
+  ]
+}
