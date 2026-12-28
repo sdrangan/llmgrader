@@ -59,3 +59,36 @@ def test_an_admin_sees_the_thinking_as_text_and_it_is_not_saved(job):
     del reply["thinking"]
     gp.submit_answer("5")
     expect(page.locator("#grade-thinking")).to_be_hidden(timeout=WAIT)
+
+
+@pytest.mark.parametrize("size", [(1400, 1000), (1280, 640), (375, 812)])
+@pytest.mark.parametrize("dragged", [False, True])
+def test_nothing_is_drawn_over_the_answer(job, size, dragged):
+    """A long question squeezed the answer box until it covered what is below it."""
+    gp, page, reply = job
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    gp.wait_for_grade_view()
+    page.evaluate("""() => { for (const id of ["question-text", "mobile-question-text"])
+        document.getElementById(id).innerHTML = "<p>A long question.</p>".repeat(60); }""")
+    divider = page.locator("#grade-view .divider")
+    if dragged:
+        if not divider.is_visible():
+            pytest.skip("a phone has no divider")
+        box = divider.bounding_box()
+        page.mouse.move(box["x"] + 20, box["y"] + 2)
+        page.mouse.down()
+        page.mouse.move(box["x"] + 20, size[1] - 140, steps=4)
+        page.mouse.up()
+    reply["thinking"] = "Checking the width scoring against the rubric. " * 30
+    gp.submit_answer("4")
+    expect(page.locator("#grade-thinking")).to_be_visible(timeout=WAIT)
+
+    boxes = [page.locator(s).bounding_box() for s in
+             ("#student-solution", "#grade-button", "#grade-live-status", "#grade-thinking")]
+    for above, below in zip(boxes, boxes[1:]):
+        assert above["y"] + above["height"] <= below["y"] + 1, boxes
+    assert boxes[0]["height"] >= 80
+    if not dragged:
+        panel = "#mobile-solution" if size[0] < 768 else "#grade-solution-panel"
+        outer = page.locator(panel).bounding_box()
+        assert boxes[-1]["y"] + boxes[-1]["height"] <= outer["y"] + outer["height"] + 1
