@@ -56,6 +56,9 @@ Git ignores `results/`. The portal grades `results_final/`, so nothing is submit
 change your code after that, `--submit` says that the results are out of date: run `check` and `copy_results`
 again. You can submit a run in which some checks failed.
 
+You can check part 1 before you write part 2. If your code stops at a part that is not finished, the checks use
+what it had done by then.
+
 If `llmgrader_lab` is not found, use `python -m llmgrader_lab`. A longer guide is
 [Doing a Lab](https://sdrangan.github.io/llmgrader/docs/student/lab.html).
 

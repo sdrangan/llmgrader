@@ -249,6 +249,8 @@ those that the checks need.
   student's own modules that the code imported. A README is not in it, since it is not run.
 - **A notebook's hash covers its cells only.** Saving it changes its outputs.
 - A note loses folders, the user's name and memory addresses, which differ between runs.
+- **Code that stops at an unfinished part does not fail the parts before it.** `checks.run`
+  gives what the code had done by then, and the results say where it stopped.
 - When a run did not make a plot, `copy_results` removes the older one and says so.
 - `start` writes the `.gitignore` if the lab has none, and refreshes `checks.py`.
 
