@@ -246,11 +246,17 @@ Point to your document with `<doc ref="..."/>`, and to a student's file with
 
 ```xml
 <item id="kde_plot" part="b" point_adjustment="+2">
-  <display_text>The plots show too little, about right, and too much smoothing</display_text>
-  <condition>Judge <file ref="kde"/> itself, not what the code should produce.
-    As in <doc ref="ref-kde"/>, width 0.1 is spiky, 0.25 shows two smooth
-    clusters, and 1.5 is a single wide blob. Contours and color maps are both
-    fine.</condition>
+  <display_text>The three plots are labeled, and go from spiky, to two smooth
+    clusters, to one wide blob</display_text>
+  <condition>Judge <file ref="kde"/>, and not what the code should draw.
+    Compare it with <doc ref="ref-kde"/>.
+    - 2 points: each plot is labeled with its width. Width 0.1 has many small
+      spikes, 0.25 has two smooth clusters, and 1.5 has one wide blob.
+    - 1 point: one plot does not look like this, or the widths are not labeled.
+    - 0 points: two or more plots do not look like this, or the file is missing.
+    - Not judged: the height of the peaks, the outline of the wide blob, and
+      whether contours, colors or 3D surfaces are used. A width used wrongly in
+      the code loses its point for the code, and not here again.</condition>
 </item>
 ```
 
@@ -261,12 +267,29 @@ not in text that students read.
 refers to is never sent, and `llmgrader_validate` warns you. Every grading call
 pays for the documents, so it also warns when a question's add up to a lot.
 
-**Say which file settles each item.** Students commit old plots, and write
-READMEs that claim more than the code does:
+### A clear item
 
-- For a plot, "judge the plot itself, not what the code should produce".
-- For a method, name the code, and say that a right-looking plot is not enough.
-- Say what may differ: seeds, colors, axis limits, another library.
+Students and the grader read the same text, so each has to be able to tell from it
+which score a submission gets. Every item in the KDE lab has the same shape:
+
+1. **The label names what earns the points.** The grader leans on it more than on
+   the rest.
+2. **Which file settles it.** Students commit old plots, and write READMEs that
+   claim more than the code does. For a plot, say to judge the plot, and not what
+   the code should draw. For a method, name the code, and say that a right-looking
+   plot is not enough.
+3. **What earns each score,** from full marks down to 0, in things that can be seen
+   or counted. "One is wrong" is clear, and "mostly right" is not.
+4. **What is not judged:** seeds, colors, axis limits, another library.
+5. **Where a mistake counts,** if it shows in two files. Above, a wrong width loses
+   a point for the code, and the plot made with it does not lose another.
+
+**An item whose score changes from run to run is usually not clear.** This one once
+said only that width 1.5 is "a single wide blob with a peak near 0.04". A notebook
+whose blob had a higher peak got 1 point in some runs and 2 in others, because
+nothing said whether the height mattered. With the wording above it got 2 every time.
+Grade each example a few times to find
+such items.
 
 ## Testing the lab
 

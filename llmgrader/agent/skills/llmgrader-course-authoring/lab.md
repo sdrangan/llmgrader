@@ -45,7 +45,8 @@ Wait for the instructor.
 ## 3. Draft
 
 Write the unit as `#the-files-students-submit`, `#reference-documents` and
-`#pointing-to-files-in-the-rubric` show.
+`#pointing-to-files-in-the-rubric` show. Write every rubric item in the shape of
+`#a-clear-item`: the file that settles it, what earns each score, and what is not judged.
 
 - `<documents>` comes first in `<unit>`, and `<submission>` goes in the
   question, after its text.

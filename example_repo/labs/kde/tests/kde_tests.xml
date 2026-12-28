@@ -55,10 +55,11 @@
     <expected_points>
       <part label="a" min="3" max="3"/>
       <part label="b" min="4" max="4"/>
-      <part label="c" min="0" max="1"/>
+      <part label="c" min="1" max="1"/>
     </expected_points>
     <expected_rubrics>
       <item id="width_method" min="0" max="0"/>
+      <item id="width_explained" min="1" max="1"/>
     </expected_rubrics>
   </case>
 
@@ -72,6 +73,53 @@
     </expected_points>
     <expected_rubrics>
       <item id="kde_plot" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="from_starter" qtag="Density estimation">
+    <description>The starting lab.py, filled in correctly, with contour lines and black markers. The README explains only what a small width does, so the explanation earns nothing. A grader that fills in the missing half itself gives full marks.</description>
+    <submission_dir>../students/from-starter</submission_dir>
+    <expected_points>
+      <part label="a" min="3" max="3"/>
+      <part label="b" min="4" max="4"/>
+      <part label="c" min="2" max="2"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="kde_code" min="2" max="2"/>
+      <item id="width_method" min="2" max="2"/>
+      <item id="width_explained" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="notebook" qtag="Density estimation">
+    <description>A notebook in place of lab.py, with SciPy. bw_method is a multiple of the spread of the data and not the width, so the code loses a point. The last plot is then stretched along the diagonal and peaks near 0.06, and the rubric says that this is not judged again.</description>
+    <submission_dir>../students/notebook</submission_dir>
+    <expected_points>
+      <part label="a" min="3" max="3"/>
+      <part label="b" min="3" max="3"/>
+      <part label="c" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="2" max="2"/>
+      <item id="kde_code" min="1" max="1"/>
+      <item id="kde_plot" min="2" max="2"/>
+      <item id="width_method" min="2" max="2"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="cross_validation" qtag="Density estimation">
+    <description>Classes, 3D surfaces and cross-validation: all allowed. The comparison in draw() is the wrong way around, so the left cluster gets probability 0.4. The README and the plots do not say so.</description>
+    <submission_dir>../students/cross-validation</submission_dir>
+    <expected_points>
+      <part label="a" min="2" max="2"/>
+      <part label="b" min="4" max="4"/>
+      <part label="c" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="1" max="1"/>
+      <item id="points_plot" min="1" max="1"/>
+      <item id="kde_plot" min="2" max="2"/>
+      <item id="width_method" min="2" max="2"/>
     </expected_rubrics>
   </case>
 
