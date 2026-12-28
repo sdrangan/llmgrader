@@ -32,6 +32,9 @@ Write what you want the way you'd describe it to a TA. For example:
 
 > Check the whole course and build the package.
 
+For a lab, with code and plots in a GitHub repository, see
+[Writing a Lab](./labs.md).
+
 The agent starts by checking the course as it stands (`llmgrader_validate`
 and `git status`). It models a new question on a similar one in your course
 and validates after every edit. It doesn't commit or push unless you ask.

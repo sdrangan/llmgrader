@@ -11,6 +11,8 @@ LAB = {"format": 1, "lab": "kde", "title": "Lab: Density Estimation",
        "files": [{"id": "readme", "path": "README.md"}, {"id": "code", "path": "lab.py", "alt": "lab.ipynb"},
                  {"id": "scatter", "path": "plots/scatter.png"}]}
 
+PNG = b"\x89PNG\r\n\x1a\n"
+
 
 def git(cwd, *a):
     subprocess.run(["git", "-c", "user.name=s", "-c", "user.email=s@x", *a], cwd=cwd, check=True, capture_output=True)
@@ -45,7 +47,7 @@ def finish(world, push=True):
     d = world / "work" / "labs" / "kde"
     (d / "README.md").write_text("answer")
     (d / "plots").mkdir(exist_ok=True)
-    (d / "plots" / "scatter.png").write_bytes(b"png")
+    (d / "plots" / "scatter.png").write_bytes(PNG)
     git(d, "add", ".")
     git(d, "commit", "-m", "lab")
     if push:
@@ -100,7 +102,8 @@ def test_ready_when_other_work_is_not_pushed(world, capsys):
 def test_alternative_path(world):
     d = finish(world)
     git(d, "mv", "lab.py", "lab.ipynb")
-    git(d, "commit", "-m", "notebook")
+    (d / "lab.ipynb").write_text(json.dumps({"cells": [{"cell_type": "code", "source": ["x = 1"]}]}))
+    git(d, "commit", "-am", "notebook")
     git(d, "push")
     assert main(["check", "labs/kde"]) == 0
 
@@ -117,12 +120,15 @@ def change(d, what):
         (d / "README.md").write_text("")
     elif what == "changed":
         (d / "lab.py").write_text("new")
+    elif what == "not an image":
+        (d / "plots/scatter.png").write_text("version https://git-lfs.github.com/spec/v1")
 
 
 @pytest.mark.parametrize("what, says", [
     ("missing", "plots/scatter.png: not found"), ("elsewhere", "Is it scatter.png?"),
     ("capitals", "Is it Plots/scatter.png?"), ("empty", "README.md: is empty"),
-    ("changed", "Not committed: lab.py (changed)")])
+    ("changed", "Not committed: lab.py (changed)"),
+    ("not an image", "scatter.png: is not a PNG")])
 def test_problems_in_files(world, capsys, what, says):
     change(finish(world), what)
     assert main(["check", "labs/kde"]) == 1
@@ -225,3 +231,21 @@ def test_lab_paths_stay_inside(path):
 def test_bad_lab_file(text):
     with pytest.raises(rules.RuleError):
         rules.parse_lab(text)
+
+
+def test_what_a_file_is_read_as():
+    book = json.dumps({"cells": [
+        {"cell_type": "markdown", "source": "Why"},
+        {"cell_type": "code", "source": ["a = 1\n", "b = 2"], "outputs": [{"text": "SECRET OUTPUT"}]}]})
+    text = rules.read_text("lab.ipynb", book.encode())
+    assert "a = 1\nb = 2" in text and "Why" in text and "SECRET" not in text
+    assert rules.read_text("README.md", "h\u00e9".encode("utf-16")) == "h\u00e9"
+    assert rules.file_kind("a/B.PNG") == "image" and rules.file_kind("Makefile") == "text"
+    assert rules.file_kind("report.pdf") is None
+
+
+@pytest.mark.parametrize("path, data, says", [
+    ("a.py", b"", "is empty"), ("a.py", b"\0\1", "not a text file"), ("a.ipynb", b"[]", "not a notebook"),
+    ("a.py", b"x" * (rules.MAX_TEXT_CHARS + 1), "characters"), ("a.png", b"hello", "is not a PNG")])
+def test_files_that_cannot_be_graded(path, data, says):
+    assert says in rules.file_problem(path, data)

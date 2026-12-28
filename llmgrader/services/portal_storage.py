@@ -64,6 +64,8 @@ class PortalStorage:
         "ref_soln": "TEXT",
         "grading_notes": "TEXT",
         "student_soln": "TEXT",
+        # For a lab, student_soln is the link, and this the commit graded.
+        "submission_commit": "TEXT",
         "model": "TEXT",
         "timeout": "REAL",
         "latency_ms": "INTEGER",
@@ -108,6 +110,7 @@ class PortalStorage:
         "tokens_out": "text",
         "tools_json": "text",
         "client_id": "text",
+        "submission_commit": "text",
     }
 
     def __init__(self):
@@ -209,6 +212,7 @@ class PortalStorage:
             "client_id": "TEXT",
             "course_id": "TEXT",
             "package_version": "TEXT",
+            "submission_commit": "TEXT",
         }
 
         # Add each column if missing

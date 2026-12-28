@@ -42,6 +42,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from llmgrader.services.lab_documents import DocumentError, copy_documents
+
 MATERIALS_DIR = "mcp_materials"
 MANIFEST = "manifest.json"
 FORMAT_VERSION = 2
@@ -1041,6 +1043,11 @@ def _build_unit(spec: UnitSpec, out_root: Path, log) -> dict:
         text = text.replace(f"/pkg_assets/{spec.stem}_images/",
                             f"/pkg_assets/{MATERIALS_DIR}/units/{spec.stem}_images/")
     (units_dir / f"{spec.stem}.xml").write_text(text, encoding="utf-8")
+    try:
+        copy_documents(spec.path, f"{MATERIALS_DIR}/units/{spec.stem}.xml", out_root.parent,
+                       default_root=spec.path.parent)
+    except DocumentError as exc:
+        raise MaterialsError(str(exc)) from exc
     log(f"  [unit] {spec.name}" + (f" ({spec.section})" if spec.section else "")
         + (f", {images} image(s)" if images else ""))
     return {"name": spec.name, "section": spec.section, "file": f"units/{spec.stem}.xml"}

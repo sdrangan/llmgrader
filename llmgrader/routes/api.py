@@ -23,6 +23,8 @@ from pathlib import Path
 from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FALLBACK
 from llmgrader.services.grader import preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
+from llmgrader.services.lab_rules import RuleError, parse_link
+from llmgrader.services import lab_submission
 from llmgrader.services.pkg_assets import is_servable
 from llmgrader.services.question_refs import QuestionRefError, QuestionRefs
 from llmgrader.services.package_archive import MAX_ARCHIVE_BYTES
@@ -482,6 +484,8 @@ class APIController:
                 payload["elapsed_seconds"] = max(0, int(time.time() - started_ts))
         if job.get("error"):
             payload["error"] = job["error"]
+        if job.get("file_problems"):
+            payload["file_problems"] = job["file_problems"]
         if include_result and job.get("result"):
             payload.update(job["result"])
         return payload
@@ -529,6 +533,33 @@ class APIController:
         for job_id in removable_job_ids:
             self.grade_jobs.pop(job_id, None)
 
+    def stop_grade_job(self, job_id: str, status: str, message: str, **fields) -> None:
+        """End a running job without a grade."""
+        with self.grade_job_lock:
+            job = self.grade_jobs.get(job_id)
+            if not job or job["status"] == "timed_out":
+                return
+            job.update(status=status, message=message, finished_at=self.utc_now(),
+                       finished_at_ts=time.time(), **fields)
+            self.release_active_job_locked(job)
+
+    def fetch_lab_files(self, job_id: str, job: dict):
+        """A lab's files, or None if the job was stopped here, before any paid call.
+
+        On the job's own thread: the portal has one worker, and a request that
+        waited for GitHub would hold up everyone.
+        """
+        try:
+            submission = lab_submission.fetch(job["student_soln"], job["question_dict"]["submission"]["files"])
+        except lab_submission.SubmissionError as exc:
+            self.stop_grade_job(job_id, "error", str(exc), error=str(exc))
+            return None
+        if submission.problems and not job["allow_missing"]:
+            self.stop_grade_job(job_id, "incomplete", "Some of the lab's files are not ready.",
+                                file_problems=submission.problems)
+            return None
+        return submission
+
     def run_grade_job(self, job_id: str) -> None:
         with self.grade_job_lock:
             job = self.grade_jobs.get(job_id)
@@ -542,7 +573,14 @@ class APIController:
         # Not self.grader: this thread has no request, so that would be the
         # default course's, and the grade would be filed under it.
         grader = job["grader"]
+        lab = {}
         try:
+            if job["question_dict"].get("submission"):
+                lab["submission"] = self.fetch_lab_files(job_id, job)
+                with self.grade_job_lock:
+                    expired = self.grade_jobs.get(job_id, {}).get("status") != "running"
+                if lab["submission"] is None or expired:
+                    return
             self.write_grade_input_debug(
                 scratch_dir=grader.scratch_dir,
                 unit=job["unit"],
@@ -566,20 +604,10 @@ class APIController:
                 timeout=job["timeout"],
                 solution_images=job["solution_images"],
                 session_id=job["session_id"],
+                **lab,
             )
         except Exception as exc:
-            with self.grade_job_lock:
-                current = self.grade_jobs.get(job_id)
-                if not current:
-                    return
-                if current["status"] == "timed_out":
-                    return
-                current["status"] = "error"
-                current["message"] = "Grading job failed."
-                current["error"] = str(exc)
-                current["finished_at"] = self.utc_now()
-                current["finished_at_ts"] = time.time()
-                self.release_active_job_locked(current)
+            self.stop_grade_job(job_id, "error", "Grading job failed.", error=str(exc))
             return
 
         with self.grade_job_lock:
@@ -902,7 +930,9 @@ class APIController:
         # by the course MCP; the portal page has no use for it.
         # UnitParser never loads slide_solution; it is here in case it ever does.
         STUDENT_EXCLUDED_FIELDS = {"solution", "solution_images", "slide_solution",
-                                   "grading_notes", "variation_guidance"}
+                                   "grading_notes", "variation_guidance",
+                                   # A lab's reference files, contents and all.
+                                   "documents"}
 
         def _strip_solution_fields(question: dict) -> dict:
             return {k: v for k, v in question.items() if k not in STUDENT_EXCLUDED_FIELDS}
@@ -1021,6 +1051,14 @@ class APIController:
 
             qdata = u[qtag]
             tools = qdata.get("tools", [])
+            fetch_seconds = 0.0
+            if qdata.get("submission"):
+                try:
+                    parse_link(str(student_soln))
+                except RuleError as exc:
+                    return jsonify({"error": f"{exc}."}), 400
+                solution_images = []
+                fetch_seconds = lab_submission.FETCH_SECONDS
 
             # An explicitly chosen model always wins; preferred_model only sets
             # the default for a client that sent none.
@@ -1052,7 +1090,8 @@ class APIController:
                     "started_at_ts": None,
                     "finished_at": None,
                     "finished_at_ts": None,
-                    "deadline_ts": now_ts + timeout_seconds + self.GRADE_JOB_TIMEOUT_GRACE_SECONDS,
+                    "deadline_ts": (now_ts + timeout_seconds + fetch_seconds
+                                    + self.GRADE_JOB_TIMEOUT_GRACE_SECONDS),
                     "error": None,
                     "result": None,
                     "grader": self.grader,
@@ -1065,6 +1104,8 @@ class APIController:
                     "api_key": api_key,
                     "timeout": timeout_seconds,
                     "solution_images": solution_images,
+                    # The student has seen which files are missing, and said go on.
+                    "allow_missing": data.get("allow_missing") is True,
                     "session_id": session_id,
                     "tools": tools,
                 }

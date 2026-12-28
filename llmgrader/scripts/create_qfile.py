@@ -19,6 +19,7 @@ import textwrap
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 
+from llmgrader.services.lab_documents import replace_refs
 from llmgrader.services.unit_parser import UnitParser, element_text
 
 
@@ -270,7 +271,7 @@ def parse_xml_file(xml_file, *, output_file=None, config_context=None, errors=No
             # Extract CDATA content
             solution_content = solution_elem.text if solution_elem.text else ''
             # Dedent code blocks
-            solution_content = dedent_code_blocks(solution_content)
+            solution_content = replace_refs(dedent_code_blocks(solution_content))
             if output_file is not None:
                 solution_content = rewrite_pkg_asset_urls(
                     solution_content,

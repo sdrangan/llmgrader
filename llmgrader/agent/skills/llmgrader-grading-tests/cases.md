@@ -47,6 +47,13 @@ meant it to be.
 If the question wants a drawing or a photo, describe it in words when words
 can earn the credit, or attach a file with `<images>`.
 
+**A lab** (a question with a `<submission>`) is answered with files. Use
+`<submission_dir>` in place of `<solution>`: a folder laid out as a student's
+would be, relative to the test file, usually in `students/` beside the unit. Make
+a case for a plot that does not match the code, one for a wrong method with a
+right-looking plot, and one for a missing file
+(`docs/admin/buildcourse/labs.md#testing-the-lab`). Run the code to make the plots.
+
 ## 3. Write the file
 
 One file per unit: `tests/<unit>_tests.xml` beside the unit, never directly

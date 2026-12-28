@@ -30,9 +30,11 @@ A unit XML file has the following high‑level structure:
 
 ```xml
 <unit id="...">
+    <documents>...</documents>      <!-- labs only -->
     <question qtag="..." preferred_model="simple">
         <question_text>...</question_text>
         <solution>...</solution>
+        <submission>...</submission> <!-- labs only -->
         <partial_credit>...</partial_credit>
         <required>...</required>
         <parts>...</parts>
@@ -174,6 +176,16 @@ next to a unit XML file and copies it to `<destination-stem>_images/`, unless an
 
 Contains the reference solution.  Also supports HTML and CDATA.
 This is what the grader uses to evaluate student responses.
+
+`mcp` is optional: `open`, `tutor` or `private`. It will say what a student's
+assistant may see of the solution through the course MCP. **It has no effect
+yet.**
+
+### Labs
+
+`<documents>` lists reference files for the grader, `<submission>` lists the
+files a student submits in a GitHub repository, and `<doc ref="..."/>` and
+`<file ref="..."/>` point to them. See [Writing a Lab](./labs.md).
 
 ### Slide Versions
 

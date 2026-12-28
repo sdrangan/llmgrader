@@ -192,6 +192,8 @@ class UnitAnswers:
     out_path: str
     planned: list[PlannedQuestion] = field(default_factory=list)
     results: list[AnswerResult] = field(default_factory=list)
+    #: Questions submitted as files, which were not asked.
+    skipped_labs: list[str] = field(default_factory=list)
 
     @property
     def missing_images(self) -> int:
@@ -707,6 +709,13 @@ def plan_answers(
                 f"{unit_path}: unit '{unit_name}' loaded no questions. Units available: {known}."
             )
 
+        # A lab is answered with files, which a blind answer cannot give.
+        labs = [q for q in questions if questions[q].get("submission")]
+        questions = {q: d for q, d in questions.items() if q not in labs}
+        if not questions or set(labs) & set(options.qtags or ()):
+            raise AnswerError(
+                f"{unit_path}: {', '.join(labs)}: a lab is submitted as files, so it cannot be answered blind."
+            )
         selected = _select_qtags(questions, options.qtags)
         if options.qtags and not selected:
             known = ", ".join(sorted(questions)) or "(none)"
@@ -720,6 +729,7 @@ def plan_answers(
             unit_path=os.path.abspath(unit_path),
             unit_name=unit_name,
             out_path=out_path,
+            skipped_labs=labs,
         )
 
         taken: set[str] = set()

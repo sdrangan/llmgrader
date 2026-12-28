@@ -3,10 +3,9 @@
 **Status: approved (2026-12-28).** Written against `75a09d2` (0.6.0).
 
 **Already here:** the example lab, `example_repo/labs/kde/`, and a draft of the
-student's tool, `lab_tool/`, with its tests. Nothing in `llmgrader` itself is
-built. The example's five submissions are also at
+student's tool, `lab_tool/`, with its tests. Step 1 is built. The example's five submissions are also at
 <https://github.com/sdrangan/llmgrader-lab-test>, for trying a real link. See
-"State of the draft" at the end.
+"State of the steps" and "State of the draft" at the end.
 
 A lab is graded by the LLM on a rubric. The student submits **one link**, to a
 folder in a public repository, and uploads nothing. Nothing is run. To grade well, the model needs to see what the right
@@ -496,6 +495,24 @@ Each step includes its part of "Instructions".
 
 **The `mcp` default.** *Proposed:* `private` for documents, so that a forgotten
 setting hides a file and does not expose it.
+
+## State of the steps
+
+**Step 1 is built.** `services/lab_documents.py`, `lab_submission.py` and
+`lab_rules.py`, the guide page `docs/admin/buildcourse/labs.md`, and `lab.md` in
+the authoring skill. The five examples have been fetched from the real test
+repository. **No model has graded them.** What it settled:
+
+- `lab_rules.py` is a copy of the student tool's `rules.py`, held equal by a test,
+  until `llmgrader-lab` is on PyPI and `llmgrader` can depend on it (step 4).
+- A student whose files are not all there can choose to be graded without them.
+- The commit comes from git's own listing of the repository, not GitHub's API,
+  which limits requests by address.
+- The leaks that step 1 itself would open are closed: `/unit` leaves documents out,
+  and `get_grading_prompt` leaves out private ones. `<solution mcp="...">` is read
+  but has no effect until step 2.
+- The blind skill test waits for step 3, since it ends with a skeleton. The page
+  for students waits for step 4, which has the commands that it describes.
 
 ## State of the draft
 

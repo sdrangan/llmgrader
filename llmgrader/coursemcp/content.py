@@ -364,6 +364,25 @@ def resolve_part(question: dict, qtag: str, part: str) -> str:
     )
 
 
+def _without_hidden(question: dict) -> dict:
+    """The question with what a student's assistant may not have taken out.
+
+    A private document keeps its description and says that it is not available.
+    An image is described too, since this prompt is text.
+    """
+    if not question.get("documents"):
+        return question
+    documents = []
+    for d in question["documents"]:
+        if d["mcp"] not in ("open", "tutor"):
+            d = {**d, "text": None, "image": None,
+                 "withheld": "Not available here. The portal's grader has it, so this estimate is less exact."}
+        elif d.get("image"):
+            d = {**d, "image": None, "withheld": "An image, which this prompt does not include."}
+        documents.append(d)
+    return {**question, "documents": documents}
+
+
 def grading_prompt(grader, question: dict, part: str) -> tuple[str, str, object]:
     """``(prompt, grading_mode, max_points)``: what ``Grader.grade`` sends.
 
@@ -371,7 +390,7 @@ def grading_prompt(grader, question: dict, part: str) -> tuple[str, str, object]
     placeholder where the student's answer goes.  The portal annotates
     student images too; the AI has those itself.
     """
-    task, max_points = grader.build_task_prompt(question, STUDENT_ANSWER_PLACEHOLDER,
+    task, max_points = grader.build_task_prompt(_without_hidden(question), STUDENT_ANSWER_PLACEHOLDER,
                                                 part_label=part)
     text, _uris = _build_message_content(task, question.get("solution_images") or [], [])
     partial_credit = question.get("partial_credit", False) is True

@@ -724,6 +724,18 @@ textarea {
     box-sizing: border-box;
 }
 
+/* A lab is answered with a link, so there is nothing to attach. */
+.solution-composer.lab .solution-attach-btn,
+.solution-composer.lab .solution-image-previews {
+    display: none;
+}
+
+.lab-files {
+    margin-top: 1em;
+    padding-top: 0.5em;
+    border-top: 1px solid #ccc;
+}
+
 /* + attach button */
 .solution-attach-btn {
     grid-area: attach;

@@ -591,6 +591,29 @@ its exam units and no materials.
 first, 30% relative cutoff) and merges literal line hits from text files
 (`code.find_lines`) at a fixed score by language, below the best ranked hit.
 
+### Labs
+
+`plans/lab_documents.md`. A question with a `<submission>` is answered with a
+link to a folder in a public GitHub repository. `services/lab_submission.py` reads
+only the listed files, on the grade job's thread (never in a request: one worker),
+at the commit it gets from git's own ref listing, since the API's rate limit is
+shared by a class. It follows no redirect. Missing files end the job as
+`incomplete`, before any paid call, unless the request says `allow_missing`.
+`gradetests` reads a `<submission_dir>` through the same `read_files`.
+
+`services/lab_documents.py` owns `<documents>` and the references. `<doc ref>`
+also decides what is sent: the parser puts only the documents a question refers to
+in its dict, contents included, so **`documents` must stay in
+`STUDENT_EXCLUDED_FIELDS`**, and `coursemcp/content.py` takes private ones out of
+`get_grading_prompt`. The build copies them to `unit_documents/`, which
+`pkg_assets.py` refuses to serve. `Grader.grade` takes the files as `submission`;
+a lab's images go last, each directly after its label. An ordinary question's
+prompt is unchanged, byte for byte.
+
+`services/lab_rules.py` is a copy of `lab_tool/src/llmgrader_lab/rules.py`, so
+that the portal and the student's tool agree; edit the latter and copy it. A test
+holds them equal.
+
 ### Practice grading in the MCP
 
 `get_grading_prompt` and `score_grade` (`plans/mcp_grading.md`) let a

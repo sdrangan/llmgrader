@@ -29,6 +29,13 @@
       <source>unit3/circuits.xml</source>
       <destination>unit3_circuits.xml</destination>
     </unit>
+
+    <!-- A lab, submitted as a folder in a GitHub repository. -->
+    <unit>
+      <name>Lab:  Density Estimation</name>
+      <source>labs/kde/kde.xml</source>
+      <destination>lab_kde.xml</destination>
+    </unit>
   </units>
 
   <assets>

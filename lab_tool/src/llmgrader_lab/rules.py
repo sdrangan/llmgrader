@@ -15,6 +15,16 @@ LAB_FILE = "lab.json"
 FORMAT = 1
 MAX_FILE_BYTES = 5_000_000
 MAX_TOTAL_BYTES = 20_000_000
+#: What a file may add to the prompt, after a notebook loses its outputs.
+MAX_TEXT_CHARS = 100_000
+
+IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
+TEXT_EXTENSIONS = frozenset("""
+    .md .txt .rst .tex .csv .tsv .json .yaml .yml .toml .ini .cfg .xml .html .css
+    .py .ipynb .m .jl .r .c .h .cc .cpp .hpp .cs .java .js .ts .go .rs .swift .kt .sql
+    .v .vh .sv .svh .vhd .vhdl .tcl .xdc .s .asm .sh .ps1 .bat .mk .cmake
+""".split())
+TEXT_NAMES = frozenset({"makefile", "dockerfile", "readme", "license"})
 
 _NAME = re.compile(r"[A-Za-z0-9_.-]+")
 
@@ -48,6 +58,72 @@ def clean_path(path: str) -> str:
     if not path or "\\" in path or ":" in path or p.is_absolute() or ".." in p.parts or str(p) == ".":
         raise RuleError(f"'{path}' is not a path inside the lab folder")
     return str(p)
+
+
+def file_kind(path: str) -> str | None:
+    """'image' or 'text', from the file's name, or None for a type that cannot be graded."""
+    p = PurePosixPath(path)
+    suffix = p.suffix.lower()
+    if suffix in IMAGE_EXTENSIONS:
+        return "image"
+    if suffix in TEXT_EXTENSIONS or p.name.lower() in TEXT_NAMES:
+        return "text"
+    return None
+
+
+def image_type(data: bytes) -> str | None:
+    """The type of an image, from its first bytes, or None if it is not one."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def notebook_text(raw: str) -> str:
+    """A notebook's code and text cells. Saved outputs are left out."""
+    try:
+        lines = []
+        for number, cell in enumerate(json.loads(raw)["cells"], start=1):
+            source = cell.get("source", "")
+            lines += [f"# ---- cell {number} [{cell.get('cell_type', 'code')}] ----",
+                      "".join(source) if isinstance(source, list) else source, ""]
+        return "\n".join(lines)
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise RuleError("is not a notebook that can be read") from e
+
+
+def read_text(path: str, data: bytes) -> str:
+    """A text file as it is graded. The RuleError says what is wrong, after the path."""
+    # PowerShell's > writes UTF-16
+    encoding = "utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+    text = data.decode(encoding, errors="replace").replace("\r\n", "\n")
+    if "\0" in text:
+        raise RuleError("is not a text file")
+    if path.lower().endswith(".ipynb"):
+        text = notebook_text(text)
+    if len(text) > MAX_TEXT_CHARS:
+        raise RuleError(f"has {len(text):,} characters, and the limit is {MAX_TEXT_CHARS:,}")
+    return text
+
+
+def file_problem(path: str, data: bytes) -> str | None:
+    """Why a submitted file cannot be graded, to follow its path in a message, or None."""
+    if not data:
+        return "is empty"
+    if len(data) > MAX_FILE_BYTES:
+        return f"is too large: the limit is {MAX_FILE_BYTES/1e6:.0f} MB"
+    if file_kind(path) == "image":
+        return None if image_type(data) else "is not a PNG, JPEG, GIF or WebP image, whatever its name says"
+    try:
+        read_text(path, data)
+    except RuleError as e:
+        return str(e)
+    return None
 
 
 def parse_lab(text: str) -> Lab:

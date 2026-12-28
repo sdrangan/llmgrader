@@ -132,6 +132,7 @@ wholesale.
 | `<description>` | **Required.** What the case is for. Printed whenever the case fails, so write it for the person reading the failure |
 | `<solution>` | The fake student answer. Use `CDATA` if it contains markup or LaTeX |
 | `<images>` | Optional. A list of `<image>` paths or data URIs to attach, for questions where students submit work as an image |
+| `<submission_dir>` | For a [lab](./labs.md#testing-the-lab), in place of `<solution>`: a folder laid out as a student's repository would be, relative to the test file |
 
 The assertion elements depend on how the question is graded.
 

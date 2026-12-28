@@ -61,7 +61,11 @@
   <xs:complexType name="caseType">
     <xs:all>
       <xs:element name="description" type="richTextType" minOccurs="1"/>
-      <xs:element name="solution" type="richTextType" minOccurs="1"/>
+      <!-- One or the other: a typed answer, or, for a question with a
+           <submission>, a folder laid out as a student's would be, relative
+           to this file.  `check` holds each case to its question. -->
+      <xs:element name="solution" type="richTextType" minOccurs="0"/>
+      <xs:element name="submission_dir" type="xs:string" minOccurs="0"/>
       <xs:element name="images" minOccurs="0">
         <xs:complexType>
           <xs:sequence>

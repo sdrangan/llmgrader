@@ -15,7 +15,8 @@ dependencies = [
     "pydantic>=2,<3",
     "pandas",
     "requests",
-    "cryptography>=43"
+    "cryptography>=43",
+    "pillow"
 ]
 
 [project.optional-dependencies]
