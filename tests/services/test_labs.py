@@ -633,15 +633,22 @@ def test_the_example_submissions_make_the_right_prompts(monkeypatch, tmp_path):
 
     monkeypatch.setattr("llmgrader.services.grader.OpenAI", Client)
     run_test_files([str(KDE_TESTS)], RunOptions(api_key="k", timeout=5.0, jobs=1, repeat=1))
-    assert len(prompts) == 5
-    for name, content in zip(("good", "wrong-points", "stale-plot", "wrong-method", "missing-plot"), prompts):
+    names = ("good", "wrong-points", "stale-plot", "wrong-method", "missing-plot", "from-starter", "notebook",
+             "cross-validation")
+    assert len(prompts) == len(names)
+    for name, content in zip(names, prompts):
         folder = KDE / "students" / name
         labels = [b["text"] for b in content[1:] if b["type"] == "input_text"]
         assert labels[:3] == ["[document: ref-scatter]", "[document: ref-kde]", "[document: ref-width]"]
         shown = ["scatter", "width"] if name == "missing-plot" else ["scatter", "kde", "width"]
         assert labels[3:] == [f"[student file: {f}]" for f in shown]
         text = content[0]["text"]
-        assert (folder / "lab.py").read_text(encoding="utf-8").strip() in text
+        if name == "notebook":      # its code and text, without its saved outputs
+            assert "gaussian_kde(train.T, bw_method=width)" in text and "the kernel width as `bw_method`" in text
+            assert "(500, 2) (500, 2)" in (folder / "lab.ipynb").read_text(encoding="utf-8")
+            assert "(500, 2) (500, 2)" not in text
+        else:
+            assert (folder / "lab.py").read_text(encoding="utf-8").strip() in text
         assert ("not found at plots/kde.png" in text) == (name == "missing-plot")
         assert "# Xtr, Xts = train_test_split(...)" in text.partition("--- GIVEN CODE ---")[2]
 

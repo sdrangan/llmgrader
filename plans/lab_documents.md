@@ -501,7 +501,7 @@ setting hides a file and does not expose it.
 **Step 1 is built.** `services/lab_documents.py`, `lab_submission.py` and
 `lab_rules.py`, the guide page `docs/admin/buildcourse/labs.md`, and `lab.md` in
 the authoring skill. The five examples have been fetched from the real test
-repository. **No model has graded them.** What it settled:
+repository. What it settled:
 
 - `lab_rules.py` is a copy of the student tool's `rules.py`, held equal by a test,
   until `llmgrader-lab` is on PyPI and `llmgrader` can depend on it (step 4).
@@ -562,4 +562,10 @@ copy, which a test already holds equal.
 - `check` prints a link to the branch, not to a commit, so a student can push again
   and grade the same link. The portal records the commit.
 
-The example's plots and scores were checked by hand. **No model has graded them.**
+The example's plots and scores were checked by hand. **GPT-5.6 Terra graded them on
+2026-12-28, three times each, and every score was as expected,** with the right reason
+in the feedback. So it did for three more submissions, which are not in the test
+repository: the starting file filled in, a notebook, and a program in another style.
+Eight submissions, 24 calls, about $0.59. Claude has not graded them. One item is not
+steady: `kde_plot` gives the notebook 1 or 2, since its plots come from the wrong width
+and still look about right.
