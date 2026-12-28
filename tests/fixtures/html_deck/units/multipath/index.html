@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Multipath, bandwidth and fading</title>
+<meta name="description" content="Why bandwidth decides which paths separate, and why the rest fade.">
+<meta name="llmgrader:unit" content="multipath">
+<meta name="llmgrader:portal" content="https://portal.example/c/wireless">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/dist/reveal.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css">
+<link rel="stylesheet" href="../../assets/deck.css">
+</head><body>
+<!-- Conventions for the attributes below: CLAUDE.md, "Slides". -->
+<div class="reveal"><div class="slides">
+
+<section id="many-paths" data-kind="concept" data-describe="Top view of a 12 by 7 meter room. One direct ray and four single wall reflections join the transmitter to the receiver. The direct ray is shortest.">
+<p class="kick">Multipath · Paths</p>
+<h1>The receiver hears many copies of one signal</h1>
+<div class="two wide"><svg class="pic" id="r1" role="img"></svg><div>
+<p>Each path has its own gain and delay:</p>
+\[ r(t)=\sum_{\ell} g_\ell\, e^{-j2\pi f_c\tau_\ell}\, u(t-\tau_\ell) \]
+<ul><li><b>Longer path:</b> weaker and later. Light covers 0.3 m per ns.</li><li><b>Phase:</b> at 2.4 GHz it turns once every 12.5 cm of path.</li></ul></div></div>
+<aside class="notes"><p>Until now the channel was one gain and one delay. In a room, the direct signal arrives with reflections from every wall. The picture shows only single bounces; real rooms have many more.</p><p>The point to stress is the difference in scale. A few meters of extra path changes the delay by only several nanoseconds, but a few centimeters changes the phase a lot. Delay decides whether we can separate paths. Phase decides how they add when we can't.</p></aside></section>
+
+<section id="bandwidth-taps" data-kind="concept" data-describe="The same five-path channel seen at 400, 100 and 20 MHz. At 400 MHz there are separate peaks. At 100 MHz they merge into a few lumps. At 20 MHz there is one broad pulse.">
+<p class="kick">Multipath · Bandwidth</p>
+<h1>Bandwidth decides which paths you can separate</h1>
+<p>Two paths separate only if their delays differ by about \(\Delta\tau \ge 1/B\).</p>
+<div class="three"><div><h2>400 MHz</h2><p>2.5 ns, 0.75 m of path</p><svg class="pic" id="c1"></svg></div><div><h2>100 MHz</h2><p>10 ns, 3 m of path</p><svg class="pic" id="c2"></svg></div><div><h2>20 MHz</h2><p>50 ns, 15 m of path</p><svg class="pic" id="c3"></svg></div></div>
+<p style="margin-top:20px">Colored sticks are the true paths. The dark curve is what the receiver sees. The axis is excess delay in ns.</p>
+<aside class="notes"><p>Nothing about the room changes across these three plots, only the bandwidth. A narrower signal has a wider pulse in time, so nearby arrivals overlap.</p><p>This is why the lab starts at 400 MHz in Sionna and then drops to 20 MHz. The Pluto will show the right-hand picture. The rule 1/B is approximate: with a good SNR and a model of the pulse you can do somewhat better.</p><p>The pulse here is a raised cosine with roll-off 0.5, and B is its half-amplitude bandwidth.</p></aside></section>
+
+<section id="fading-live" data-kind="figure" data-figure="fig-fading.html?scene=room&bw=20" data-describe="Interactive room with a draggable receiver, a bandwidth slider, the impulse response, and first-tap gain against receiver movement. At 20 MHz the gain swings by many dB over a few centimeters. At 400 MHz it is much steadier.">
+<p class="kick">Multipath · Fading</p>
+<h1>Fading is paths you can't separate</h1>
+<iframe title="Interactive bandwidth and fading figure"></iframe>
+<aside class="notes"><p>Press Sweep at 20 MHz and watch the gain swing as the receiver moves a few centimeters. Then raise the bandwidth to 400 MHz and sweep again: the first tap steadies, because it now holds mostly the direct path.</p><p>Run it at home with <a href="../../docs/demos/two-paths/">the two-path demo</a>.</p><p>Ask the class why before explaining. The paths did not change. At low bandwidth they land in the same tap and add with phases that depend on position.</p></aside></section>
+
+<section id="two-path-question" data-kind="question" data-describe="A direct path and one reflection that is 6 m longer.">
+<p class="kick">Multipath · Question</p>
+<h1>Question: can you separate the paths?</h1>
+<div data-question="multipath/two-path-resolution"><!-- llmgrader:question multipath/two-path-resolution 0123456789ab (generated: edit the unit XML) -->
+<p>A reflection travels 6 m farther than the direct path. The carrier is 2.4 GHz.</p>
+<ol type="a"><li>Find the delay difference, in ns.</li><li>Find the bandwidth \(B\) that separates the paths.</li><li>At 20 MHz, how far does the receiver move from a peak to a null?</li></ol>
+<!-- /llmgrader:question --></div>
+<div data-question-link="multipath/two-path-resolution"></div>
+<aside class="notes"><p>Allow five minutes.</p></aside></section>
+
+<section id="two-path-solution" data-kind="solution" data-question="multipath/two-path-resolution">
+<p class="kick">Multipath · Solution</p>
+<h1>Solution: two paths</h1>
+<ol type="a"><li>\(\Delta\tau = 6/c = 20\) ns.</li><li>\(B \ge 1/\Delta\tau = 50\) MHz.</li><li>A quarter of a wavelength, about 3 cm.</li></ol>
+<aside class="notes"><p>The common mistake in part (c) is to use half a wavelength.</p></aside></section>
+
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.2.1/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/contrib/auto-render.min.js"></script>
+<script src="../../assets/multipath.js"></script>
+<script>
+// Figures drawn on this deck's slides.
+{
+const $ = i => document.getElementById(i), room = MP.SCENES.room;
+MP.drawRoom($('r1'), room, room.rx);
+$('r1').setAttribute('aria-label', $('many-paths').dataset.describe);
+[['c1', .4], ['c2', .1], ['c3', .02]].forEach(([i, B]) => MP.drawCIR($(i), MP.paths(room, room.rx), B, false));
+}
+</script>
+<script src="../../assets/deck.js"></script>
+</body></html>

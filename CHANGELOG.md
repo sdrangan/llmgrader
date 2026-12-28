@@ -4,6 +4,26 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## Unreleased
+
+- **Lectures written as HTML pages.** The course MCP reads reveal.js decks from
+  the public repository `<code>` names: each slide's title, text, equations,
+  notes and `data-describe`, with a link to the live slide. `read_material`
+  takes a permanent `slide_id` as well as `page`, and outlines and search hits
+  give it. A deck names its unit in `<meta name="llmgrader:unit">`. One whose
+  unit is not in `llmgrader_config.xml` is skipped and reported, and does not
+  stop the build. See `docs/admin/mcp/html.md`.
+- Items and `materials.xml` can name a unit by its `<id>`. A material unit's id
+  may not be the `<id>` of another unit.
+- A docs page's link to an `.html` file in the repository is no longer reported
+  as a broken reference.
+
+### Upgrading
+
+- HTML decks need `LLMGRADER_MCP_CODE` set. The MCP usage database gains a
+  `slide_id` column by itself. claude.ai keeps its list of tools, so reconnect
+  the course once to get `slide_id`.
+
 ## 0.5.1
 
 - **Fixed: grades were filed under the default course.** On a portal with

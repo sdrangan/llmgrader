@@ -65,6 +65,7 @@ PDF -- so you describe yours with four ideas, and the tools stay the same.
 | Format | Files | A student's assistant gets |
 | --- | --- | --- |
 | `slides` | a `.pptx`, with its PDF export | each slide's image, title, text, speaker notes and figure description |
+| `slides` | an HTML deck in a public repository ([HTML pages](./html.md)) | the same without the image, and a link to the live slide |
 | `pdf` | a `.pdf`: a handout, problem sheet, paper, lab manual | each page's image, text and figure description |
 | `page` | Markdown in a docs tree published as a site ([Sources](./sources.md)) | the text, with a link to the published page |
 | `text` | code, LaTeX, Markdown, notebooks (outputs removed), anything else that is text | numbered lines |

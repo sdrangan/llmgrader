@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Bandwidth and fading</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="application/json" id="figure-settings">
+{"about": "Paths in a room or beside one wall, seen by a receiver of limited bandwidth, and the gain as it moves.",
+ "settings": {
+   "scene": {"values": {"room": "a room, five paths", "wall": "one wall, two paths"}, "default": "room"},
+   "bw": {"min": 10, "max": 1000, "unit": "MHz", "default": 400, "about": "bandwidth"},
+   "cm": {"min": -25, "max": 25, "unit": "cm", "default": 0, "about": "receiver movement"}}}
+</script>
+<link rel="stylesheet" href="../../assets/nyu.css">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding:4px;background:var(--bg);color:var(--ink);font:16px/1.35 var(--sans)}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px 28px;max-width:1240px;margin:auto}
+svg{display:block;width:100%;height:auto;font-size:16px;fill:var(--soft)}#room{touch-action:none}#rx{cursor:grab}
+h2{font-size:18px;margin:0 0 2px}h2 b{color:var(--violet)}
+form{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr auto auto;gap:6px 28px;align-items:end}
+label{font-weight:600}input{display:block;width:100%;height:32px;accent-color:var(--violet);margin:0}
+button,select{font:600 16px/1 inherit;font-family:inherit;height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ink);background:#fff;color:var(--ink)}
+button{background:var(--violet);border-color:var(--violet);color:#fff}:focus-visible{outline:3px solid var(--bright);outline-offset:2px}
+#say{margin:12px 0 0;font-size:18px;min-height:3em}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}form{grid-template-columns:1fr 1fr}#say{margin-top:4px}#room{width:68%;margin:auto}#cir,#fade{width:84%;margin:auto}}
+</style></head><body><main>
+<section><h2>Drag the receiver</h2><svg id="room" role="img" aria-label="Top view of transmitter, receiver, walls and ray paths"></svg><p id="say" aria-live="polite"></p></section>
+<section><h2>Channel seen with <b id="bwt"></b> of bandwidth</h2><svg id="cir" role="img" aria-label="Impulse response against delay"></svg>
+<h2>Gain of the first tap: <b id="gt"></b></h2><svg id="fade" role="img" aria-label="Gain in dB against receiver movement"></svg></section>
+<form onsubmit="return false">
+<label for="bw">Bandwidth<input id="bw" type="range" min="1" max="3" step="0.01"></label>
+<label for="cm">Move receiver<input id="cm" type="range" min="-25" max="25" step="0.1"></label>
+<select id="scene" aria-label="Scene"><option value="room">Room, five paths</option><option value="wall">One wall, two paths</option></select>
+<button id="play" type="button">Sweep</button></form>
+</main>
+<script src="../../assets/multipath.js"></script><script>
+{
+const $ = i => document.getElementById(i), q = new URLSearchParams(location.search);
+const num = (k, d, lo, hi) => { const v = parseFloat(q.get(k)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+let key = q.get('scene') === 'wall' ? 'wall' : 'room', base = [...MP.SCENES[key].rx], timer = 0;
+$('scene').value = key; $('bw').value = Math.log10(num('bw', 400, 10, 1000)); $('cm').value = num('cm', 0, -25, 25);
+function draw() {
+  const s = MP.SCENES[key], mhz = Math.round(10 ** $('bw').value), B = mhz / 1000, cm = +$('cm').value;
+  const ps = MP.drawRoom($('room'), s, [base[0] + cm / 100, base[1]]);
+  MP.drawCIR($('cir'), ps, B);
+  const g = MP.drawFading($('fade'), s, base, B, cm);
+  $('bwt').textContent = mhz + ' MHz'; $('gt').textContent = (g > 0 ? '+' : '') + g.toFixed(1) + ' dB';
+  // Count neighbours at least 1/B apart.
+  const t = ps.map(p => p.tau).sort((a, b) => a - b); let n = 1, last = t[0];
+  for (const v of t) if (v - last >= 1 / B) { n++; last = v; }
+  $('say').textContent = `Resolution is ${(1 / B).toFixed(1)} ns, or ${(MP.C / B).toFixed(2)} m of path. ` +
+    (n === 1 ? `${ps.length === 2 ? 'Both' : 'All ' + ps.length} paths blur together, so small movements change the gain.` : n === ps.length ? `${ps.length === 2 ? 'Both' : 'All ' + ps.length} paths are far enough apart to separate.` : `${ps.length} paths fall into about ${n} separable groups.`);
+}
+function stop() { cancelAnimationFrame(timer); timer = 0; $('play').textContent = 'Sweep'; }
+$('bw').oninput = draw; $('cm').oninput = () => { stop(); draw(); };
+$('scene').onchange = e => { stop(); key = e.target.value; base = [...MP.SCENES[key].rx]; $('cm').value = 0; draw(); };
+$('play').onclick = () => {
+  if (timer) return stop();
+  $('play').textContent = 'Stop'; const t0 = performance.now(), c0 = Math.asin($('cm').value / 25);
+  const step = t => { $('cm').value = 25 * Math.sin(c0 + (t - t0) / 3000); draw(); timer = requestAnimationFrame(step); };
+  timer = requestAnimationFrame(step);
+};
+let drag = false; const room = $('room');
+room.onpointerdown = e => { if (e.target.closest('#rx')) { stop(); drag = true; room.setPointerCapture(e.pointerId); } };
+room.onpointermove = e => {
+  if (!drag) return;
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(room.getScreenCTM().inverse()), s = MP.SCENES[key];
+  base = [Math.max(.6, Math.min(key === 'wall' ? 9.6 : 11.4, p.x / 100)), key === 'wall' ? 3.5 : Math.max(.8, Math.min(6.5, s.h - p.y / 100))];
+  if (key === 'wall') base[0] = Math.max(2.8, base[0]);
+  $('cm').value = 0; draw();
+};
+room.onpointerup = room.onpointercancel = () => drag = false;
+// Inside a slide, pass arrow keys on to the deck.
+addEventListener('keydown', e => { if (parent !== self && !/INPUT|SELECT/.test(e.target.tagName) && /^Arrow(Left|Right)$/.test(e.key)) parent.postMessage(JSON.stringify({ method: e.key === 'ArrowLeft' ? 'prev' : 'next' }), '*'); });
+draw();
+}
+</script></body></html>

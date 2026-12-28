@@ -73,15 +73,20 @@ class UnitResolver:
     """Turns a unit reference into the unit's name, or None.
 
     A reference is a unit ``<name>`` -- from llmgrader_config.xml, an
-    MCP-only unit, or a material ``<unit>`` -- or a material unit's id.  Names
-    match whatever their case and spacing: unit names carry double spaces
-    ("Unit 2:  Sequential Logic"), which nobody types twice the same way.
+    MCP-only unit, or a material ``<unit>`` -- or a unit's id: a material
+    unit's, or the ``<id>`` llmgrader_config.xml gives (*unit_ids* maps unit
+    names to those).  Names match whatever their case and spacing: unit names
+    carry double spaces ("Unit 2:  Sequential Logic"), which nobody types
+    twice the same way.
     """
 
-    def __init__(self, names: list[str], material_units: list[dict] | None = None):
+    def __init__(self, names: list[str], material_units: list[dict] | None = None,
+                 unit_ids: dict[str, str] | None = None):
         self.names = list(names)
         self.material_units = list(material_units or [])
-        self._by_id = {u["id"]: u["name"] for u in self.material_units}
+        self.unit_ids = {n: i for n, i in (unit_ids or {}).items() if i and n in self.names}
+        self._by_id = {i.lower(): n for n, i in self.unit_ids.items()}
+        self._by_id.update({u["id"]: u["name"] for u in self.material_units})
         self._by_name = {}
         for name in [*self.names, *(u["name"] for u in self.material_units)]:
             self._by_name.setdefault(_norm(name), name)
@@ -90,8 +95,8 @@ class UnitResolver:
         ref = (ref or "").strip()
         if not ref:
             return None
-        if ref in self._by_id:
-            return self._by_id[ref]
+        if ref.lower() in self._by_id:
+            return self._by_id[ref.lower()]
         return self._by_name.get(_norm(ref))
 
     def all_names(self) -> list[str]:
@@ -243,6 +248,23 @@ def portal_unit_names(config_path: str | Path) -> list[str]:
     return list(_portal_units(Path(config_path).resolve()).values())
 
 
+def portal_unit_ids(config_path: str | Path) -> dict[str, str]:
+    """``{unit name: <id>}`` for the units of llmgrader_config.xml that have one."""
+    import xml.etree.ElementTree as ET
+
+    path = Path(config_path).resolve().parent / "llmgrader_config.xml"
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return {}           # portal_unit_names' caller reports it
+    found = {}
+    for unit in root.iter("unit"):
+        name, unit_id = (unit.findtext("name") or "").strip(), (unit.findtext("id") or "").strip()
+        if name and unit_id:
+            found[name] = unit_id
+    return found
+
+
 def read_materials(config_path: str | Path, root_overrides: dict[str, str] | None = None,
                    *, unit_names: list[str] | None = None) -> MaterialsSpec:
     """``<materials>``, with every package path resolved and checked.
@@ -272,8 +294,13 @@ def read_materials(config_path: str | Path, root_overrides: dict[str, str] | Non
             unit_names += [u.name for u in read_units(config_path, root_overrides)]
         except MaterialsError:
             pass        # read_units' own call reports it
-    resolver = UnitResolver(unit_names, spec.material_units)
+    unit_ids = portal_unit_ids(config_path)
+    resolver = UnitResolver(unit_names, spec.material_units, unit_ids)
     taken = {u["id"] for u in spec.material_units}
+    shared = taken & {i.lower() for i in unit_ids.values()}
+    if shared:
+        problems.append(f"material unit id(s) {', '.join(sorted(shared))} are also the <id> of a "
+                        "unit in llmgrader_config.xml")
     clash = taken & {_norm(n) for n in unit_names}
     if clash:
         problems.append(f"material unit id(s) {', '.join(sorted(clash))} are also unit names")
@@ -907,6 +934,11 @@ def _build_item(item: ItemSpec, spec: MaterialsSpec, out_root: Path, deck_entrie
         for shown, full in _text_files(part):
             source = read_servable(full, shown, TEXT, ())
             if source is None:
+                if part.source_path.is_file() and full.suffix.lower() in (".html", ".htm"):
+                    raise MaterialsError(
+                        f"item {item.id!r}: {part.path} is an HTML file, which the package does "
+                        "not carry. An HTML slide deck is served from the public repository: "
+                        "name its folder in an <items source=\"mirror\">")
                 if part.source_path.is_file():
                     raise MaterialsError(f"item {item.id!r}: {part.path} cannot be served as text "
                                          "(binary, too large, build output or an unknown type)")

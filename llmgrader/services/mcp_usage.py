@@ -55,6 +55,9 @@ SCHEMA = {
     "material": "TEXT",
     "kind": "TEXT",
     "format": "TEXT",
+    # An HTML deck's slide by its permanent id (plans/html_materials.md):
+    # slide, its number, changes when slides are inserted.
+    "slide_id": "TEXT",
 }
 
 INDEXES = {

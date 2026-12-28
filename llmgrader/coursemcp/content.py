@@ -130,12 +130,14 @@ def unit_names(grader) -> list[str]:
 
 def unit_resolver(grader) -> UnitResolver:
     """What a material's unit reference resolves against: every unit, and
-    the material units by id as well (``materials.UnitResolver``)."""
+    those with an id by it as well (``materials.UnitResolver``)."""
     materials = load_materials(grader.soln_pkg)
     material_units = materials.material_units if materials else []
     material_names = {u["name"] for u in material_units}
+    metadata = getattr(grader, "unit_metadata", None) or {}
     return UnitResolver([n for n in unit_names(grader) if n not in material_names],
-                        material_units)
+                        material_units,
+                        {name: meta.get("id", "") for name, meta in metadata.items()})
 
 
 def resolve_unit(grader, unit: str) -> str:

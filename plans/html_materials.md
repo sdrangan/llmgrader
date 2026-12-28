@@ -1,6 +1,6 @@
 # Plan: lectures written as HTML pages
 
-**Status: approved (2026-12-26). Phases 1 and 2 are built; the rest is not.**
+**Status: approved (2026-12-26). Phases 1, 2, 2b and 3a are built; the rest is not.**
 Departures so far: the link and QR code appear at once instead of after a
 timeout; `data-question-link` places them apart from the question, since the
 sample's question pushed the code off its slide; and a unit `<id>` is checked
@@ -9,6 +9,11 @@ materials start to use it.
 **Revised and approved 2026-12-27; phase 2b is built:** a question's text, and its solution
 when asked for, are written into the deck by a command (section 8, phase 2b).
 This reverses the decision to keep no copy in the public repo.
+**Phase 3a (2026-12-27)** was tried on `units/free-space`, 58 slides. Departures:
+a deck whose unit the course does not have, or that names none, is skipped and
+reported rather than failing the build; a slide made at run time keeps its
+number and says that its text cannot be read; an id of digits alone is linked
+by position, since reveal.js reads it as one.
 The course is now `introwireless`, with decks under `units/<topic>/` and unit
 ids that name topics, not numbers.
 Written against `b6ef33c`, from the brief and sample deck of the same date,

@@ -16,6 +16,7 @@ and their assistant can then look up the course for itself.
 - [Packaging the course material](./package.md) -- kinds, units and items
 - [Past exams and unit types](./units.md)
 - [Material from a public repository](./sources.md) -- demos, labs, docs pages
+- [Lectures as HTML pages](./html.md) -- reveal.js decks, read from that repository
 - [Deploying and enabling it](./deploy.md)
 
 The student-facing instructions are in
@@ -40,6 +41,7 @@ behind an optional course access token.
 | Materials: `list_materials`, `get_material`, `read_material`, `search_materials` | Done |
 | Kinds, material-only units and items in `llmgrader_mcp_config.xml` | Done |
 | Formats: slides, PDFs page by page, docs pages, text and code | Done |
+| Lectures written as HTML pages (reveal.js), from that repository | Done |
 | Policies per kind: open, tutor, private | Done |
 | Material from a public GitHub repository, synced (`LLMGRADER_MCP_CODE`) | Done |
 | Descriptions of slide and PDF figures for search (optional, paid once) | Done |
@@ -62,7 +64,7 @@ behind an optional course access token.
 | `score_grade` | The assistant's grade, scored as the portal scores its grader's reply: points, maximum, and feedback with the rubric table, marked as an estimate |
 | `list_materials` | The course's kinds of material with your description of each, its units, and every item: id, title, kind, units |
 | `get_material` | One item: its units and how each was found, its parts (a deck with its outline, docs pages, files), and the slides that cite it |
-| `read_material` | One slide or PDF page (image, text, notes, figure description), or one file's lines, with a link the student can open |
+| `read_material` | One slide or PDF page (image, text, notes, figure description; an HTML deck has no images), or one file's lines, with a link the student can open |
 | `search_materials` | Slides, PDF pages, docs pages and code that mention a topic or an identifier, best match first |
 
 An **item** is what a student is pointed to: a lecture deck, a demo with its

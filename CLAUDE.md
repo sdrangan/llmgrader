@@ -508,7 +508,7 @@ so a test client must buffer (`buffered=True`) to see the row. A write never
 fails a call. Every tool argument must be in `IDENTIFIER_ARGUMENTS` or
 `REDACTED_ARGUMENTS`; a test fails otherwise, and an unlisted one is redacted
 anyway. A material call's row carries `material` (the item id), `kind`,
-`path`, `format` and `slide` (the page); `deck` and `demo` are no longer
+`path`, `format`, `slide` (the page) and `slide_id` (an HTML deck's); `deck` and `demo` are no longer
 written and stay only on old rows.
 
 The Analytics routes take `db=grade|mcp` (default `grade`, anything else
@@ -540,6 +540,16 @@ and the schema fixes `source` to `mirror`. A pattern name another item has
 gets `-<kind>` (`fsm-demo` beside the `fsm` deck); a folder an explicit item
 serves is skipped.
 
+**HTML decks** (`plans/html_materials.md`, `docs/admin/mcp/html.md`) come from
+the mirror only. `html_deck.read_deck` turns a reveal.js page, recognised by
+its contents, into the slides of a package deck plus `slide_id`, `kind`,
+`questions` and `figure`; it uses `services/deck_html.py`, parses and never
+runs. `CodeSnapshot.decks` holds them, numbered as reveal.js shows them. A
+deck's `<meta name="llmgrader:unit">` gives its item a unit unless the config
+or `materials.xml` does (`catalog._place_decks`). **A deck with no unit in the
+course is skipped and reported, never a build error**; any other item with no
+unit still stops the build.
+
 **Policies**, per kind: `open`; `tutor`, whose content always carries
 `content.TUTOR_INSTRUCTION` -- the same text `get_solution` returns as
 `instruction`; `private`, listed with `readable: false`, refused by the
@@ -555,7 +565,7 @@ the config's `<item id>`, then the repo's `materials.xml`
 records its `via`. `catalog_for` caches by the identity of the `Materials`
 and `CodeSnapshot` objects, which are replaced, never edited. Units resolve
 through `materials.UnitResolver` (a name in any spacing, or a material
-unit's id), the same at build and serve.
+unit's id, or a portal unit's `<id>`), the same at build and serve.
 
 **The build checks what the portal will serve.** `create_soln_pkg` and
 `llmgrader_mcp_build` run `build_catalog` against a local checkout
