@@ -39,8 +39,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from io import StringIO
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
+from llmgrader.services import lab_documents, lab_submission
 from llmgrader.services.unit_parser import UnitParser, clean_cdata
 
 
@@ -137,6 +138,8 @@ class TestCase:
     description: str
     solution: str
     images: list[str] = field(default_factory=list)
+    #: For a lab: a folder laid out as a student's, relative to the test file.
+    submission_dir: str | None = None
     expected_points: list[PartExpectation] = field(default_factory=list)
     expected_result: str | None = None
     expected_rubrics: list[RubricExpectation] = field(default_factory=list)
@@ -177,6 +180,8 @@ class QuestionInfo:
     parts: list[dict] = field(default_factory=list)
     rubric_items: dict[str, dict] = field(default_factory=dict)
     rubric_groups: list[dict] = field(default_factory=list)
+    #: The files a lab asks for, or None for a question that is typed in.
+    submission: dict | None = None
 
     @property
     def part_points(self) -> dict[str, float]:
@@ -301,6 +306,7 @@ def load_test_file(path: str) -> UnitTestFile:
             qtag=(case_elem.get("qtag") or "").strip(),
             description=_element_content(case_elem.find("description")),
             solution=_element_content(case_elem.find("solution")),
+            submission_dir=(case_elem.findtext("submission_dir") or "").strip() or None,
             line=lines.get(case_path),
         )
 
@@ -405,6 +411,7 @@ def load_unit(path: str) -> UnitInfo:
             parts=UnitParser._parse_question_parts_for_validation(question),
             rubric_items=rubric_items,
             rubric_groups=rubric_groups,
+            submission=lab_documents.read_submission(question),
         )
 
     return unit
@@ -513,7 +520,7 @@ def check_file(test_file: UnitTestFile, unit_data: UnitInfo, *, coverage: bool =
                 line=case.line,
                 case_id=case_id,
             )
-        if not case.solution.strip():
+        if not case.solution.strip() and not case.submission_dir:
             report(
                 LEVEL_ERROR,
                 f"case `{case_id}`: <solution> is empty; an empty solution grades as a blank "
@@ -584,6 +591,22 @@ def _check_case_against_question(
                 case_id=case_id,
             )
         )
+
+    # -- a lab is graded from a folder, and nothing else is ----------------
+    if question.submission and not case.submission_dir:
+        report(LEVEL_ERROR, f"'{question.qtag}' is a lab, graded from files; name a folder with "
+                            "<submission_dir> in place of <solution>.", line=case.line)
+    elif case.submission_dir and not question.submission:
+        report(LEVEL_ERROR, f"has a <submission_dir>, but '{question.qtag}' has no <submission>; "
+                            "use <solution>.", line=case.line)
+    elif case.submission_dir:
+        if case.solution.strip() or case.images:
+            report(LEVEL_ERROR, "has a <submission_dir> and also a <solution> or <images>; the files in "
+                                "the folder are the whole answer.", line=case.line)
+        try:
+            load_case_submission(case, path, question.submission)
+        except GradeTestError as exc:
+            report(LEVEL_ERROR, str(exc), line=case.line)
 
     # -- overall-outcome assertions must match the question's grading mode ---
     if question.partial_credit and case.expected_result is not None:
@@ -1322,6 +1345,14 @@ def synthesize_package(unit_path: str, dest_dir: str) -> tuple[str, str]:
 
     # /pkg_assets/<name> resolves against the package root.
     config_path = find_course_config(unit_path)
+    try:
+        lab_documents.copy_documents(
+            Path(unit_path), unit_file, Path(dest_dir),
+            default_root=Path(os.path.dirname(config_path or unit_path)))
+    except ET.ParseError:
+        pass    # the package's own validation reports it
+    except lab_documents.DocumentError as exc:
+        raise GradeTestError(str(exc)) from exc
     if config_path is not None:
         _replay_assets(config_path, dest_dir)
 
@@ -1392,6 +1423,18 @@ def load_case_images(case: TestCase, test_file_path: str) -> list[str]:
         data_uris.append(f"data:{mime};base64,{encoded}")
 
     return data_uris
+
+
+def load_case_submission(case: TestCase, test_file_path: str, submission: dict):
+    """The files of a case's ``<submission_dir>``, read as a repository's would be."""
+    folder = os.path.normpath(os.path.join(
+        os.path.dirname(os.path.abspath(test_file_path)), case.submission_dir or ""))
+    if not case.submission_dir or not os.path.isdir(folder):
+        raise GradeTestError(f"<submission_dir> '{case.submission_dir or ''}' is not a folder.")
+    try:
+        return lab_submission.read_folder(folder, submission["files"])
+    except lab_submission.SubmissionError as exc:
+        raise GradeTestError(f"<submission_dir> '{case.submission_dir}': {exc}") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -1840,6 +1883,8 @@ class _PlannedCase:
     unit_name: str
     model: str
     file_path: str
+    #: A lab's files (lab_submission.Submission), read while planning.
+    submission: object = None
     #: The key of the model's own provider, set just before the first call.
     api_key: str | None = field(default=None, repr=False)
 
@@ -1982,6 +2027,13 @@ def _plan_run(paths, options: RunOptions, env: RunEnvironment, pkg_context, mode
                     "pass --pkg instead."
                 )
 
+            submission = None
+            if question_dict.get("submission"):
+                try:
+                    submission = load_case_submission(case, path, question_dict["submission"])
+                except GradeTestError as exc:
+                    raise GradeTestError(f"{path}: case `{case.case_id}`: {exc}") from exc
+
             model = model_override or preferred_model_for(question_dict, case.qtag) or DEFAULT_MODEL_SIMPLE
             case_run = CaseRun(
                 case_id=case.case_id,
@@ -2001,6 +2053,7 @@ def _plan_run(paths, options: RunOptions, env: RunEnvironment, pkg_context, mode
                     unit_name=unit_name,
                     model=model,
                     file_path=path,
+                    submission=submission,
                 )
             )
 
@@ -2021,9 +2074,11 @@ def _grade_attempt(item: _PlannedCase, repeat_index: int, options: RunOptions, e
         session_id=session_id,
         model=item.model,
         description=item.case.description,
-        solution=item.case.solution,
+        solution=item.case.solution or f"The files in {item.case.submission_dir}",
         expectations=_expectations(item.case),
-        reference_image_count=len(item.question_dict.get("solution_images") or []),
+        reference_image_count=(
+            len(item.question_dict.get("solution_images") or [])
+            + sum(1 for d in item.question_dict.get("documents", []) if d["kind"] == "image")),
         question_text=str(item.question_dict.get("question_text") or ""),
     )
 
@@ -2040,6 +2095,7 @@ def _grade_attempt(item: _PlannedCase, repeat_index: int, options: RunOptions, e
             timeout=options.timeout,
             solution_images=images or None,
             session_id=session_id,
+            **({"submission": item.submission} if item.submission is not None else {}),
         )
     except Exception as exc:  # a failed call is a result to report, not a crash
         attempt.error = f"{type(exc).__name__}: {exc}"

@@ -26,7 +26,7 @@ from pydantic import ValidationError, ConfigDict, field_validator, model_validat
 
 import sys
 from datetime import datetime, timezone
-from llmgrader.services.prompt import PromptBuilder
+from llmgrader.services.prompt import PromptBuilder, lab_images
 from llmgrader.services.package_archive import ArchiveError, extract_package
 from llmgrader.services.package_contents import (
     compare_contents, describe_removed, package_contents)
@@ -422,7 +422,7 @@ class ProviderTimeoutError(Exception):
 
 
 def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
-                        student_images, supported_tools, rubric_ids=()):
+                        student_images, supported_tools, rubric_ids=(), labeled_images=()):
     """Build the callable that grades one request through the Responses API.
 
     ``rubric_ids`` is part of the interface callers share and is not used here.
@@ -431,11 +431,14 @@ def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
     requested_tools = [tool for tool in (tools or []) if tool in supported_tools]
 
     text, image_uris = _build_message_content(task, ref_images, student_images)
-    if image_uris:
+    if image_uris or labeled_images:
         # Responses API expects top-level input items to be messages, not raw
         # content parts.
         message_content = [{"type": "input_text", "text": text}]
         for data_uri in image_uris:
+            message_content.append({"type": "input_image", "image_url": data_uri})
+        for label, data_uri in labeled_images:
+            message_content.append({"type": "input_text", "text": label})
             message_content.append({"type": "input_image", "image_url": data_uri})
         openai_input = [{"role": "user", "content": message_content}]
     else:
@@ -588,7 +591,7 @@ def claude_text(resp) -> str:
 
 
 def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
-                           student_images, supported_tools, rubric_ids=()):
+                           student_images, supported_tools, rubric_ids=(), labeled_images=()):
     """Build the callable that grades one request through Claude's Messages API."""
     # Imported here so that an environment without the package still grades
     # with OpenAI.
@@ -604,6 +607,8 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
     client = anthropic.Anthropic(api_key=api_key, max_retries=1)
 
     content = claude_content(*_build_message_content(task, ref_images, student_images))
+    for label, data_uri in labeled_images:
+        content += claude_content(label, [data_uri])
 
     output_config = {"format": {"type": "json_schema", "schema": CLAUDE_REPLY_SCHEMA}}
     spec = get_spec(model)
@@ -1136,6 +1141,7 @@ class Grader:
         question_dict: dict,
         student_soln : str,
         part_label: str = "all",
+        submission=None,
     ) -> tuple[str, int | list[int] | None]:
         """
         Build the grading prompt sent to the language model.
@@ -1148,6 +1154,8 @@ class Grader:
             The student's submitted solution text.
         part_label: str
             The specific part being graded, or "all" for whole-question grading.
+        submission: Submission | None
+            The files of a lab, read already.  They take the place of student_soln.
 
         Returns
         -------
@@ -1161,7 +1169,7 @@ class Grader:
             the maximum points for that part.  Note that this field is returned even if partial_credit is False,
             since the maximum points may still be relevant for grading and feedback.
         """
-        return self.prompt_builder.build_task_prompt(question_dict, student_soln, part_label)
+        return self.prompt_builder.build_task_prompt(question_dict, student_soln, part_label, submission)
 
     def grade_post_process(
         self,
@@ -1632,7 +1640,7 @@ class Grader:
         )
 
 
-    def _make_llm_caller(self, provider, model, api_key, task, timeout, tools=None, solution_images=None, ref_solution_images=None, rubric_ids=()):
+    def _make_llm_caller(self, provider, model, api_key, task, timeout, tools=None, solution_images=None, ref_solution_images=None, rubric_ids=(), labeled_images=()):
         """
         Creates a function that calls the specified LLM provider with the given parameters.
 
@@ -1659,6 +1667,9 @@ class Grader:
         ref_solution_images: list[str] | None
             Optional list of base64 data URI strings extracted from the reference
             solution (e.g. from <img> tags in the <solution> CDATA block).
+        labeled_images: list[tuple[str, str]]
+            A lab's images, as (label, data URI), sent last, each directly after
+            its label.
 
         Returns
         -------
@@ -1693,6 +1704,7 @@ class Grader:
             student_images=solution_images or [],
             supported_tools=self.SUPPORTED_TOOLS,
             rubric_ids=rubric_ids,
+            **({"labeled_images": labeled_images} if labeled_images else {}),
         )
 
     def get_admin_key(self, model: str) -> tuple[str | None, str | None]:
@@ -1807,7 +1819,8 @@ class Grader:
             api_key: str | None = None,
             timeout: float = 20.,
             solution_images: list[str] | None = None,
-            session_id: str | None = None) -> GradeResult:
+            session_id: str | None = None,
+            submission=None) -> GradeResult:
         """
         Grades a student's solution with the requested model.
         
@@ -1838,6 +1851,9 @@ class Grader:
             by the student alongside their solution.
         session_id: str | None
             Optional 8-character hex session UUID for analytics (no PII).
+        submission: Submission | None
+            The files of a lab (services/lab_submission.py), which a question
+            with a <submission> needs; student_soln is then their link.
 
         Returns
         -------
@@ -1845,6 +1861,9 @@ class Grader:
             The grading dictionary result containing 'result', 'full_explanation', and 'feedback'.
             Note the pydantic GradeResult model is converted to a dict before returning.
         """
+        if question_dict.get("submission") and submission is None:
+            raise ValueError(f"'{qtag}' is a lab: it is graded from its files, and none were given.")
+
         # An explicitly requested model always wins; otherwise the question's
         # preferred_model sets the default, and DEFAULT_MODEL_SIMPLE backstops
         # both.
@@ -1883,7 +1902,9 @@ class Grader:
             question_dict,
             student_soln,
             part_label=part_label,
+            **({"submission": submission} if submission is not None else {}),
         )
+        labeled_images = lab_images(question_dict, submission)
 
         # Before the key check, so nobody is asked for a key that would not help.
         spec = get_spec(model)
@@ -1933,6 +1954,7 @@ class Grader:
                     solution_images=solution_images or [],
                     ref_solution_images=question_dict.get("solution_images", []),
                     rubric_ids=set(rubrics or {}),
+                    **({"labeled_images": labeled_images} if labeled_images else {}),
                 )
             except Exception as e:
                 detail = f"Failed to initialize LLM client: {e}"
@@ -2014,6 +2036,9 @@ class Grader:
             tools=tools,
             tool_call_summary=tool_call_summary,
         ).model_dump()
+        if submission is not None:
+            # In the feedback, so that it reaches the student and Gradescope too.
+            grade["feedback"] = f"{grade['feedback']}\n\n{submission.summary()}".strip()
 
         # ---------------------------------------------------------
         # 4. Save raw response to scratch/resp.json
@@ -2046,6 +2071,7 @@ class Grader:
             ref_soln=solution,
             grading_notes=grading_notes,
             student_soln=student_soln,
+            submission_commit=submission.commit if submission is not None else None,
             part_label=part_label,
             unit_name=unit_name,
             qtag=qtag,

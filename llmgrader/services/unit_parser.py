@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 
 import xmlschema
 
+from llmgrader.services import lab_documents
 from llmgrader.services.models import resolve_preferred_model
 from llmgrader.services.question_refs import slugify
 
@@ -498,6 +499,10 @@ class UnitParser:
             errors.append(f"{source_label}: /unit: Missing required unit id attribute on <unit>.")
 
         questions = root.findall("question")
+        lab_errors, lab_warnings = lab_documents.unit_problems(root)
+        errors += [f"{source_label}: {problem}" for problem in lab_errors]
+        warnings += [f"{source_label}: {problem}" for problem in lab_warnings]
+
         if not questions:
             # A unit planned but not yet written: a course skeleton lists its
             # units before their questions exist.  Valid, so the course still
@@ -520,7 +525,7 @@ class UnitParser:
             if not question_text:
                 errors.append(f"{source_label}: {question_path}: Missing or empty <question_text>.")
 
-            solution = (question.findtext("solution") or "").strip()
+            solution = element_text(question.find("solution"))
             if not solution:
                 errors.append(f"{source_label}: {question_path}: Missing or empty <solution>.")
 
@@ -579,7 +584,7 @@ class UnitParser:
 
                 if cls.is_feedback_only(rubric_item):
                     feedback_only_ids.add(rubric_id)
-                    if not (rubric_item.findtext("condition") or "").strip():
+                    if not element_text(rubric_item.find("condition")):
                         errors.append(
                             f"{source_label}: {rubric_path}: A feedback-only item needs a <condition> saying what to analyze."
                         )
@@ -754,6 +759,8 @@ class UnitParser:
                 continue
 
             collected_errors.extend(cls.validate_unit_file(xml_path))
+            collected_errors.extend(
+                lab_documents.file_problems(Path(xml_path), default_root=Path(config_dir))[0])
 
         assets_elem = config_root.find("assets")
         if assets_elem is None:
@@ -1225,6 +1232,32 @@ class UnitParser:
 
         return data_uris
 
+    @staticmethod
+    def _add_lab_fields(question_dict: dict, question: ET.Element, documents: dict[str, dict]) -> None:
+        """What a lab adds to a question (plans/lab_documents.md).
+
+        References become the labels that the prompt gives the files, and the
+        documents referred to come with the question.  An ordinary question is
+        left exactly as it was.
+        """
+        submission = lab_documents.read_submission(question)
+        if submission is not None:
+            question_dict["submission"] = submission
+        refs = lab_documents.question_refs(question)
+        used = [doc for doc_id, doc in documents.items() if ("doc", doc_id) in refs]
+        if used:
+            question_dict["documents"] = used
+        level = (question.find("solution").get("mcp") if question.find("solution") is not None else None)
+        if level:
+            question_dict["solution_mcp"] = level
+        if not refs:
+            return
+        for name in ("solution", "grading_notes"):
+            question_dict[name] = lab_documents.replace_refs(question_dict[name])
+        for item in question_dict["rubrics"].values():
+            for name in ("condition", "notes", "display_text"):
+                item[name] = lab_documents.replace_refs(item[name])
+
     def _parse_unit_file(
         self, name: str, xml_path: str, soln_pkg_path: str, log, validation_errors: list[str]
     ) -> tuple[dict, dict] | None:
@@ -1277,6 +1310,14 @@ class UnitParser:
             "unit_type": (root.get("unit_type") or "").strip() or DEFAULT_UNIT_TYPE,
             "semester": (root.get("semester") or "").strip(),
         }
+
+        try:
+            documents = lab_documents.load_package_documents(root, xml_path, soln_pkg_path)
+        except lab_documents.DocumentError as exc:
+            error = f"{xml_path}: /unit/documents: {exc}"
+            validation_errors.append(error)
+            log.write(f"Validation error: {error}\n")
+            return None
 
         unit_dict = {}
 
@@ -1439,6 +1480,7 @@ class UnitParser:
                 "rubric_groups": rubric_groups,
                 "preferred_model": preferred_model,
             }
+            self._add_lab_fields(question_dict, question, documents)
 
             unit_dict[qtag] = question_dict
 

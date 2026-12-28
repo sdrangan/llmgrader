@@ -35,6 +35,7 @@ from xml.etree import ElementTree as ET
 from llmgrader.services.authoring_check import PKG_PREFIX, _read_config, _resolve_pkg_asset
 from llmgrader.services.deck_html import (
     DeckTree, Element, Slide, fragment_problems, parse_deck, slide_fragment)
+from llmgrader.services.lab_documents import replace_refs
 from llmgrader.services.question_refs import QuestionRefError, QuestionRefs, slugify
 from llmgrader.services.unit_parser import element_text
 
@@ -74,7 +75,7 @@ def _points(part) -> float:
 def _read_question(elem, unit_path: Path) -> QuestionSource:
     def first(*names):
         for name in names:
-            html = element_text(elem.find(name))
+            html = replace_refs(element_text(elem.find(name)))
             if html:
                 return name, html
         return names[-1], ""

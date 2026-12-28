@@ -41,6 +41,69 @@
     </xs:sequence>
   </xs:complexType>
 
+  <!-- A lab's reference documents and the files a student submits
+       (plans/lab_documents.md).  <doc ref="..."/> and <file ref="..."/> in a
+       solution, condition or note point to them; UnitParser checks that they
+       resolve, since a reference in CDATA is text to a schema. -->
+  <xs:simpleType name="labId">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z0-9][a-z0-9-]*"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- What a student's assistant may do with it, through the course MCP. -->
+  <xs:simpleType name="mcpLevelEnum">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="open"/>
+      <xs:enumeration value="tutor"/>
+      <xs:enumeration value="private"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="documentType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="id" type="labId" use="required"/>
+        <!-- Relative to this file, and inside the repository. -->
+        <xs:attribute name="src" type="xs:string" use="required"/>
+        <!-- Omitted means private, so that a forgotten attribute hides a file. -->
+        <xs:attribute name="mcp" type="mcpLevelEnum" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="submissionFileType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="id" type="labId" use="required"/>
+        <xs:attribute name="path" type="xs:string" use="required"/>
+        <!-- Another path that is also accepted, such as lab.ipynb for lab.py. -->
+        <xs:attribute name="alt" type="xs:string" use="optional"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="submissionType">
+    <xs:sequence>
+      <xs:element name="file" type="submissionFileType" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="type" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:enumeration value="github"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="solutionType" mixed="true">
+    <xs:complexContent>
+      <xs:extension base="richTextType">
+        <xs:attribute name="mcp" type="mcpLevelEnum" use="optional"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
   <xs:complexType name="partType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="part_label" type="xs:string"/>
@@ -94,7 +157,14 @@
   <xs:complexType name="questionType">
     <xs:all>
       <xs:element name="question_text" type="richTextType" minOccurs="0"/>
-      <xs:element name="solution" type="richTextType" minOccurs="0"/>
+      <xs:element name="solution" type="solutionType" minOccurs="0"/>
+      <!-- The answer is a link to a folder with these files, not typed text. -->
+      <xs:element name="submission" type="submissionType" minOccurs="0">
+        <xs:unique name="uniqueFileId">
+          <xs:selector xpath="file"/>
+          <xs:field xpath="@id"/>
+        </xs:unique>
+      </xs:element>
       <!-- What llmgrader_fill_questions writes on a slide in place of
            question_text and solution, when the full text is too long for one.
            The portal, the MCP and the grader never load either; slide_solution
@@ -192,6 +262,17 @@
     <xs:complexType>
       <xs:sequence>
         <xs:element name="digitalsign" type="trueFalseEnum" minOccurs="0"/>
+        <xs:element name="documents" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="document" type="documentType" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+          <xs:unique name="uniqueDocumentId">
+            <xs:selector xpath="document"/>
+            <xs:field xpath="@id"/>
+          </xs:unique>
+        </xs:element>
         <xs:element name="question" type="questionType" minOccurs="0" maxOccurs="unbounded"/>
         <!-- After every question, so the questions stay contiguous. -->
         <xs:element name="print" type="printType" minOccurs="0" maxOccurs="unbounded"/>

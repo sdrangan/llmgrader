@@ -4,6 +4,30 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## Unreleased
+
+- **Labs graded from a student's GitHub repository.** A question with a
+  `<submission>` lists the files that students must have in a folder, and is
+  answered with a link to it. The portal reads those files at the latest commit,
+  says which are missing before anything is paid for, and grades text, code,
+  notebooks and plots. The commit is stored with the grade. See
+  `docs/admin/buildcourse/labs.md`.
+- **Reference documents.** A unit's `<documents>` lists plots, numbers and code
+  for the grader, and `<doc ref="..."/>` in a rubric, solution or note points to
+  one. They are packaged in a folder that is never served.
+- `llmgrader_test` grades a folder with `<submission_dir>`, `llmgrader_answer`
+  skips labs, and `llmgrader_validate` checks documents and references.
+- Example: `example_repo/labs/kde`.
+
+### Upgrading
+
+- **Do not put a lab on a live portal yet** if it has a `private` document or
+  anything in its `<solution>` that students should not read: the course MCP still
+  returns the whole solution.
+- The portal needs Pillow, and must be able to reach `github.com` and
+  `raw.githubusercontent.com`. The submissions table gains a `submission_commit`
+  column by itself.
+
 ## 0.6.0
 
 - **Lectures written as HTML pages.** The course MCP reads reveal.js decks from

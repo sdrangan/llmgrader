@@ -17,7 +17,8 @@ So the route serves an allowlist, built from the package itself:
 Anything else is a 404.  On top of that, a file the package uses as a unit,
 or as its config or version record, is refused even when an ``<assets>``
 destination happens to cover it: an asset mapped onto the package root
-must not re-open the hole.
+must not re-open the hole.  So is a lab's reference documents' folder, which can
+hold the worked solution's code.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ import posixpath
 import threading
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+
+from llmgrader.services.lab_documents import DOCUMENTS_DIR
 
 CONFIG_NAME = "llmgrader_config.xml"
 PACKAGE_INFO_NAME = "package_info.json"
@@ -56,6 +59,9 @@ class AssetPolicy:
     def allows(self, filename: str) -> bool:
         rel = normalize(filename)
         if rel is None or rel in self.protected:
+            return False
+        # By folded case: Windows would open Unit_Documents too.
+        if rel.split("/")[0].lower() == DOCUMENTS_DIR:
             return False
         if rel in self.asset_files:
             return True

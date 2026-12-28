@@ -241,6 +241,9 @@ def _print_image_warning(report) -> None:
     and must work without --pkg, but a score produced without the figure is
     worthless, and silence here would let it look fine.
     """
+    for unit in report.units:
+        for qtag in unit.skipped_labs:
+            print(f"  skipped '{qtag}': a lab is submitted as files.")
     if not report.missing_images:
         return
     print()

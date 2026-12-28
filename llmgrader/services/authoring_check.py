@@ -2,12 +2,13 @@
 
 ``llmgrader_validate`` sits on this module. It reuses the validation the
 portal and ``create_soln_pkg`` already do -- ``UnitParser.validate_unit_text``
-and ``UnitParser.validate_course_package_config`` -- and adds the two
+and ``UnitParser.validate_course_package_config`` -- and adds the
 cross-file checks a loose unit file cannot make on its own:
 
 * every ``<img src>`` in a question or solution, or its slide version, resolves to a file, a
   ``/pkg_assets/...`` path through the course config's ``<assets>`` (or the
   legacy ``images/`` folder beside the unit);
+* a lab's reference documents exist, inside the repository, and can be read;
 * the unit is listed in the course config at all, since one that is not
   is silently left out of the package.
 
@@ -22,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from llmgrader.services import lab_documents
 from llmgrader.services.deck_html import fragment_problems, slide_fragment
 from llmgrader.services.gradetests import find_course_config
 from llmgrader.services.question_refs import slug_clashes, slugify
@@ -140,6 +142,11 @@ def check_unit(unit_path: Path, *, config_path: Path | None = None) -> Report:
                 f"{label}: not listed under <units> in {config_path}; "
                 "it will be left out of the package."
             )
+
+    errors, warnings = lab_documents.file_problems(
+        unit_path, default_root=config_path.parent if config_path else unit_path.parent)
+    report.errors += errors
+    report.warnings += warnings
 
     root = ET.fromstring(text)
     for clash in slug_clashes(dict.fromkeys(q.get("qtag") or "" for q in root.findall("question"))):

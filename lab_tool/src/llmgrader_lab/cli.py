@@ -142,10 +142,9 @@ def check_files(folder: Path, lab: rules.Lab) -> tuple[list[tuple[bool, str]], l
             continue
         size = (folder / rel).stat().st_size
         total += size
-        if size == 0:
-            report.append((False, f"{rel}: is empty"))
-        elif size > rules.MAX_FILE_BYTES:
-            report.append((False, f"{rel}: is {size/1e6:.1f} MB, and the limit is {rules.MAX_FILE_BYTES/1e6:.0f} MB"))
+        problem = rules.file_problem(rel, (folder / rel).read_bytes())
+        if problem:
+            report.append((False, f"{rel}: {problem}"))
         else:
             report.append((True, rel))
             found.append(rel)

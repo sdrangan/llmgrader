@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 import argparse
 from pathlib import Path, PurePosixPath
 
+from llmgrader.services.lab_documents import copy_documents, document_sources
 from llmgrader.services.package_info import write_package_info
 from llmgrader.services.unit_parser import UnitParser
 
@@ -210,6 +211,12 @@ def main(argv=None):
             inputs.append(images_source)
             print(f"    Images: {images_source} -> {images_dest.relative_to(output_dir)}")
 
+        # A lab's reference documents, in a folder that no route serves.
+        documents = copy_documents(source_full, dest_filename, output_dir, default_root=config_dir)
+        inputs += documents
+        if documents:
+            print(f"    Documents: {len(documents)}, for the grader only")
+
         inputs.append(source_full)
         copied_files.append((unit_name, source_path, dest_filename))
         print(f"  [{unit_name}]")
@@ -284,6 +291,7 @@ def main(argv=None):
         inputs += [mcp_config, descriptions_dir(mcp_config)]
         inputs += build_inputs(spec)
         inputs += [path for unit in mcp_units for path in (unit.path, unit.images) if path]
+        inputs += [path for unit in mcp_units for path in document_sources(unit.path, config_dir)]
         print()
 
     # Version the package, last, so the hash covers everything above.

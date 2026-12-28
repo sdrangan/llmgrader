@@ -17,7 +17,8 @@ proposal for the whole unit: a table with one row per question (what it asks,
 parts and points, binary or partial credit, tier). Don't send one proposal
 per question. Draft, validate, and show the whole unit at stop 2. Follow the
 source's numbering and point values unless the instructor says otherwise. A
-problem whose answer is a drawing, a code file or a physical build needs the
+problem whose answer is code with plots may be a lab ([lab.md](lab.md)). One
+whose answer is a drawing, a single code file or a physical build needs the
 instructor's choice: an image the student uploads, a text answer that
 describes it, or leaving the problem out. Flag it in the proposal; don't
 pick for them.

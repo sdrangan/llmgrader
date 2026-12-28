@@ -1535,6 +1535,7 @@ function displayQuestion(qtag) {
 
     // Update question text
     questionBox.innerHTML = qdata.question_text || "";
+    showLabFiles(questionBox, qdata.submission);
     
     // Trigger MathJax rendering if it actually loaded
     typesetMath();
@@ -1590,6 +1591,41 @@ function displayQuestion(qtag) {
     restorePartUI(qtag, partSelect.value);
 
     applyQuestionModel();
+}
+
+
+// A lab is answered with one link, to a folder holding the files it lists:
+// show the list under the question, and make the answer box a link field.
+function showLabFiles(questionBox, submission) {
+    document.getElementById("solution-composer")?.classList.toggle("lab", Boolean(submission));
+    const solBox = document.getElementById("student-solution");
+    if (solBox) {
+        solBox.dataset.typedPlaceholder ??= solBox.placeholder;
+        solBox.placeholder = submission
+            ? "https://github.com/<you>/<repository>/tree/main/<folder>"
+            : solBox.dataset.typedPlaceholder;
+    }
+    if (!submission) return;
+
+    const box = document.createElement("div");
+    box.className = "lab-files";
+    const intro = document.createElement("p");
+    intro.textContent = "Submit a link to a folder in your public GitHub repository. "
+        + "The portal reads these files from it, so push them first:";
+    const list = document.createElement("ul");
+    submission.files.forEach(f => {
+        const item = document.createElement("li");
+        [f.path, f.alt].filter(Boolean).forEach((path, i) => {
+            if (i > 0) item.append(" or ");
+            const code = document.createElement("code");
+            code.textContent = path;
+            item.append(code);
+        });
+        item.append(`: ${f.description}`);
+        list.append(item);
+    });
+    box.append(intro, list);
+    questionBox.append(box);
 }
 
 
@@ -1714,6 +1750,7 @@ function resizeAndEncodeImage(file) {
 
 async function addSolutionImagesFromFiles(files, unitName, qtag) {
     if (!unitName || !qtag) return 0;
+    if (currentUnitItems[qtag]?.submission) return 0;   // a lab's images are in its folder
 
     const imageFiles = Array.from(files || []).filter(file =>
         file && typeof file.type === "string" && file.type.startsWith("image/")
@@ -1834,7 +1871,7 @@ function initSolutionImageAttach() {
 // ---------------------------
 //  GRADE CURRENT QUESTION
 // ---------------------------
-async function gradeCurrentQuestion() {
+async function gradeCurrentQuestion(allowMissing = false) {
     const dropdown = document.getElementById("question-number");
     const qtag = dropdown.value;
 
@@ -1854,6 +1891,7 @@ async function gradeCurrentQuestion() {
     }
     const apiKey = getApiKey(provider);
 
+    let gradeAnyway = false;
     const gradeBtn = document.getElementById("grade-button");
     const liveStatus = document.getElementById("grade-live-status");
     gradeBtn.disabled = true;
@@ -1877,7 +1915,8 @@ async function gradeCurrentQuestion() {
                 api_key : apiKey,
                 provider: provider,
                 timeout: timeout,
-                solution_images: solutionImages
+                solution_images: solutionImages,
+                allow_missing: allowMissing
             })
         });
 
@@ -1937,6 +1976,16 @@ async function gradeCurrentQuestion() {
 
             if (statusData.status === "timed_out") {
                 throw new Error(statusData.error || "Grading timed out.");
+            }
+
+            // A lab with files missing: nothing was graded, or paid for, yet.
+            if (statusData.status === "incomplete") {
+                const problems = (statusData.file_problems || []).map(p => `- ${p}`).join("\n");
+                gradeAnyway = confirm(
+                    `Not graded yet. These files are not ready:\n\n${problems}\n\n`
+                    + "Choose Cancel to fix and push them, or OK to grade without them.");
+                if (liveStatus) liveStatus.textContent = "Not graded: some files are not ready.";
+                break;
             }
 
             if (statusData.status === "error") {
@@ -2009,6 +2058,7 @@ async function gradeCurrentQuestion() {
         gradeBtn.disabled = false;
         gradeBtn.textContent = "Grade";
     }
+    if (gradeAnyway) await gradeCurrentQuestion(true);
 }
 
 
