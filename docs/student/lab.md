@@ -7,9 +7,14 @@ has_children: false
 
 # Doing a Lab
 
-In a lab you write code and make plots on your own computer, and answer the
-question on the portal with **one link**, to a folder in your GitHub repository.
-You upload nothing.
+A **lab** is work that you do on your own computer, and not in the portal's answer box. You
+write code, run it, and save plots and results in a folder of your GitHub repository. Then
+you answer the question on the portal with **one link**, to that folder. You upload nothing.
+
+<img src="../images/labs/lab_flow.svg" alt="Write code from the starting files, run llmgrader_lab check, fix and repeat, then copy_results to keep a run. Push it to your public GitHub repository, paste the link into the portal and press Grade. Read the feedback, improve your work and push again" width="100%">
+
+This page follows part 1 of a small lab on density estimation. Yours will have other files,
+and the steps are the same.
 
 ## What you need
 
@@ -56,11 +61,24 @@ two files, and **never overwrite your work**.
 
 ## 2. Do the work
 
-Fill in the parts marked `TODO`. The question on the portal lists the files to
-submit and where each has to be. Two things to watch:
+Open the lab on the portal. The question says what to do, which files to submit, and where
+each has to be:
+
+<img src="../images/labs/question.png" alt="The Points question: draw 1000 points from two Gaussian clusters. Below it, the files to submit, lab.py and results_final/scatter.png, and the checks" width="620" style="border: 1px solid #d0d7de;">
+
+Then fill in the parts marked `TODO` in the starting file:
+
+```python
+# TODO:  Set the means and covariances of the two clusters.
+#   mu[k] is the mean of cluster k, and cov[k] is its covariance
+prob = np.array([0.6, 0.4])
+mu = np.array([[-1.5, 0], [1.5, 1]])
+# cov = ...
+```
 
 - **Names must match exactly, capitals included.** `Plots/scatter.png` is not
   `plots/scatter.png`.
+- **Keep the names of the variables** that the question gives. The checks look for them.
 - **Save your plots as image files.** If you use a notebook, the portal reads its
   code and text, and not its saved outputs.
 
@@ -68,27 +86,66 @@ submit and where each has to be. Two things to watch:
 `RUBRIC.md` and your files, and to say what would lose points. It costs you nothing
 on the portal. It is an estimate, and only the portal's score counts.
 
-## 3. Commit, push and check
+## 3. Check your code
 
-If the lab has [checks that run your code](#a-lab-with-checks), do those first.
+Many labs have checks that run your code and tell you early what is wrong. If the question
+lists none, go on to step 4. Run them as often as you like:
 
 ```bash
+llmgrader_lab check labs/kde --part 1
+```
+
+```
+Part 1: Points
+  [ok]  lab.py ran in 2.9 s
+  [ok]  results/scatter.png
+  [ok]  n-points: Xtr has 500 points
+  [ok]  cluster-sizes: About 60% of the points are in the left cluster
+  [FIX] cluster-shape: the left cluster should be tilted. Its x and y have a
+        correlation of 0.02, and about 0.7 is expected
+```
+
+A line that starts with `[FIX]` says what is wrong. Here the student left the 0.4 out of a
+covariance. Fix it, and run the command again.
+
+- **You don't have to write part 2 first.** If your code stops there, part 1 is checked with
+  what it had done by then.
+- Without `--part`, the command checks every part.
+
+### What the checks can't tell you
+
+**The checks measure your numbers. The grader reads your code, looks at your plots, and
+gives the points.** So:
+
+- **Passing every check is not a full score.** Most checks don't look at your plots, so a
+  wrong or an empty one can pass them all. Open each plot yourself before you submit it.
+- **They don't read your explanations,** or how you got a result.
+- **A failed check takes no points by itself.** You can submit a run with failed checks, for
+  partial credit or for the feedback.
+
+## 4. Keep a run, and push it
+
+Your code writes to `results/`, which is yours to play with. **`results_final/` is what you
+submit.** When you want to keep a run, copy it, and then commit and push:
+
+```bash
+llmgrader_lab copy_results labs/kde --part 1
 git add labs/kde
-git commit -m "KDE lab"
+git commit -m "KDE part 1"
 git push
-llmgrader_lab check labs/kde
+llmgrader_lab check labs/kde --part 1 --submit
 ```
 
-`check` looks for every file, and makes sure that your work is committed, pushed
-and public. It ends with the link to paste:
+The last command makes sure that everything is there, committed, pushed and public. It ends
+with the link to paste:
 
 ```
-Lab: Density Estimation
-
 Files
-  [ok]  README.md
   [ok]  lab.py
-  [ok]  plots/scatter.png
+  [ok]  results_final/scatter.png
+
+Results
+  [ok]  Part 1: results_final is up to date, with 3 of 3 checks passed
 
 Repository
   [ok]  Everything is committed
@@ -101,59 +158,27 @@ Paste this link into the portal:
   https://github.com/you/mycourse-works/tree/main/labs/kde
 ```
 
-A line that starts with `[FIX]` says what is wrong and what to do. `check` does not
-look at whether your answers are right, unless the lab has checks of its own.
+**After any change to your code, run `check` and `copy_results` again.** The portal can tell
+that the results are from older code, and says so before it grades.
 
-## A lab with checks
+In a lab without checks, skip `copy_results`, and run `llmgrader_lab check labs/kde` after
+you push.
 
-Some labs come in parts, with checks that run your code and tell you early what is
-wrong. Your code writes its plots to `results/`. Run the checks as often as you like:
-
-```bash
-llmgrader_lab check labs/kde --part 1
-```
-
-```
-Part 1: Points
-  [ok]  lab.py ran in 2.1 s
-  [ok]  results/scatter.png
-  [ok]  n-points: Xtr has 500 points
-  [FIX] cluster-shape: the left cluster should be tilted. Its x and y have a
-        correlation of 0.03, and about 0.7 is expected
-```
-
-You don't have to write part 2 first. If your code stops there, part 1 is checked with
-what it had done by then.
-
-**`results/` is yours to play with. `results_final/` is what you submit.** When you want
-to keep a run, copy it, and then commit and push:
-
-```bash
-llmgrader_lab copy_results labs/kde --part 1
-git add labs/kde
-git commit -m "KDE part 1"
-git push
-llmgrader_lab check labs/kde --part 1 --submit
-```
-
-The last command says whether all is there, and prints the link. Then submit part 1, and
-go on to part 2 while you wait.
-
-- **After any change to your code, run `check` and `copy_results` again.** The portal
-  can tell that the results are from older code, and says so before it grades.
-- **You can submit a run with failed checks,** for partial credit or for the feedback.
-- The checks are a first look. The grader reads your code and plots itself, so passing
-  them all is not a full score.
-- Without `--part`, a command does every part.
-
-## 4. Submit
+## 5. Submit
 
 1. Open the lab on the portal, and paste the link into the answer box.
 2. Press **Grade**. If a file is missing, the portal tells you which before it
    grades anything.
-3. Read the feedback, improve your work, push again, and press **Grade** again. The
-   link stays the same: the portal reads your latest commit each time.
-4. If the lab is due on Gradescope, submit it from the
+3. Read the feedback. In this example, part 2 passed every check, and the grader saw
+   that the three plots are the same:
+
+   <img src="../images/labs/feedback.png" alt="Partial, 2 of 4. The code is right, 2 of 2. The plots get 0 of 2, because every panel plots density[1]. Your own run of the lab's checks passed 3 of 3" width="100%" style="border: 1px solid #d0d7de;">
+
+4. Improve your work, run steps 3 and 4 again, and press **Grade** again. The link stays the
+   same: the portal reads your latest commit each time.
+5. **Go on to the next part.** Each part is a question of its own on the portal, and takes the
+   same link.
+6. If the lab is due on Gradescope, submit it from the
    [dashboard](./dashboard.md) like any other question.
 
 ## Without the tool

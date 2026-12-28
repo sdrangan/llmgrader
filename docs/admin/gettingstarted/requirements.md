@@ -12,8 +12,8 @@ how little you actually need -- and, just as important, what you do *not* need.
 
 ## Local or Cloud: Where the Agent Works
 
-You build a course by asking a coding agent for it ([Set Up the
-Agent](./agent.md)). The first choice is where that agent runs.
+You build a course by asking a coding agent for it (see
+[Set Up the Agent](./agent.md)). The first choice is where that agent runs.
 
 | | **Local** (recommended) | **Cloud** |
 | --- | --- | --- |

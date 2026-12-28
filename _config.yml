@@ -11,9 +11,10 @@ exclude:
   # Site-specific exclusions
   - plans
   - tests/fixtures
-  # Markdown that is not documentation: the agent skills, their blind tests and
-  # the mock-scan notes
+  # Markdown that is not documentation: the agent skills, their blind tests, the
+  # mock-scan notes, and the student tool's README, which is its page on PyPI
   - llmgrader
+  - lab_tool
   - evaluation
   - example_repo
   - CLAUDE.md

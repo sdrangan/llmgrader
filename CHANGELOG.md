@@ -4,6 +4,12 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## Unreleased
+
+- The guide explains what a lab is, follows the KDE lab from the question to the grade, and
+  says what checks are for and what the grader decides. The format is on a page of its own,
+  `docs/admin/buildcourse/labformat.md`.
+
 ## 0.8.0
 
 - **`llmgrader-lab` 0.2.0: labs in parts, with checks that run.** `check --part 1`

@@ -13,7 +13,7 @@ grade in Gradescope.**
 <img src="./images/home/term_flow.svg" alt="A term with LLM Grader: build the course with an agent, homework on the portal with instant feedback, students study with their own AI, a handwritten exam graded against the same rubric, and every grade in Gradescope; analytics loop back to the next term's rubrics" width="100%">
 
 LLM Grader is for courses where the work matters more than the final number:
-derivations, sketches, designs, proofs. It grades against a rubric you write and
+derivations, sketches, designs, proofs, code. It grades against a rubric you write and
 can read, explains every point it takes off, and costs a few cents an answer on
 your own API key. It is open source.
 
@@ -39,6 +39,17 @@ Students answer on the portal, typing their work or attaching a photo of it, and
 get feedback on every rubric item in seconds. Then they fix their work and try
 again, as many times as they need.
 [An example, two attempts](./overview/homework.md)
+
+### Grade labs and coding projects, not only answers
+
+<img src="./images/labs/feedback.png" alt="The portal's feedback on a lab: Partial, 2 of 4. The code is right, but every panel of the plot shows the same density. The student's own run of the lab's checks passed 3 of 3" width="560">
+
+**New.** Students write programs, run them and make plots on their own computer, push them to
+GitHub, and give the portal one link. Tests that you write tell them at once when a number
+is wrong. Then the grader reads the code *and looks at the plots*. Above, every test passed,
+and the grader still saw that the three plots are the same, and named the line to fix. The
+portal never runs student code, so there is no sandbox to set up.
+[An example lab](./overview/labs.md) · [write your own](./admin/buildcourse/labs.md)
 
 ### Let students study with their own AI
 

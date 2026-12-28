@@ -14,6 +14,8 @@ these pages. Read them to check its work, or to do a step yourself.
   `llmgrader_config.xml`, the course id, assets and the page banner
 - [Unit XML Format](../buildcourse/unitxml.md): questions, solutions, parts
   and the grading model
+- [Lab Format](../buildcourse/labformat.md): files to submit, parts, checks,
+  reference documents and starting files
 - [Checking a Course](./validate.md): `llmgrader_validate`
 - [Writing a Course by Hand](../buildcourse/byhand.md): the whole loop once,
   without an agent
