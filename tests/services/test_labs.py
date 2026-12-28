@@ -97,7 +97,10 @@ def course(tmp_path, unit_xml) -> Path:
     (root / "llmgrader_config.xml").write_text(CONFIG, encoding="utf-8")
     (lab / "a.xml").write_text(unit_xml, encoding="utf-8")
     (lab / "plots/ref.png").write_bytes(png("blue"))
-    (lab / "soln/ref.py").write_text("PRIVATE_SENTINEL = 1\n", encoding="utf-8")
+    (lab / "soln/ref.py").write_text(
+        "GIVEN_LINE = 0\n# BEGIN SOLUTION\nPRIVATE_SENTINEL = 1\n# BEGIN TODO\n# TODO_LINE\n# END SOLUTION\n",
+        encoding="utf-8")
+    (lab / "soln/data.npz").write_bytes(b"PK\0" * 9)
     (lab / "soln/other.md").write_text("OTHER_SENTINEL\n", encoding="utf-8")
     return root
 
@@ -300,6 +303,36 @@ def test_the_practice_prompt_says_what_it_leaves_out(client):
     assert got["left_out"] == ["the reference solution", "[document: code]"]
     assert "The reference program." in got["prompt"] and "Not available here" in got["prompt"]
     assert blocks[0]["text"] == "[document: plot]" and blocks[1]["type"] == "image"
+
+
+# -------------------------------------------------------- what students are given
+
+skeleton = pytest.mark.parametrize("unit_xml", [UNIT.replace(
+    'src="soln/ref.py"', 'src="soln/ref.py" student="skeleton" to="lab.py"').replace(
+    "</documents>", '<document id="data" src="soln/data.npz" mcp="open" student="full">The data.</document></documents>')],
+    ids=["skeleton"])
+
+
+@skeleton
+def test_the_grader_sees_what_students_were_given(grader, client, package):
+    q = grader.units["Lab"]["Lab one"]
+    prompt, _ = grader.build_task_prompt(q, LINK, submission=submission())
+    given = prompt.partition("--- GIVEN CODE ---")[2].partition("--- STUDENT SOLUTION ---")[0]
+    assert "[given code: lab.py]" in given and "GIVEN_LINE = 0\n# TODO_LINE" in given
+    assert "PRIVATE_SENTINEL" not in given and prompt.count("PRIVATE_SENTINEL") == 1
+    assert "given_files" not in grader.units["Lab"]["Typed"], "it does not ask for that file"
+    assert "given" not in q["documents"][1]
+
+    page = client.get("/c/alpha/unit/Lab").get_data(as_text=True)
+    assert "GIVEN_LINE" not in page and "PRIVATE_SENTINEL" not in page
+    got, _ = tool(client, "get_grading_prompt", unit="Lab", qtag="Lab one")
+    assert "GIVEN_LINE" in got["prompt"] and "PRIVATE_SENTINEL" not in got["prompt"]
+    assert not list(package.rglob("data.*")), "data is only for students, so the portal has no use for it"
+
+
+def test_a_lab_without_a_skeleton_says_nothing_of_given_code(grader):
+    prompt, _ = grader.build_task_prompt(grader.units["Lab"]["Lab one"], LINK, submission=submission())
+    assert "given code" not in prompt.lower()
 
 
 # ------------------------------------------------------------------ the prompt
@@ -584,6 +617,7 @@ def test_the_example_submissions_make_the_right_prompts(monkeypatch, tmp_path):
         text = content[0]["text"]
         assert (folder / "lab.py").read_text(encoding="utf-8").strip() in text
         assert ("not found at plots/kde.png" in text) == (name == "missing-plot")
+        assert "# Xtr, Xts = train_test_split(...)" in text.partition("--- GIVEN CODE ---")[2]
 
 
 @pytest.mark.parametrize("old, new, says", [

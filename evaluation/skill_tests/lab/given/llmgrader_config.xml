@@ -1,0 +1,25 @@
+<llmgrader>
+  <course>
+    <course_id>robotics</course_id>
+    <name>ME 4510: Robotics</name>
+    <semester>Spring 2027</semester>
+  </course>
+
+  <units>
+    <unit>
+      <name>Unit 1: Rigid-Body Motion</name>
+      <source>units/unit01_rigid/rigid.xml</source>
+      <destination>unit01_rigid.xml</destination>
+    </unit>
+    <unit>
+      <name>Unit 2: Forward Kinematics</name>
+      <source>units/unit02_fk/fk.xml</source>
+      <destination>unit02_fk.xml</destination>
+    </unit>
+    <unit>
+      <name>Unit 3: Inverse Kinematics</name>
+      <source>units/unit03_ik/ik.xml</source>
+      <destination>unit03_ik.xml</destination>
+    </unit>
+  </units>
+</llmgrader>

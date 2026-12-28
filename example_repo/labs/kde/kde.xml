@@ -3,7 +3,8 @@
 <!-- The example lab of plans/lab_documents.md: small enough to read in a few
      minutes, and it uses every feature.  The student gives a link to a public
      repository.  <submission> says where each file must be in it, <documents>
-     lists the reference files, and the rubric points to both. -->
+     lists the reference files, and the rubric points to both.  Students start
+     from a skeleton of soln/lab.py: llmgrader_publish_lab makes it. -->
 
 <unit id="kde" title="Lab: Density Estimation" version="1.0">
 
@@ -12,7 +13,7 @@
             500 points. The left cluster is long and tilted, rising to the right. The right one is round.
         </document>
         <document id="ref-kde" src="plots/kde.png" mcp="open">
-            The KDE at widths 0.1, 0.25 and 1.5, and the true density.
+            The KDE at widths 0.1, 0.25 and 1.5. Each panel has its own color scale.
         </document>
         <document id="ref-width" src="plots/width.png" mcp="tutor">
             Log-likelihood of new points against the width. It peaks near 0.2.
@@ -20,24 +21,28 @@
         <document id="ref-results" src="results.md" mcp="tutor">
             Expected numbers with typical ranges, and common mistakes.
         </document>
-        <document id="ref-code" src="soln/kde_lab.py" mcp="private">
+        <document id="ref-code" src="soln/lab.py" mcp="private" student="skeleton" to="lab.py">
             The reference program.
         </document>
+        <!-- Not published, and not a reference for the grader. -->
+        <ignore>README.md</ignore>
+        <ignore>students/</ignore>
+        <ignore>tests/</ignore>
     </documents>
 
     <question qtag="Density estimation" preferred_model="standard">
         <question_text><![CDATA[
-        <p>Draw 500 points in the plane, and estimate their density. Each point comes from one of two Gaussian clusters:</p>
+        <p>Draw 1000 points in the plane, and estimate their density. Use 500 of them to fit, and keep 500 for part (c). Each point comes from one of two Gaussian clusters:</p>
         <ul>
             <li>With probability 0.6: mean \((-1.5, 0)\), covariance \(\begin{bmatrix}0.6&0.4\\0.4&0.5\end{bmatrix}\)</li>
             <li>With probability 0.4: mean \((1.5, 1)\), covariance \(\begin{bmatrix}0.2&0\\0&0.2\end{bmatrix}\)</li>
         </ul>
         <ol type="a">
-            <li>Draw the points, and show them in a scatter plot.</li>
+            <li>Draw the points, and show the 500 that you fit in a scatter plot.</li>
             <li>Fit a 2D Gaussian kernel density estimate. Plot it for kernel widths (standard deviations) 0.1, 0.25 and 1.5.</li>
             <li>Choose the best width, using points that were not used in the fit. Plot your score against the width, and say in two or three sentences what goes wrong when the width is too small and too large.</li>
         </ol>
-        <p>Submit a link to the folder in your public GitHub repository. You may use any library.</p>
+        <p>The lab's folder has a <code>lab.py</code> to start from, with a <code>TODO</code> at each part that you write. It uses scikit-learn's <code>KernelDensity</code>. You may also write your own from scratch, with any library. Submit a link to the folder in your public GitHub repository.</p>
         ]]></question_text>
 
         <!-- The files that the portal fetches from the student's folder. -->
@@ -65,7 +70,7 @@
         <rubrics>
             <item id="points_code" part="a" point_adjustment="+2">
                 <display_text>The code draws from the right distribution</display_text>
-                <condition><file ref="code"/> picks a cluster for each point with probabilities 0.6 and 0.4, and uses the means and covariances of the question. Award 1 if one number is wrong or the correlation is missing. A fixed 300 and 200 points also earns full marks.</condition>
+                <condition><file ref="code"/> picks a cluster for each point with probabilities 0.6 and 0.4, and uses the means and covariances of the question. Award 1 if one number is wrong or the correlation is missing. A fixed number of points from each, in that ratio, also earns full marks.</condition>
             </item>
             <item id="points_plot" part="a" point_adjustment="+1">
                 <display_text>The scatter plot shows a tilted cluster and a round one</display_text>
@@ -93,6 +98,7 @@
         <grading_notes><![CDATA[
         - Compare numbers with the ranges in <doc ref="ref-results"/>, not with single values. Every student has a different seed.
         - Use <doc ref="ref-code"/> to suggest a fix, but do not quote it.
+        - Students start from a lab.py with parts to fill in. One who rewrote it from scratch, with other names or another library, loses nothing for that.
         - If a plot does not match what the code would draw, say so in the feedback.
         - If a file is missing, name it and its path, and award 0 for the items that need it.
         ]]></grading_notes>

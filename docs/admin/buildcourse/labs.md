@@ -18,14 +18,17 @@ best kernel width.
 
 ## Ask the agent
 
-> Make a lab from labs/kde: students draw points from two clusters, plot them,
-> and fit a kernel density estimate at three widths. My solution and its plots
-> are in soln/ and plots/.
+> Make a lab from labs/filter: students smooth a noisy step with a moving
+> average of three lengths, plot the results, and choose the best length. My
+> solution and its plots are in soln/ and plots/. Give students a starting file,
+> with the parts they write left out.
 
 > In the KDE lab, give credit for a contour plot as well as a color map.
 
 > Write three example submissions for the KDE lab, each with one mistake, and
 > say what each should score.
+
+> Publish the KDE lab to the course's public repository.
 
 Give the agent your own working solution and the plots it makes. It proposes the
 parts, the files to submit and the rubric before it writes anything.
@@ -33,11 +36,15 @@ parts, the files to submit and the rubric before it writes anything.
 ## Where it stops for you
 
 1. **Before writing any file.** It proposes the parts and points, the files that
-   students submit, the reference documents and who may see each, and the rubric.
-2. **After writing the lab.** It shows the lab and its rubric, and what
-   `llmgrader_validate` reports.
+   students submit, what they start from, the reference documents and who may
+   see each, and the rubric.
+2. **After writing the lab.** It shows the lab, its rubric and the students'
+   starting files, and what `llmgrader_validate` reports.
 3. **Before anything that costs money.** Grading the example submissions makes
    real calls. See [Testing Your Grading](./gradetests.md).
+4. **Before publishing.** It shows the list of files that publishing will write
+   to the public repository, and what stays private. Committing and pushing are
+   yours.
 
 ## What to check yourself
 
@@ -49,6 +56,9 @@ parts, the files to submit and the rubric before it writes anything.
 - **What the rubric reads.** An item about a plot should name the plot's file,
   and an item about the method should name the code. See
   [Pointing to files](#pointing-to-files-in-the-rubric).
+
+- **The starting files.** Read each one as a student would. A comment outside
+  the markers stays, and it may say too much.
 
 ## The files students submit
 
@@ -99,7 +109,7 @@ files that the grader compares with:
   <document id="ref-results" src="results.md" mcp="tutor">
     Expected numbers with typical ranges, and common mistakes.
   </document>
-  <document id="ref-code" src="soln/kde_lab.py">
+  <document id="ref-code" src="soln/lab.py">
     The reference program.
   </document>
 </documents>
@@ -141,6 +151,93 @@ The assistant is then told that the solution is private. It can still read the
 rubric and the grading notes, so don't put the answer in those. A practice
 estimate from the student's own assistant is made without anything `private`, and
 says so.
+
+## What students start from
+
+You choose, file by file, with `student` on the `<document>`:
+
+| `student` | Students get |
+|---|---|
+| `none` (default) | nothing |
+| `skeleton` | the file, with the parts you marked taken out |
+| `full` | the whole file, such as a helper or data |
+
+```xml
+<document id="ref-code" src="soln/lab.py" mcp="private" student="skeleton" to="lab.py">
+  The reference program.
+</document>
+<document id="points" src="points.npz" mcp="open" student="full">
+  The points to use.
+</document>
+```
+
+`to` is where students find it in the lab's folder. Without it, the path is the
+one in `src`.
+
+`student` is about the published folder, and `mcp` is about a student's
+assistant, so a `private` document can still give a skeleton. Two pairs make no
+sense, and `llmgrader_validate` refuses them: `full` with `private` or `tutor`,
+and `skeleton` with `open`.
+
+A document that only students need, such as data, can be of any type. No
+question has to refer to it.
+
+**The grader sees what students were given,** for each file that they submit, and
+is told to award nothing for it.
+
+### Marking a solution
+
+Put the code that students write between two comments:
+
+```python
+# TODO:  Split the points into halves for training and test
+# BEGIN SOLUTION
+Xtr, Xts = train_test_split(X, test_size=0.5, random_state=seed)
+# BEGIN TODO
+# Xtr, Xts = train_test_split(...)
+# END SOLUTION
+```
+
+Students get:
+
+```python
+# TODO:  Split the points into halves for training and test
+# Xtr, Xts = train_test_split(...)
+```
+
+**The marked file is your working solution.** Run it as it is. Only the students'
+version is generated, so never edit that one.
+
+| Marker | What it does |
+|---|---|
+| `BEGIN SOLUTION` | takes out every line up to the next marker |
+| `BEGIN TODO` | optional: lines for students, as they are |
+| `BEGIN STUB` | optional: lines for students, with the comment mark taken off |
+| `END SOLUTION` | ends the block |
+
+- A marker is a comment line of its own, in the language's comment style: `#` for
+  Python, `//` for C++ and SystemVerilog, `%` for MATLAB, `<!-- -->` for Markdown.
+- Blocks do not nest, and `BEGIN TODO` comes before `BEGIN STUB`.
+- A marker that is misspelled or out of place is an error, never a guess.
+
+**Use a stub where Python needs a line.** A function whose whole body is taken out
+does not parse. `llmgrader_validate` checks this, and names the block:
+
+```python
+def split(X):
+    # TODO: Return two halves
+    # BEGIN SOLUTION
+    return X[::2], X[1::2]
+    # BEGIN STUB
+    # return None, None
+    # END SOLUTION
+```
+
+### Notebooks
+
+Markers work inside a cell, but not across cells. To take out a whole cell, give
+it the tag `solution`. **All saved outputs are removed**, since they show the
+answer's plots.
 
 ## Pointing to files in the rubric
 
@@ -201,3 +298,57 @@ These three are free. Without `--dry-run`, the last one makes real calls. See
 [Testing Your Grading](./gradetests.md).
 
 `llmgrader_answer` skips labs, since a blind answer cannot be a folder of files.
+
+## Publishing the lab
+
+Students get a lab from the course's **public** repository. Run this in your
+private solutions repository:
+
+```bash
+llmgrader_publish_lab labs/kde --dry-run   # list what would be written
+llmgrader_publish_lab labs/kde
+llmgrader_publish_lab labs/kde --check     # fails if the public copy is out of date
+```
+
+It writes into your clone of the public repository, and commits nothing:
+
+| File | What it is |
+|---|---|
+| `labs/kde/lab.json` | The files to submit, for a program to read |
+| `labs/kde/RUBRIC.md` | How to submit, the question, the points and the rubric, for the student's own assistant |
+| `labs/kde/lab.py`, ... | What `student` gives them |
+| `docs/labs/kde/images/` | The `open` images, for the lab's page |
+
+The lab's page on the course site is yours to write.
+
+The public repository is the one that `<code repo="..." root="...">` names in
+[`llmgrader_mcp_config.xml`](../mcp/sources.md). Without one, add
+`--public ../mycourse`.
+
+**What is public:** the question, and each rubric item's text, condition and
+points. Also the description of every document that a condition refers to, and the
+contents of the `open` ones. **What is not:** the solution, the grading notes, an
+item's `<notes>`, and the contents of `tutor` and `private` documents.
+
+What you push stays in the repository's history, so the command would rather stop
+than guess. It stops when:
+
+- **a file in the lab's folder is not in the lab's XML.** Make it a `<document>`,
+  or say that it stays private:
+
+  ```xml
+  <documents>
+    ...
+    <ignore>README.md</ignore>
+    <ignore>students/</ignore>
+    <ignore>*.zip</ignore>
+  </documents>
+  ```
+
+- a marker is left in a file that would be published;
+- a line from inside a solution block is in any published file. If it gives
+  nothing away, such as `plt.close(fig)`, allow it with
+  `<allow_shared>plt.close(fig)</allow_shared>` after the `<ignore>` lines.
+
+Publish again after you change the question, the rubric or the solution. A file
+that the lab no longer gives to students is listed, and is yours to delete.

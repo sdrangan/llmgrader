@@ -1244,9 +1244,11 @@ class UnitParser:
         if submission is not None:
             question_dict["submission"] = submission
         refs = lab_documents.question_refs(question)
-        used = [doc for doc_id, doc in documents.items() if ("doc", doc_id) in refs]
+        used, given = lab_documents.question_documents(question, documents)
         if used:
             question_dict["documents"] = used
+        if given:
+            question_dict["given_files"] = given
         level = (question.find("solution").get("mcp") if question.find("solution") is not None else None)
         if level:
             question_dict["solution_mcp"] = level

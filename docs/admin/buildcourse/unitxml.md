@@ -187,7 +187,8 @@ always sees the solution.
 
 `<documents>` lists reference files for the grader, `<submission>` lists the
 files a student submits in a GitHub repository, and `<doc ref="..."/>` and
-`<file ref="..."/>` point to them. See [Writing a Lab](./labs.md).
+`<file ref="..."/>` point to them. A document's `student` attribute, `<ignore>`
+and `<allow_shared>` say what students start from and what is published. See [Writing a Lab](./labs.md).
 
 ### Slide Versions
 

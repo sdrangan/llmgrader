@@ -1,0 +1,64 @@
+<unit id="filter" title="Lab: Smoothing" version="1.0">
+  <documents>
+    <document id="ref-smooth" src="plots/smooth.png" mcp="open">
+      A noisy step smoothed with lengths 3, 15 and 61.
+    </document>
+    <document id="ref-error" src="plots/error.png" mcp="tutor">
+      Mean squared error against the length. It is lowest at a medium length.
+    </document>
+    <document id="ref-code" src="soln/lab.py" mcp="private" student="skeleton" to="lab.py">
+      The reference program.
+    </document>
+  </documents>
+
+  <question qtag="Smoothing a step" preferred_model="standard">
+    <question_text><![CDATA[
+    <p>The starting <code>lab.py</code> makes a step from 0 to 1 with noise of standard deviation 0.3 added.</p>
+    <ol type="a">
+      <li>Write a moving average that keeps the length of its input. Plot the step smoothed with lengths 3, 15 and 61.</li>
+      <li>Plot the mean squared error against the length, choose the best one, and say in two sentences what goes wrong
+      when the length is too small and too large.</li>
+    </ol>
+    ]]></question_text>
+    <submission type="github">
+      <file id="readme" path="README.md">How to run it, and the answer to part (b)</file>
+      <file id="code" path="lab.py" alt="lab.ipynb">All of the code</file>
+      <file id="smooth" path="plots/smooth.png">The three smoothed signals</file>
+      <file id="error" path="plots/error.png">Error against length</file>
+    </submission>
+    <solution mcp="private"><![CDATA[
+    <p><b>(a)</b> Pad the ends, and convolve with a box of height one over its length. See <doc ref="ref-smooth"/>.</p>
+    <p><b>(b)</b> The error is lowest at a medium length, as in <doc ref="ref-error"/>. A short average leaves noise in,
+    and a long one blurs the step.</p>
+    ]]></solution>
+    <partial_credit>true</partial_credit>
+    <required>true</required>
+    <parts>
+      <part><part_label>a</part_label><points>5</points></part>
+      <part><part_label>b</part_label><points>5</points></part>
+    </parts>
+    <rubrics>
+      <item id="average" part="a" point_adjustment="+3">
+        <display_text>The code computes a moving average of the length asked for</display_text>
+        <condition><file ref="code"/> averages the samples around each one, and the result is as long as the input. Any
+          library is fine.</condition>
+      </item>
+      <item id="smooth_plot" part="a" point_adjustment="+2">
+        <display_text>The plots show too little and too much smoothing</display_text>
+        <condition>Judge <file ref="smooth"/> itself, not what the code should produce. As in <doc ref="ref-smooth"/>,
+          length 3 is still noisy and length 61 turns the step into a ramp.</condition>
+      </item>
+      <item id="error_method" part="b" point_adjustment="+3">
+        <display_text>The length is chosen by the error against the clean step</display_text>
+        <condition><file ref="code"/> compares each smoothed signal with the clean step, not with the noisy one.</condition>
+      </item>
+      <item id="explained" part="b" point_adjustment="+2">
+        <display_text>Explains what goes wrong at small and large lengths</display_text>
+        <condition><file ref="readme"/> says that a short average leaves noise, and that a long one blurs the step.</condition>
+      </item>
+    </rubrics>
+    <rubric_total>sum_positive</rubric_total>
+    <grading_notes><![CDATA[Seeds differ, so compare shapes, not values. The reference is <doc ref="ref-code"/>; do not quote it.
+    Compare <file ref="error"/> with <doc ref="ref-error"/>.]]></grading_notes>
+  </question>
+</unit>

@@ -932,7 +932,7 @@ class APIController:
         STUDENT_EXCLUDED_FIELDS = {"solution", "solution_images", "slide_solution",
                                    "grading_notes", "variation_guidance",
                                    # A lab's reference files, contents and all.
-                                   "documents"}
+                                   "documents", "given_files"}
 
         def _strip_solution_fields(question: dict) -> dict:
             return {k: v for k, v in question.items() if k not in STUDENT_EXCLUDED_FIELDS}

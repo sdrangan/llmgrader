@@ -31,6 +31,9 @@ Propose, in one message:
   (`#reference-documents`): the level is the instructor's decision. Suggest
   `open` for a plot students may compare with, `tutor` for expected numbers, and
   `private` for code;
+- **what students start from**, file by file (`#what-students-start-from`): a
+  skeleton of the solution, a whole helper or data file, or nothing. For a
+  skeleton, say which parts are left out and what the `TODO` says for each;
 - **the solution's level** (`#the-solutions-level`). Say that a student's
   assistant can read it unless it is `mcp="private"`, and that it can always read
   the rubric and the grading notes;
@@ -59,6 +62,16 @@ Write the unit as `#the-files-students-submit`, `#reference-documents` and
   don't repeat the list.
 - Never put a document under the config's `<assets>`. Those are public.
 
+**Skeletons** (`#marking-a-solution`). Mark the instructor's own solution where it
+stands, and don't make a second copy for students. Change nothing else in it, and
+run it again to see that it still works. Leave the imports, the file names and the
+axis set-up in, so that students' plots land where `<submission>` wants them.
+Put a `TODO` before each block that says what to compute and the names to use, and
+not how. The skeleton is generated, so never write one by hand.
+
+Give every other file in the lab's folder a `<document>` or an `<ignore>`, or
+publishing stops.
+
 Add the lab to `<units>` in the config ([package.md](package.md)).
 
 ## 4. Example submissions and tests
@@ -86,7 +99,34 @@ a question whose documents are large.
 
 Show the lab, the rubric and the table of submissions with the score each should
 get. List each document with its level again, and the solution's. Say that it validates, and what you
-weren't sure of.
+weren't sure of. Show each starting file as students will get it, with what every
+block takes out: a comment left outside a block may give the answer away.
 
 Grading the submissions costs money (stop 4 in [SKILL.md](SKILL.md)). Offer it,
 and go on with the `llmgrader-grading-tests` skill.
+
+## 6. Stop 3: before publishing
+
+Publish only when the instructor asks (`#publishing-the-lab`). First list what it
+would write. This is free and writes nothing:
+
+```
+llmgrader_publish_lab <lab folder> --dry-run
+```
+
+Show the instructor **the whole list of files, and what stays private**. Say that
+the rubric's conditions become public, and that what is pushed stays in the git
+history. Wait for their go-ahead, then run it without `--dry-run`.
+
+If it stops, fix the cause:
+
+- **A file that is not in the XML.** Ask whether students should have it, unless
+  that is plain, as it is for `tests/` and `students/`.
+- **A line from a solution block.** Move the line into the block, or out of the
+  published file. Use `<allow_shared>` only for a line that says nothing about the
+  answer, and show the instructor which.
+
+Never copy a lab's file into the public repository by hand, and never commit or push
+there: that is the instructor's. After a later change to the lab, run
+`llmgrader_publish_lab <lab folder> --check`, and say if the public copy is out of
+date.
