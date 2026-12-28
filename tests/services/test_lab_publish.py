@@ -19,6 +19,7 @@ from llmgrader.services.lab_publish import PublishError, make_plan, write_plan
 from llmgrader.services.lab_skeleton import MARKERS, SkeletonError, check_parses, make_skeleton
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "lab_tool" / "src"))
 KDE = REPO / "example_repo/labs/kde"
 sys.path.insert(0, str(REPO / "tests" / "services"))
 from test_labs import png  # noqa: E402
@@ -352,16 +353,100 @@ def test_the_public_repository_comes_from_the_mcp_config(lab, public, capsys, mo
     assert b"github.com/ada/course/blob/HEAD" in published(public)["labs/a/RUBRIC.md"]
 
 
+# ------------------------------------------------------- a lab with checks
+
+CHECKED = """<checks src="checks.py" function="one">
+      <check id="value">x is one</check>
+    </checks>
+    <grading_notes>"""
+CHECKS_PY = """def one(checks):
+    v = checks.run("lab.py")
+    checks.that("value", v["x"] == 1, f"x is {v['x']}")
+"""
+CODE = """x = 0
+# BEGIN SOLUTION
+x = 1 * 1
+open("results/p.png", "w").write("a plot of x")
+# END SOLUTION
+"""
+
+
+@pytest.fixture()
+def checked(lab):
+    """The lab, with one check, whose solution makes its plot in results/."""
+    change(lab, "<grading_notes>", CHECKED)
+    change(lab, "plots/p.png", "results_final/p.png")
+    (lab / "checks.py").write_text(CHECKS_PY, encoding="utf-8")
+    (lab / "soln/lab.py").write_text(CODE, encoding="utf-8")
+    return lab
+
+
+def test_a_lab_with_checks_is_published_in_parts(checked, public):
+    (checked / "results").mkdir()
+    (checked / "results/p.png").write_bytes(png())      # left by a run, and in no list
+    plan = make_plan(checked, public, repo="https://github.com/ada/course")
+    write_plan(plan)
+    assert plan.checked == ["Lab one: all 1 check(s) pass on the solution, and 0 on the starting files"]
+    files = published(public)
+    assert files["labs/a/checks.py"].decode() == CHECKS_PY and files["labs/a/.gitignore"] == b"results/\n"
+    assert not any("p.png" in name for name in files)
+    part, = lab_rules.parse_lab(files["labs/a/lab.json"].decode()).parts
+    assert (part.id, part.record, part.checks.function) == ("lab-one", "results_final/lab-one.json", "one")
+    rubric = files["labs/a/RUBRIC.md"].decode()
+    assert "`llmgrader_lab copy_results labs/a`" in rubric and "`--part lab-one`" in rubric and "- `value`: x is one" in rubric
+
+
+@pytest.mark.parametrize("name, old, new, says", [
+    ("soln/lab.py", "x = 1 * 1", "x = 2 * 2", "do not pass on your own solution:\n  Lab one: value: x is 4"),
+    ("soln/lab.py", 'open("results/p.png"', 'open("results/q.png"', "results/p.png: the code did not make it"),
+    ("soln/lab.py", "x = 1 * 1", "x = 1\nimport no_such_package", "Choose another Python with --python"),
+    ("checks.py", 'checks.that("value"', 'checks.that("other"', "which is not in the lab's list of checks"),
+    ("checks.py", "def one(checks):\n", "def one(checks):\n    open(\"results/p.png\", \"w\").write(\"a plot of x\")\n", "has a line from inside"),
+])
+def test_checks_that_are_wrong_stop_the_publishing(checked, public, name, old, new, says):
+    change(checked, old, new, name)
+    with pytest.raises(PublishError) as stopped:
+        make_plan(checked, public)
+    assert says in str(stopped.value) and published(public) == {}
+
+
+def test_checks_that_prove_nothing_stop_the_publishing(checked, public):
+    change(checked, "x = 0\n", 'x = 1\nopen("results/p.png", "w").write("given")\n', "soln/lab.py")
+    with pytest.raises(PublishError, match="Every check of 'Lab one' passes on the files that students start from"):
+        make_plan(checked, public)
+
+
+def test_a_solution_that_students_get_nothing_of_is_still_checked(checked, public):
+    change(checked, ' student="skeleton" to="lab.py"', "")
+    change(checked, ' alt="more.ipynb"', "")
+    assert "all 1 check(s) pass" in make_plan(checked, public).checked[0]
+
+
+def test_only_publishing_and_run_checks_run_code(checked, public, capsys, monkeypatch):
+    """--dry-run and --check are commands that an agent may run without asking."""
+    from llmgrader.services import lab_publish
+    ran = []
+    monkeypatch.setattr(lab_publish, "_run_checks", lambda *args: ran.append(args) or {})
+    monkeypatch.chdir(checked.parents[1])
+    args = ["labs/a", "--public", str(public)]
+    assert main([*args, "--dry-run", "--python", "x"]) == 0 and main([*args, "--check"]) == 1 and not ran
+    assert "The lab's checks were not run" in capsys.readouterr().out
+    assert main([*args, "--run-checks"]) == 0 and ran and published(public) == {}
+    ran.clear()
+    assert main(args) == 0 and ran
+
+
 # --------------------------------------------------------------- the example
 
 def test_the_example_lab_publishes(public):
     """Its students' lab.py parses, and has no line that only the solution has."""
     unit = KDE / "kde.xml"
     assert check_unit(unit).errors == []
-    plan = make_plan(KDE, public)
+    plan = make_plan(KDE, public, run_checks=False)     # they need scikit-learn, which tests do without
     write_plan(plan)
     files = published(public)
     assert set(files) == {"labs/kde/lab.json", "labs/kde/RUBRIC.md", "labs/kde/lab.py",
+                          "labs/kde/checks.py", "labs/kde/.gitignore",
                           "docs/labs/kde/images/scatter.png", "docs/labs/kde/images/kde.png"}
     student = files["labs/kde/lab.py"].decode()
     ast.parse(student)

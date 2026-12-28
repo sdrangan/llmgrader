@@ -1,10 +1,10 @@
 # Density estimation lab
 
-Run `python lab.py`. It uses seed 7 and writes the three plots.
+Run `python lab.py`. It uses seed 7 and writes the three plots in `results/`.
 
-- **Points:** [plots/scatter.png](plots/scatter.png)
-- **KDE at three widths:** [plots/kde.png](plots/kde.png)
-- **Choosing the width:** [plots/width.png](plots/width.png)
+- **Points:** [results_final/scatter.png](results_final/scatter.png)
+- **KDE at three widths:** [results_final/kde.png](results_final/kde.png)
+- **Choosing the width:** [results_final/width.png](results_final/width.png)
 
 ## Which width is best?
 

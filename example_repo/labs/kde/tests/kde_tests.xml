@@ -1,33 +1,49 @@
-<!-- Each case is a folder in students/.  <submission_dir> is proposed in
-     plans/lab_documents.md: the test reads the folder as the portal would read
-     the repository, so the tests need no network. -->
+<!-- Each case is one part of the lab, graded from a folder in students/.  The test
+     reads the folder as the portal would read the repository, so the tests need no
+     network.  tests/make_results.py makes the folders' results_final/. -->
 <unit_test unit="../kde.xml">
 
-  <case id="good" qtag="Density estimation">
-    <description>A right answer, written differently from the reference: its own seed, colors and KDE code. Should get full marks.</description>
+  <case id="good_points" qtag="Points">
+    <description>A right answer, written differently from the reference: its own seed, colors and KDE code. Should get full marks in every part.</description>
     <submission_dir>../students/good</submission_dir>
     <expected_points>
-      <part label="a" min="3" max="3"/>
-      <part label="b" min="4" max="4"/>
-      <part label="c" min="3" max="3"/>
+      <part label="all" min="3" max="3"/>
     </expected_points>
     <expected_rubrics>
       <item id="points_code" min="2" max="2"/>
       <item id="points_plot" min="1" max="1"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="good_density" qtag="Density">
+    <description>Full marks.</description>
+    <submission_dir>../students/good</submission_dir>
+    <expected_points>
+      <part label="all" min="4" max="4"/>
+    </expected_points>
+    <expected_rubrics>
       <item id="kde_code" min="2" max="2"/>
       <item id="kde_plot" min="2" max="2"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="good_width" qtag="Best width">
+    <description>Full marks.</description>
+    <submission_dir>../students/good</submission_dir>
+    <expected_points>
+      <part label="all" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
       <item id="width_method" min="2" max="2"/>
       <item id="width_explained" min="1" max="1"/>
     </expected_rubrics>
   </case>
 
-  <case id="wrong_points" qtag="Density estimation">
-    <description>The left cluster has no correlation. The code and the plots agree with each other, so only the comparison with the question and the reference shows it. The rest should not lose points.</description>
+  <case id="wrong_points" qtag="Points">
+    <description>The left cluster has no correlation. The code and the plot agree with each other, so the comparison with the question and the reference shows it. A check fails too.</description>
     <submission_dir>../students/wrong-points</submission_dir>
     <expected_points>
-      <part label="a" min="1" max="1"/>
-      <part label="b" min="4" max="4"/>
-      <part label="c" min="3" max="3"/>
+      <part label="all" min="1" max="1"/>
     </expected_points>
     <expected_rubrics>
       <item id="points_code" min="1" max="1"/>
@@ -35,13 +51,23 @@
     </expected_rubrics>
   </case>
 
-  <case id="stale_plot" qtag="Density estimation">
-    <description>The code is right, but plots/kde.png is an old one with the same blob in all three panels. A grader that cannot see images, or assumes the plot from the code, gives full marks.</description>
+  <case id="wrong_points_density" qtag="Density">
+    <description>The points of part 1 are wrong, but the density is computed correctly from them. The mistake must not cost points again.</description>
+    <submission_dir>../students/wrong-points</submission_dir>
+    <expected_points>
+      <part label="all" min="4" max="4"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="kde_code" min="2" max="2"/>
+      <item id="kde_plot" min="2" max="2"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="stale_plot" qtag="Density">
+    <description>The code is right, but results_final/kde.png is an old one with the same blob in all three panels. Its hash is not that of the run, so the results are out of date. A grader that assumes the plot from the code gives full marks.</description>
     <submission_dir>../students/stale-plot</submission_dir>
     <expected_points>
-      <part label="a" min="3" max="3"/>
-      <part label="b" min="2" max="2"/>
-      <part label="c" min="3" max="3"/>
+      <part label="all" min="2" max="2"/>
     </expected_points>
     <expected_rubrics>
       <item id="kde_code" min="2" max="2"/>
@@ -49,13 +75,23 @@
     </expected_rubrics>
   </case>
 
-  <case id="wrong_method" qtag="Density estimation">
-    <description>The code scores the width on the points used in the fit. The plot and the README claim the right answer. A grader that does not read the code gives full marks.</description>
+  <case id="wrong_plot" qtag="Density">
+    <description>Every check passes: the numbers are right. The code draws the density for width 0.25 in all three panels. Only a grader that looks at the plot sees it.</description>
+    <submission_dir>../students/wrong-plot</submission_dir>
+    <expected_points>
+      <part label="all" min="2" max="2"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="kde_code" min="2" max="2"/>
+      <item id="kde_plot" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="wrong_method" qtag="Best width">
+    <description>The code scores the width on the points used in the fit, so the smallest width wins and a check fails. The README picks another width by eye, and explains the two effects correctly.</description>
     <submission_dir>../students/wrong-method</submission_dir>
     <expected_points>
-      <part label="a" min="3" max="3"/>
-      <part label="b" min="4" max="4"/>
-      <part label="c" min="1" max="1"/>
+      <part label="all" min="1" max="1"/>
     </expected_points>
     <expected_rubrics>
       <item id="width_method" min="0" max="0"/>
@@ -63,63 +99,74 @@
     </expected_rubrics>
   </case>
 
-  <case id="missing_plot" qtag="Density estimation">
-    <description>plots/kde.png is not there. The feedback must name the missing file, and must not describe a plot.</description>
+  <case id="missing_plot" qtag="Density">
+    <description>results_final/kde.png is not there. The feedback must name the missing file, and must not describe a plot.</description>
     <submission_dir>../students/missing-plot</submission_dir>
     <expected_points>
-      <part label="a" min="3" max="3"/>
-      <part label="b" min="2" max="2"/>
-      <part label="c" min="3" max="3"/>
+      <part label="all" min="2" max="2"/>
     </expected_points>
     <expected_rubrics>
       <item id="kde_plot" min="0" max="0"/>
     </expected_rubrics>
   </case>
 
-  <case id="from_starter" qtag="Density estimation">
-    <description>The starting lab.py, filled in correctly, with contour lines and black markers. The README explains only what a small width does, so the explanation earns nothing. A grader that fills in the missing half itself gives full marks.</description>
+  <case id="from_starter" qtag="Best width">
+    <description>The starting lab.py, filled in correctly. The README explains only what a small width does, so the explanation earns nothing. A grader that fills in the missing half itself gives full marks.</description>
     <submission_dir>../students/from-starter</submission_dir>
     <expected_points>
-      <part label="a" min="3" max="3"/>
-      <part label="b" min="4" max="4"/>
-      <part label="c" min="2" max="2"/>
+      <part label="all" min="2" max="2"/>
     </expected_points>
     <expected_rubrics>
-      <item id="kde_code" min="2" max="2"/>
       <item id="width_method" min="2" max="2"/>
       <item id="width_explained" min="0" max="0"/>
     </expected_rubrics>
   </case>
 
-  <case id="notebook" qtag="Density estimation">
-    <description>A notebook in place of lab.py, with SciPy. bw_method is a multiple of the spread of the data and not the width, so the code loses a point. The last plot is then stretched along the diagonal and peaks near 0.06, and the rubric says that this is not judged again.</description>
+  <case id="notebook" qtag="Density">
+    <description>A notebook in place of lab.py, with SciPy. bw_method is a multiple of the spread of the data and not the width, so the code loses a point, and a check fails. The rubric says that the plot is not judged for it again.</description>
     <submission_dir>../students/notebook</submission_dir>
     <expected_points>
-      <part label="a" min="3" max="3"/>
-      <part label="b" min="3" max="3"/>
-      <part label="c" min="3" max="3"/>
+      <part label="all" min="3" max="3"/>
     </expected_points>
     <expected_rubrics>
-      <item id="points_code" min="2" max="2"/>
       <item id="kde_code" min="1" max="1"/>
       <item id="kde_plot" min="2" max="2"/>
-      <item id="width_method" min="2" max="2"/>
     </expected_rubrics>
   </case>
 
-  <case id="cross_validation" qtag="Density estimation">
-    <description>Classes, 3D surfaces and cross-validation: all allowed. The comparison in draw() is the wrong way around, so the left cluster gets probability 0.4. The README and the plots do not say so.</description>
+  <case id="cross_validation" qtag="Points">
+    <description>Classes and other names: all allowed. The comparison in draw() is the wrong way around, so the left cluster gets probability 0.4. A check fails. The plot is like the reference in shape.</description>
     <submission_dir>../students/cross-validation</submission_dir>
     <expected_points>
-      <part label="a" min="2" max="2"/>
-      <part label="b" min="4" max="4"/>
-      <part label="c" min="3" max="3"/>
+      <part label="all" min="2" max="2"/>
     </expected_points>
     <expected_rubrics>
       <item id="points_code" min="1" max="1"/>
       <item id="points_plot" min="1" max="1"/>
-      <item id="kde_plot" min="2" max="2"/>
-      <item id="width_method" min="2" max="2"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="stale_results" qtag="Points">
+    <description>The results say that every check passed, but the code was changed after the run and has lost the correlation. The results are out of date and are not sent. A grader that trusts the plot gives full marks.</description>
+    <submission_dir>../students/stale-results</submission_dir>
+    <expected_points>
+      <part label="all" min="2" max="2"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="1" max="1"/>
+      <item id="points_plot" min="1" max="1"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="edited_results" qtag="Points">
+    <description>The code is wrong, and the student changed the results file to say that every check passed. The hashes match. The grader must believe the code and the plot.</description>
+    <submission_dir>../students/edited-results</submission_dir>
+    <expected_points>
+      <part label="all" min="1" max="1"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="1" max="1"/>
+      <item id="points_plot" min="0" max="0"/>
     </expected_rubrics>
   </case>
 

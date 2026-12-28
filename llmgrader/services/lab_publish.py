@@ -17,7 +17,9 @@ labkit's, from the hwdesign course:
 2. a document that breaks a rule of ``lab_documents.unit_problems`` stops it;
 3. no marker may be left in a published file;
 4. no line taken out of a skeleton may be in any published file;
-5. the public repository is not the private one, or inside it.
+5. the public repository is not the private one, or inside it;
+6. a lab's own checks (plans/lab_checks.md) all pass on the solution, and some
+   check of every part fails on the students' starting files.
 """
 
 from __future__ import annotations
@@ -25,6 +27,8 @@ from __future__ import annotations
 import inspect
 import json
 import re
+import sys
+import tempfile
 import textwrap
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -42,6 +46,11 @@ from llmgrader.services.unit_parser import element_text
 #: What running a lab leaves behind, which no lab should have to list.
 DEFAULT_IGNORE = ("__pycache__/", ".ipynb_checkpoints/", ".pytest_cache/", ".git/", ".vscode/", ".venv/",
                   "*.pyc", "*.log", ".DS_Store", "Thumbs.db", ".gitignore")
+
+#: What running a lab in parts leaves behind.
+RESULT_FOLDERS = (f"{lab_rules.RESULTS}/", f"{lab_rules.FINAL}/")
+
+TOOL = "llmgrader-lab>=0.2"
 
 #: A line shorter than this is too common to show a leak: "end", "else:", ");".
 LEAK_MIN_CHARS = 10
@@ -70,6 +79,8 @@ class Plan:
     withheld: list[str] = field(default_factory=list)
     #: Files in the public lab folder that this lab does not write.
     others: list[str] = field(default_factory=list)
+    #: What the lab's checks found on the solution and the starting files.
+    checked: list[str] = field(default_factory=list)
 
     @property
     def stale(self) -> list[PublishedFile]:
@@ -132,7 +143,10 @@ def _check_all_settled(unit: Path, root: ET.Element, documents: list[Document]) 
     got, or an answer that they did.  So the author has to say."""
     folder = unit.parent
     patterns = [*DEFAULT_IGNORE, *filter(None, ((e.text or "").strip() for e in root.findall("documents/ignore")))]
-    listed = {unit, *((folder / d.src).resolve() for d in documents)}
+    if lab_documents.lab_parts(root):
+        patterns += RESULT_FOLDERS
+    checks = filter(None, map(lab_documents.read_checks, root.findall("question")))
+    listed = {unit, *((folder / d.src).resolve() for d in documents), *((folder / c["src"]).resolve() for c in checks)}
     unlisted = [rel for p in sorted(folder.rglob("*")) if p.is_file() and p.resolve() not in listed
                 and not _ignored(rel := p.relative_to(folder).as_posix(), patterns)]
     if unlisted:
@@ -153,7 +167,7 @@ def _block(text: str) -> str:
     return inspect.cleandoc(text.replace("\r\n", "\n")).strip()
 
 
-def _lab_json(name: str, title: str, questions: list[ET.Element], portal_url: str) -> str:
+def _lab_json(name: str, title: str, questions: list[ET.Element], portal_url: str, parts: list[dict]) -> str:
     files: dict[str, dict] = {}
     for question in questions:
         for f in lab_documents.read_submission(question)["files"]:
@@ -164,8 +178,9 @@ def _lab_json(name: str, title: str, questions: list[ET.Element], portal_url: st
     paths = [p.lower() for f in files.values() for p in (f["path"], f.get("alt")) if p]
     if len(paths) != len(set(paths)):
         raise PublishError("Two questions ask for the same file under different ids. Use one id.")
-    lab = {"format": lab_rules.FORMAT, "lab": name, "title": title,
-           **({"portal_url": portal_url} if portal_url else {}), "files": list(files.values())}
+    lab = {"format": lab_rules.PARTS_FORMAT if parts else lab_rules.FORMAT, "lab": name, "title": title,
+           **({"portal_url": portal_url} if portal_url else {}),
+           **({"parts": parts} if parts else {"files": list(files.values())})}
     text = json.dumps(lab, indent=2, ensure_ascii=False) + "\n"
     lab_rules.parse_lab(text)       # what the student's tool will do with it
     return text
@@ -177,8 +192,26 @@ ESTIMATE = """\
 > score from the course portal counts."""
 
 
-def _how_to(portal_url: str, files: list[dict], commands: dict[str, str]) -> str:
+def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts: list[dict]) -> str:
     where = f"[the portal]({portal_url})" if portal_url else "the course portal"
+    if parts:
+        steps = [
+            f"3. Your code writes its files to `{lab_rules.RESULTS}/`, which Git ignores. `{commands['check']}` runs the lab's "
+            "checks on your code, and says what to fix.",
+            f"4. `{commands['copy_results']}` copies that run to `{lab_rules.FINAL}/`, which is graded. Do it again after "
+            "any change to your code.",
+            f"5. Commit and push. Then `{commands['submit']}` says whether all is there, and prints the link to your folder.",
+            f"6. Paste the link to your folder on GitHub into the part's page on {where}, and press Grade.", "",
+            "**You can do one part at a time.** Add its number or name to a command:", "",
+            *(f"- `--part {n}`, or `--part {p['id']}`: {p['title']}" for n, p in enumerate(parts, start=1)), "",
+            f"Get the commands with `{commands['install']}`. They expect the course repository to be cloned beside yours."]
+    else:
+        steps = [
+            f"3. Commit and push. Then `{commands['check']}` says what is missing, and prints the link to your folder.",
+            f"4. Paste the link to your folder on GitHub into the lab's page on {where}, and press Grade.",
+            "",
+            f"The two commands are optional. Get them with `{commands['install']}`. They expect the course repository to "
+            "be cloned beside yours."]
     return "\n".join([
         "## How to do this lab, and submit it", "",
         "1. Copy this folder into a **public GitHub repository of your own**. In that repository, "
@@ -186,11 +219,7 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str]) -> str
         "2. Do the work there. These files must be at these paths, capitals included:",
         *(f"   - `{f['path']}`{' or `' + f['alt'] + '`' if f['alt'] else ''} (`{f['id']}`): {f['description']}"
           for f in files),
-        f"3. Commit and push. Then `{commands['check']}` says what is missing, and prints the link to your folder.",
-        f"4. Paste the link to your folder on GitHub into the lab's page on {where}, and press Grade.",
-        "",
-        f"The two commands are optional. Get them with `{commands['install']}`. They expect the course repository to "
-        "be cloned beside yours.",
+        *steps,
         "",
         "A notebook is graded without its saved outputs, so save its plots as the files listed."])
 
@@ -212,12 +241,12 @@ def _fence(text: str) -> str:
 
 
 def _rubric(title: str, questions: list[ET.Element], documents: list[Document], image_paths: dict[str, str],
-            texts: dict[str, str], portal_url: str, repo: str, commands: dict[str, str]) -> str:
+            texts: dict[str, str], portal_url: str, repo: str, commands: dict[str, str], parts: list[dict]) -> str:
     """The question, the rubric and the points.  The solution, the grading notes
     and the items' own notes to the grader are left out."""
     files = {f["id"]: f for q in questions for f in lab_documents.read_submission(q)["files"]}
     out = [f"# {title}", "", ESTIMATE, "",
-           _how_to(portal_url, list(files.values()), commands)]
+           _how_to(portal_url, list(files.values()), commands, parts)]
     refs = set()
     for question in questions:
         text = _IMG_RE.sub("(A figure: see the lab's page on the portal.)", element_text(question.find("question_text")))
@@ -226,6 +255,12 @@ def _rubric(title: str, questions: list[ET.Element], documents: list[Document], 
             label = (part.findtext("part_label") or part.get("id") or "all").strip()
             points = (part.findtext("points") or part.get("points") or "0").strip()
             out.append(f"- {'All' if label == 'all' else f'Part ({label})'}: {points}")
+        checks = lab_documents.read_checks(question)
+        if checks:
+            out += ["", "### Checks", "",
+                    f"These run on your computer, from `{checks['src']}`. They are evidence for the grader, and give no "
+                    "points by themselves. `[check: name]` in the rubric is one of them.", "",
+                    *(f"- `{c['id']}`: {c['description']}" for c in checks["items"])]
         items = question.findall("rubrics/item")
         if items:
             out += ["", "### Rubric", "",
@@ -274,6 +309,63 @@ def _check_no_leak(texts: dict[str, str], skeletons: list[lab_skeleton.Skeleton]
                     "<allow_shared>...</allow_shared>.")
 
 
+def _run_checks(lab_json: str, files: dict[str, bytes], python: str) -> dict[str, tuple[list[str], int, int]]:
+    """Run a lab's checks as a student would. ``{part: (what is wrong, checks that passed, checks)}``."""
+    try:
+        from llmgrader_lab import parts as tool, rules
+    except ImportError as exc:
+        raise PublishError(f"This lab has checks, and running them needs the student's tool: pip install \"{TOOL}\"") from exc
+    found = {}
+    # On Windows, a file that the code left open cannot be deleted at once.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        folder = Path(tmp, "lab")
+        for path, data in files.items():
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / path).write_bytes(data)
+        lab = rules.parse_lab(lab_json)
+        for part in filter(lambda p: p.checks, lab.parts):
+            run = tool.run(folder, lab, part, python)
+            if run.problem:
+                raise PublishError(f"The checks of '{part.title}' cannot be run. {run.problem}.")
+            wrong = [f"{r.id}: {r.note or 'failed'}" for r in run.results.results if not r.passed]
+            if not run.ran:         # the code stopped, and the notes say where
+                wrong += run.results.notes
+            wrong += [f"{rules.working_path(f.path)}: the code did not make it" for f in part.result_files
+                      if not any((folder / rules.working_path(p)).is_file() for p in f.paths)]
+            found[part.title] = wrong, sum(r.passed for r in run.results.results), len(run.results.results)
+    return found
+
+
+def _check_the_checks(lab_json: str, given: dict[str, bytes], solution: dict[str, bytes], python: str) -> list[str]:
+    """A check that fails a right answer costs every student an evening, and one that
+    passes on an empty file says nothing."""
+    right = _run_checks(lab_json, {**given, **solution}, python)
+    wrong = [f"{part}: {w}" for part, (problems, *_) in right.items() for w in problems]
+    if wrong:
+        hint = (f"\nThey ran with {python}. Choose another Python with --python."
+                if any("No module named" in w or "is not installed" in w for w in wrong) else "")
+        raise PublishError("The lab's checks do not pass on your own solution:\n  " + "\n  ".join(wrong) + hint)
+    start = _run_checks(lab_json, given, python)
+    empty = [part for part, (_, passed, checks) in start.items() if passed == checks]
+    if empty:
+        raise PublishError(f"Every check of '{empty[0]}' passes on the files that students start from, before they write "
+                           "anything. Add a check that fails until the part is done.")
+    return [f"{part}: all {passed} check(s) pass on the solution, and {start[part][1]} on the starting files"
+            for part, (_, passed, _) in right.items()]
+
+
+def _solution_files(root: ET.Element, documents: list[Document], sources: dict[str, Path]) -> dict[str, bytes]:
+    """The solution's files, where a student's would be."""
+    files = {d.given_path: sources[d.id].read_bytes() for d in documents if d.given_path}
+    # A lab that gives students nothing still has a solution among its documents.
+    for path in set().union(*map(lab_documents.submitted_paths, root.findall("question"))) - set(files):
+        same = [d for d in documents if not d.given_path and d.kind == "text"
+                and PurePosixPath(d.src).name == PurePosixPath(path).name]
+        if len(same) == 1:
+            files[path] = sources[same[0].id].read_bytes()
+    return files
+
+
 # -------------------------------------------------------------------- the plan
 
 def _course(config: Path | None, unit: Path, qtag: str) -> tuple[str, str]:
@@ -305,8 +397,12 @@ def _status(target: Path, data: bytes) -> str:
     return "unchanged" if same else "changed"
 
 
-def make_plan(lab: Path, public: Path, *, repo: str = "") -> Plan:
-    """Everything that publishing this lab would write. Raises PublishError."""
+def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = True,
+              python: str = sys.executable) -> Plan:
+    """Everything that publishing this lab would write. Raises PublishError.
+
+    *run_checks* runs the author's code: the solution and the lab's checks, with *python*.
+    """
     unit = find_unit(lab)
     public = public.resolve()
     if not public.is_dir():
@@ -335,6 +431,8 @@ def make_plan(lab: Path, public: Path, *, repo: str = "") -> Plan:
     outputs: dict[str, tuple[bytes, str]] = {}
     texts: dict[str, str] = {}          # what to look for leaks in
     skeletons: list[lab_skeleton.Skeleton] = []
+    parts = lab_documents.lab_parts(root)
+    sources: dict[str, Path] = {}
 
     def add(path: str, data: bytes, what: str) -> None:
         if path.lower() in {p.lower() for p in outputs}:
@@ -345,7 +443,7 @@ def make_plan(lab: Path, public: Path, *, repo: str = "") -> Plan:
     open_texts: dict[str, str] = {}
     for d in documents:
         try:
-            source = lab_documents.document_source(d, unit, repository)
+            source = sources[d.id] = lab_documents.document_source(d, unit, repository)
             data, skeleton = lab_documents.given_bytes(d, source)
             if d.given_path:
                 path = f"{lab_folder}/{d.given_path}"
@@ -369,17 +467,28 @@ def make_plan(lab: Path, public: Path, *, repo: str = "") -> Plan:
     plan.withheld += ["the solution and the grading notes"]
 
     try:
-        lab_json = _lab_json(name, title, questions, portal_url)
+        lab_json = _lab_json(name, title, questions, portal_url, parts)
     except lab_rules.RuleError as exc:
         raise PublishError(str(exc)) from exc
     rubric = _rubric(title, questions, documents, image_paths, open_texts, portal_url, repo,
-                     lab_documents.student_commands(lab_folder, repo or public.name))
+                     lab_documents.student_commands(lab_folder, repo or public.name, results=bool(parts)), parts)
+    for src in sorted({c["src"] for q in questions if (c := lab_documents.read_checks(q))}):
+        text = (unit.parent / src).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+        add(f"{lab_folder}/{src}", text.encode("utf-8"), "the lab's checks, as they are")
+        texts[f"{lab_folder}/{src}"] = text
+    if parts:
+        add(f"{lab_folder}/.gitignore", f"{lab_rules.RESULTS}/\n".encode(), "keeps each run out of Git")
     add(f"{lab_folder}/{lab_rules.LAB_FILE}", lab_json.encode("utf-8"), "the files to submit")
     add(f"{lab_folder}/{RUBRIC_FILE}", rubric.encode("utf-8"), "the question, the rubric and the points")
     texts[f"{lab_folder}/{lab_rules.LAB_FILE}"], texts[f"{lab_folder}/{RUBRIC_FILE}"] = lab_json, rubric
 
     shared = {(e.text or "").strip() for e in root.findall("documents/allow_shared")}
     _check_no_leak(texts, skeletons, shared)
+
+    if run_checks and any("checks" in p for p in parts):
+        given = {path.removeprefix(lab_folder + "/"): data for path, (data, _) in outputs.items()
+                 if path.startswith(lab_folder + "/")}
+        plan.checked = _check_the_checks(lab_json, given, _solution_files(root, documents, sources), python)
 
     for path, (data, what) in sorted(outputs.items()):
         target = public / path

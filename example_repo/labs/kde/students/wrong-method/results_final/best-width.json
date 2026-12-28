@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "lab": "kde",
+  "part": "best-width",
+  "checks": "sha256:68ddfa9bdca0821abe218a96b3a420c12b7a6fa9bd077ce599cbe0d521ff0f80",
+  "files": {
+    "lab.py": "sha256:a520fe789760db18e2d88fb6e5535a8c50de0bc639252de671e5c44614084449",
+    "results_final/width.png": "sha256:77478d07c0f84ee1b1b78e7bbb97829c468a65611fc7f82e1c3b76691105ce2c"
+  },
+  "results": [
+    {
+      "id": "one-score-per-width",
+      "passed": true
+    },
+    {
+      "id": "best-has-top-score",
+      "passed": true
+    },
+    {
+      "id": "best-is-inside",
+      "passed": false,
+      "note": "the best width, 0.06, is the smallest one tried, so a better one may lie beyond it. Which points give the score?"
+    },
+    {
+      "id": "score-per-point",
+      "passed": true
+    }
+  ]
+}

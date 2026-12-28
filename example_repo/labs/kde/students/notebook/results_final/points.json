@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "lab": "kde",
+  "part": "points",
+  "checks": "sha256:68ddfa9bdca0821abe218a96b3a420c12b7a6fa9bd077ce599cbe0d521ff0f80",
+  "files": {
+    "lab.ipynb": "sha256:a1ee4bba6fd4adeb8e677e41b55a7e5c35a9c2462e35a53f8cc245d2b3ccc6eb",
+    "results_final/scatter.png": "sha256:513794969cb743ae6d475b4ecfddd086ece8f8bb357b26ead525660d7754c945"
+  },
+  "results": [
+    {
+      "id": "n-points",
+      "passed": true
+    },
+    {
+      "id": "cluster-sizes",
+      "passed": true
+    },
+    {
+      "id": "cluster-shape",
+      "passed": true
+    }
+  ]
+}

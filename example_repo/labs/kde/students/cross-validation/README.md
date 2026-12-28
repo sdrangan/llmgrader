@@ -1,7 +1,7 @@
 # Density estimation
 
 ```
-python3 lab.py      # writes plots/scatter.png, plots/kde.png, plots/width.png
+python3 lab.py      # writes results/scatter.png, results/kde.png, results/width.png
 ```
 
 The bandwidth is chosen by 5-fold cross-validation, so every point is scored by a model that did not see it.

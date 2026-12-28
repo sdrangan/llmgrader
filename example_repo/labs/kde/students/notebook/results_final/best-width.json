@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "lab": "kde",
+  "part": "best-width",
+  "checks": "sha256:68ddfa9bdca0821abe218a96b3a420c12b7a6fa9bd077ce599cbe0d521ff0f80",
+  "files": {
+    "lab.ipynb": "sha256:a1ee4bba6fd4adeb8e677e41b55a7e5c35a9c2462e35a53f8cc245d2b3ccc6eb",
+    "results_final/width.png": "sha256:da5f98e6d7a5a574ce5c3ffddfc51d80832d007890c9d7537712bdd39fc693fe"
+  },
+  "results": [
+    {
+      "id": "one-score-per-width",
+      "passed": true
+    },
+    {
+      "id": "best-has-top-score",
+      "passed": true
+    },
+    {
+      "id": "best-is-inside",
+      "passed": true
+    },
+    {
+      "id": "score-per-point",
+      "passed": true
+    }
+  ]
+}

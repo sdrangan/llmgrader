@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "lab": "kde",
+  "part": "density",
+  "checks": "sha256:68ddfa9bdca0821abe218a96b3a420c12b7a6fa9bd077ce599cbe0d521ff0f80",
+  "files": {
+    "lab.ipynb": "sha256:a1ee4bba6fd4adeb8e677e41b55a7e5c35a9c2462e35a53f8cc245d2b3ccc6eb",
+    "results_final/kde.png": "sha256:939377c90e4330627ec876b517eeac166671a57c5ee99ffe4addb38269a68f2f"
+  },
+  "results": [
+    {
+      "id": "one-per-width",
+      "passed": true
+    },
+    {
+      "id": "sums-to-one",
+      "passed": true
+    },
+    {
+      "id": "width-is-std",
+      "passed": false,
+      "note": "a kernel with a standard deviation of 0.25 adds 0.06 to the variance of x. Yours adds 0.16"
+    }
+  ]
+}

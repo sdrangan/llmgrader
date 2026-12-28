@@ -4,6 +4,7 @@
     llmgrader_publish_lab labs/kde --dry-run   # list what would be written
     llmgrader_publish_lab labs/kde
     llmgrader_publish_lab labs/kde --check     # exit 1 if the public copy is out of date
+    llmgrader_publish_lab labs/kde --run-checks   # only try the lab's own checks
 
 Run it in the private solutions repository. It writes the list of files to
 submit, the rubric, the files that the lab gives to students, and the open
@@ -12,6 +13,10 @@ images. The solution, the grading notes and the other documents stay private.
 The public repository is the one that llmgrader_mcp_config.xml names in
 <code repo=... root=...>, or --public. Nothing is committed or pushed. Free: it
 calls no model. See docs/admin/buildcourse/labs.md.
+
+A lab with <checks> is published only if they all pass on your solution, and not
+all on the students' starting files. That runs your code, so --dry-run and --check
+leave it out, and say so.
 """
 
 from __future__ import annotations
@@ -31,6 +36,10 @@ def _parser() -> argparse.ArgumentParser:
     how = parser.add_mutually_exclusive_group()
     how.add_argument("--dry-run", action="store_true", help="write nothing; list what would be written")
     how.add_argument("--check", action="store_true", help="write nothing; exit 1 if the public copy is out of date")
+    how.add_argument("--run-checks", action="store_true",
+                     help="write nothing; run the lab's own checks on your solution and on the starting files")
+    parser.add_argument("--python", default=sys.executable, metavar="PATH",
+                        help="the Python that has the lab's packages (default: this one)")
     parser.add_argument("--public", type=Path, metavar="PATH", help="your clone of the public course repository")
     parser.add_argument("--config", type=Path, default=Path(DEFAULT_CONFIG),
                         help=f"the MCP config that names the public repository (default: {DEFAULT_CONFIG})")
@@ -59,8 +68,8 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="replace")
     try:
         public, repo = _public(args)
-        plan = make_plan(args.lab, public, repo=repo)
-        write = not (args.check or args.dry_run)
+        write = not (args.check or args.dry_run or args.run_checks)
+        plan = make_plan(args.lab, public, repo=repo, run_checks=write or args.run_checks, python=args.python)
         if write:
             write_plan(plan)
     except (PublishError, MaterialsError, OSError) as exc:
@@ -68,6 +77,14 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 1
 
+    if plan.checked:
+        print("The lab's checks:")
+        for line in plan.checked:
+            print(f"  {line}")
+        print()
+    if args.run_checks:
+        print("Nothing was written (--run-checks)." if plan.checked else "This lab has no checks.")
+        return 0
     print(f"{plan.unit.name} -> {plan.public}\n")
     for f in plan.files:
         print(f"  {f.status:<10} {f.path}  ({f.what})")
@@ -84,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if plan.stale else 0
     if args.dry_run:
         print("\nNothing was written (--dry-run).")
+        if any(f.what.startswith("the lab's checks") for f in plan.files):
+            print("The lab's checks were not run. Publishing runs them first, and --run-checks only tries them.")
     else:
         print(f"\nWrote {len(plan.stale)} file(s). Nothing is committed or pushed.")
     return 0

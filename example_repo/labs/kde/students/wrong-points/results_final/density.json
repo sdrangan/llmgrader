@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "lab": "kde",
+  "part": "density",
+  "checks": "sha256:68ddfa9bdca0821abe218a96b3a420c12b7a6fa9bd077ce599cbe0d521ff0f80",
+  "files": {
+    "lab.py": "sha256:d25760b2a6424fb35521179a39cb0779bfaa5e20b56e2d1bcd4ede55bd2e48d4",
+    "results_final/kde.png": "sha256:63610759f59abbee7831dacad617805908e1375a66037d419304e2a1178ed669"
+  },
+  "results": [
+    {
+      "id": "one-per-width",
+      "passed": true
+    },
+    {
+      "id": "sums-to-one",
+      "passed": true
+    },
+    {
+      "id": "width-is-std",
+      "passed": true
+    }
+  ]
+}

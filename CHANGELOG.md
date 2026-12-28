@@ -17,6 +17,12 @@ version. Read "Upgrading" for every version between yours and the new one.
   out of date, and can grade anyway. The grader is told that the results are a
   report from the student's computer, and reads the code for itself. A question
   without `<checks>` gets the same prompt as before.
+- **`llmgrader_publish_lab` publishes labs in parts.** It writes the lab's `checks.py`
+  and a `.gitignore`, and stops if a check fails on your own solution, or if they all
+  pass on the students' starting files. `--run-checks` only tries them. A lab with
+  checks needs `llmgrader-lab` 0.2 where you publish.
+- The example lab, `example_repo/labs/kde`, is now in three parts with checks, and has
+  three more submissions.
 
 **Upgrading.** Rebuild a course's package only if you add `<checks>` to it.
 

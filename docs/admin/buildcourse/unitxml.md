@@ -35,6 +35,7 @@ A unit XML file has the following high‑level structure:
         <question_text>...</question_text>
         <solution>...</solution>
         <submission>...</submission> <!-- labs only -->
+        <checks>...</checks>         <!-- labs only -->
         <partial_credit>...</partial_credit>
         <required>...</required>
         <parts>...</parts>
@@ -187,7 +188,8 @@ always sees the solution.
 
 `<documents>` lists reference files for the grader, `<submission>` lists the
 files a student submits in a GitHub repository, and `<doc ref="..."/>` and
-`<file ref="..."/>` point to them. A document's `student` attribute, `<ignore>`
+`<file ref="..."/>` point to them. `<checks>` names checks of yours that run on the
+student's computer, and `<check ref="..."/>` points to one. A document's `student` attribute, `<ignore>`
 and `<allow_shared>` say what students start from and what is published. See [Writing a Lab](./labs.md).
 
 ### Slide Versions
