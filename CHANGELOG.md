@@ -13,6 +13,13 @@ version. Read "Upgrading" for every version between yours and the new one.
   give it. A deck names its unit in `<meta name="llmgrader:unit">`. One whose
   unit is not in `llmgrader_config.xml` is skipped and reported, and does not
   stop the build. See `docs/admin/mcp/html.md`.
+- **Slides and questions name each other.** `read_material` gives the questions
+  a slide's `data-question` names, and `get_question` gives the slides about a
+  question and `portal_url`, its page on the portal. A reference that matches
+  no question is reported by the build and does not stop it.
+- **A `data-kind="solution"` slide carries the instruction `get_solution`
+  does**, in an otherwise open deck, and a question slide says it is for
+  students to work out.
 - Items and `materials.xml` can name a unit by its `<id>`. A material unit's id
   may not be the `<id>` of another unit.
 - A docs page's link to an `.html` file in the repository is no longer reported

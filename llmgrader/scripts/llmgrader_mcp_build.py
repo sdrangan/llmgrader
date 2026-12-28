@@ -70,6 +70,7 @@ from llmgrader.coursemcp.materials import (
     read_unit_types,
     read_units,
     sync_descriptions,
+    unit_sources,
 )
 
 DEFAULT_CONFIG = "llmgrader_mcp_config.xml"
@@ -151,6 +152,7 @@ def check_materials(config, roots: dict, spec, code, package_dir, *, log=print,
     checkout, report what it finds, and raise MaterialsError on what fails
     the build.  Returns the catalog."""
     from llmgrader.coursemcp.catalog import catalog_problems, local_catalog
+    from llmgrader.coursemcp.questions import questions_from_source
 
     mirrored = any(item.source == "mirror" for item in spec.items) or spec.patterns
     local_root = code.local_root if code is not None else None
@@ -158,7 +160,9 @@ def check_materials(config, roots: dict, spec, code, package_dir, *, log=print,
         log("  No local checkout of the mirrored repo (<code root=...>): its items are "
             "checked by the portal when it syncs, not here.")
     catalog = local_catalog(code.config if code else None, local_root, package_dir,
-                            unit_names(config, roots), portal_unit_ids(config))
+                            unit_names(config, roots), portal_unit_ids(config),
+                            questions_from_source(unit_sources(config, roots),
+                                                  portal_unit_ids(config)))
     if local_root is None:
         catalog.report = [r for r in catalog.report if "has not been fetched" not in r]
     problems = catalog_problems(catalog)
@@ -177,7 +181,10 @@ def check_materials(config, roots: dict, spec, code, package_dir, *, log=print,
     if strict and local_root is not None and local_root.is_dir():
         from llmgrader.services.fill_questions import stale_copies
         # A warning: a slide that is out of date must not block an upload.
+        reported = {r.removeprefix("Deck ") for r in catalog.report}
         for line in stale_copies(config, roots, spec=spec, code=code):
+            if line in reported:
+                continue        # a reference that matches no question, said above
             log(f"  Warning: slides: {line}")
     return catalog, problems
 

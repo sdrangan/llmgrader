@@ -192,14 +192,14 @@ def snapshot_of(root: Path):
     return build_snapshot(root, CodeConfig.from_dict(CODE), "c0ffee")
 
 
-def catalog_of(root: Path, *, names=(UNIT,), ids=None, **manifest):
+def catalog_of(root: Path, *, names=(UNIT,), ids=None, questions=None, **manifest):
     package = root.parent / "pkg"
     (package / "mcp_materials").mkdir(parents=True, exist_ok=True)
     (package / "mcp_materials" / "manifest.json").write_text(
         json.dumps({**MANIFEST, **manifest}), encoding="utf-8")
     ids = {UNIT: "multipath"} if ids is None else ids
     return build_catalog(load_materials(str(package)), snapshot_of(root),
-                         UnitResolver(list(names), [], ids))
+                         UnitResolver(list(names), [], ids), questions)
 
 
 def test_a_folder_becomes_an_item_described_by_its_deck(tmp_path) -> None:

@@ -144,11 +144,7 @@ class Course:
         return cls(course_config, code.local_root, find_decks(spec, code.local_root))
 
     def resolve(self, reference: str) -> tuple[str, str]:
-        unit, slash, question = reference.partition("/")
-        if not slash or not unit or not question:
-            raise QuestionRefError(f"\u201c{reference}\u201d is not a unit and a question, "
-                                   "such as multipath/two-path-resolution.")
-        return self.refs.resolve(unit, question)
+        return self.refs.resolve_reference(reference)
 
     def show(self, path: Path) -> str:
         return path.relative_to(self.site_root).as_posix()

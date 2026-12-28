@@ -90,7 +90,7 @@ packages.
 | `list_courses`, `list_units` | `CourseRegistry`, `content.course_units` | titles, question counts, `unit_type` and `semester`, package version |
 | `list_unit_types` | `course_units`, the manifest's `unit_types` | each type used or described: title, description, its units |
 | `list_questions` | `content.course_units` | per question: unit, qtag, a 100-character label, parts, points; filter by `unit` or `unit_type` |
-| `get_question` | one question dict | its HTML text with `[Figure n]` placeholders, the figures as image blocks, `variation_guidance` |
+| `get_question` | one question dict, the catalog in hand | its HTML text with `[Figure n]` placeholders, the figures as image blocks, `variation_guidance`, `portal_url`, and `slides` when there is a copy of the mirror (it never waits for one) |
 | `get_rubric` | one question dict | rubric items, grading notes |
 | `get_solution` | one question dict | the worked solution and its figures |
 | `get_grading_prompt` | one question dict, `Grader.build_task_prompt` | the portal's grading prompt with `content.STUDENT_ANSWER_PLACEHOLDER` for the answer, the reply schema (`GraderRawResult`), the solution figures |
@@ -101,7 +101,8 @@ packages.
 | `search_materials` | `TermIndex` and `find_lines` | slides, PDF pages and docs sections by BM25, code lines literally, merged by score |
 
 `get_solution`, and every result carrying a `tutor` item's content, adds
-`instruction`: `content.TUTOR_INSTRUCTION`, the one text both share.
+`instruction`: `content.TUTOR_INSTRUCTION`, the one text both share. So does a
+`data-kind="solution"` slide in an `open` HTML deck (`Catalog.page_policy`).
 
 `get_grading_prompt` and `score_grade` call no model and write nothing
 (`plans/mcp_grading.md`). The prompt is the one `Grader.grade` sends, byte for

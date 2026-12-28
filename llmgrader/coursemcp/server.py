@@ -16,7 +16,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from llmgrader.coursemcp import content as cc
-from llmgrader.coursemcp.catalog import catalog_for, page_url
+from llmgrader.coursemcp.catalog import QUESTION, SOLUTION, catalog_for, page_url
 from llmgrader.coursemcp.code import (
     FIRST_FETCH_WAIT_S,
     CodeError,
@@ -205,7 +205,7 @@ def build_course_mcp(registry: CourseRegistry, *, content: bool = False,
         return {"unit_types": result}
 
     if content:
-        _add_content_tools(mcp, require_course)
+        _add_content_tools(mcp, require_course, public_url, code)
         _add_material_tools(mcp, require_course, public_url, code)
 
     return mcp
@@ -248,7 +248,28 @@ def _slide_url(public_url, course_id: str, deck: str, number: int) -> str | None
     return f"{base}/c/{course_id}/slides/{deck}/{number}" if base else None
 
 
-def _add_content_tools(mcp: MCPServer, require_course) -> None:
+def _catalog(grader, snapshot):
+    return catalog_for(load_materials(grader.soln_pkg), snapshot, cc.unit_resolver(grader),
+                       cc.course_questions(grader))
+
+
+def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None:
+
+    def slides_for(course_id: str, grader, unit: str, qtag: str) -> list[dict]:
+        """The HTML slides that name a question, from the copy of the mirror
+        in hand: none yet is no slides, never a wait for git."""
+        materials = load_materials(grader.soln_pkg)
+        sync = code.sync_for(course_id) if code is not None and materials else None
+        if sync is None or sync.snapshot is None:
+            return []
+        catalog = _catalog(grader, sync.snapshot)
+        slides = []
+        for item, part, page in catalog.slides_for_question(unit, qtag):
+            entry = {"id": item.id, "path": part.path, "page": page["n"],
+                     "slide_id": page["slide_id"], "kind": page["kind"], "title": page["title"],
+                     "view_url": sync.snapshot.slide_url(part.path, page)}
+            slides.append({k: v for k, v in entry.items() if v})
+        return slides
 
     @mcp.tool()
     def list_questions(course_id: str, unit: str | None = None,
@@ -295,6 +316,10 @@ def _add_content_tools(mcp: MCPServer, require_course) -> None:
         When the instructor has written variation_guidance, it says what is
         safe to change when making a similar practice problem and what must
         stay fixed.  Follow it if the student asks for one.
+
+        portal_url opens the question on the course portal, where the student
+        answers it.  slides are the lecture slides about it, with the ids
+        read_material takes and a view_url the student can open.
         """
         log_call("get_question", course=course_id, unit=unit, qtag=qtag)
         grader = require_course(course_id)
@@ -309,6 +334,12 @@ def _add_content_tools(mcp: MCPServer, require_course) -> None:
         }
         if question.get("variation_guidance"):
             payload["variation_guidance"] = question["variation_guidance"]
+        url = cc.portal_question_url(grader, public_url(), course_id, unit_name, tag)
+        if url:
+            payload["portal_url"] = url
+        slides = slides_for(course_id, grader, unit_name, tag)
+        if slides:
+            payload["slides"] = slides
         return _with_figures(payload, figures)
 
     @mcp.tool()
@@ -451,7 +482,7 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
                         f"({error}); try again later." if error else
                         "Some of this course's materials are being fetched for the "
                         "first time; try again in a minute for the rest.")
-        return grader, catalog_for(materials, snapshot, cc.unit_resolver(grader)), note
+        return grader, _catalog(grader, snapshot), note
 
     def require_item(catalog, item_id: str, *, readable: bool = True):
         item = catalog.get(item_id)
@@ -550,12 +581,17 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
                 entry["note"] = paged.error
             outline = []
             for page in paged.pages:
+                # A solution is listed by its title alone.
+                solution = page.get("kind") == SOLUTION
                 # A figure-only slide has no text; its description says what it shows.
                 excerpt = " ".join((page.get("text") or page.get("description", "")).split())
-                line = {"page": page["n"], "title": page.get("title", ""),
-                        "excerpt": excerpt[:100] + ("…" if len(excerpt) > 100 else "")}
+                line = {"page": page["n"], "title": page.get("title", "")}
+                if not solution:
+                    line["excerpt"] = excerpt[:100] + ("…" if len(excerpt) > 100 else "")
                 if page.get("slide_id"):
                     line["slide_id"] = page["slide_id"]
+                if page.get("kind") in (QUESTION, SOLUTION):
+                    line["kind"] = page["kind"]
                 outline.append(line)
             entry["outline"] = outline
             if paged.html is not None and catalog.snapshot.slide_url(part.path):
@@ -587,7 +623,8 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
         published) or a text file such as code (with source_url).  Pass a
         part's path, and a page or slide_id for a deck or PDF, to read_material.  slides
         are lecture slides that cite this item; related are other items its
-        docs pages point to.
+        docs pages point to.  In an outline, kind marks a slide that poses a
+        question or gives a worked solution.
         """
         log_call("get_material", course=course_id, id=id)
         _, catalog, _ = course_catalog(course_id)
@@ -616,6 +653,10 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
         if item.related:
             payload["related"] = [r for r in item.related
                                   if catalog.get(r) is not None and catalog.get(r).readable]
+        if item.policy != "tutor" and any(line.get("kind") == SOLUTION for part in payload["parts"]
+                                          for line in part.get("outline", [])):
+            payload["instruction"] = ("Of the slides whose kind is solution: "
+                                      + cc.TUTOR_INSTRUCTION)
         return with_policy(payload, item)
 
     def page_of(part, paged, page: int | None, slide_id: str | None) -> dict:
@@ -628,6 +669,7 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
             if entry is None:
                 raise ToolError(f"{part.path!r} has no slide {slide_id!r}. Its slide ids: "
                                 + ", ".join(s["slide_id"] for s in paged.pages if s["slide_id"]))
+            entry = paged.pages[entry["n"] - 1]
             if page is not None and page != entry["n"]:
                 raise ToolError(f"slide {slide_id!r} is page {entry['n']}, not {page}; pass one of "
                                 "the two.")
@@ -638,6 +680,28 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
             raise ToolError(f"{part.path!r} has pages 1 to {len(paged.pages)}; pass page"
                             + (" or slide_id." if paged.html is not None else "."))
         return paged.pages[page - 1]
+
+    def question_fields(course_id: str, grader, catalog, part, entry: dict) -> dict:
+        """What a slide's data-question and data-kind add to it."""
+        fields: dict = {}
+        questions = []
+        for unit, qtag in entry["questions"]:
+            question = {"unit": unit, "qtag": qtag}
+            url = cc.portal_question_url(grader, public_url(), course_id, unit, qtag)
+            if url:
+                question["portal_url"] = url
+            questions.append(question)
+        if questions:
+            fields["questions"] = questions
+        if entry["kind"] == QUESTION:
+            fields["note"] = cc.QUESTION_SLIDE_NOTE
+            solutions = []
+            for item, other, page in catalog.solution_slides(part, entry):
+                name = f"page {page['n']}" + (f" ({page['slide_id']})" if page["slide_id"] else "")
+                solutions.append(name + ("" if other.path == part.path else f" of {item.id}"))
+            if solutions:
+                fields["note"] += " The worked solution is on " + " and ".join(solutions) + "."
+        return fields
 
     def choose_part(catalog, item, path: str | None, paged_only: bool):
         if path:
@@ -682,7 +746,10 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
         text as LaTeX, and figure_description says what its figure shows.
         Its slides have a slide_id, which you may pass instead of page and
         which stays the same when slides are added; view_url opens the live
-        slide, where the student can use an interactive figure.
+        slide, where the student can use an interactive figure.  questions
+        are the course's questions the slide is about: pass unit and qtag to
+        get_question, and give the student portal_url to answer one.  A slide
+        that poses a question or solves one says so; follow what it says.
 
         For a docs page or a text file, at most 400 numbered lines come back
         per call: when truncated is true, call again with start_line =
@@ -691,7 +758,7 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
         """
         log_call("read_material", course=course_id, id=id, path=path, page=page,
                  slide_id=slide_id)
-        _, catalog, _ = course_catalog(course_id)
+        grader, catalog, _ = course_catalog(course_id)
         item = require_item(catalog, id)
         part = choose_part(catalog, item, path, page is not None or bool(slide_id))
         if slide_id and part.format not in PAGED_FORMATS:
@@ -714,6 +781,8 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
                                       if part.deck else [])]
             if cited_by:
                 payload["materials"] = cited_by    # items this slide points to
+            if paged.html is not None:
+                payload.update(question_fields(course_id, grader, catalog, part, entry))
             image = paged.image_path(entry.get("image")) if entry.get("image") else None
             if image is None:
                 payload["image"] = ("not available: open view_url to see the slide"
@@ -724,7 +793,9 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
                 if url:
                     payload["view_url"] = url
             images = [Image(data=image.read_bytes(), format="jpeg")] if image is not None else []
-            return _payload_last(with_policy(payload, item), images)
+            if catalog.page_policy(item, entry) == "tutor":
+                payload["instruction"] = cc.TUTOR_INSTRUCTION
+            return _payload_last(payload, images)
 
         try:
             source = catalog.text(part)

@@ -57,14 +57,14 @@ behind an optional course access token.
 | `list_units` | A course's units in teaching order, with question counts, each unit's `unit_type` and, for past material, its semester; a unit that holds only material has type `material` and no questions |
 | `list_unit_types` | Each kind of unit (`problem_set`, `midterm`, ...) with your description of it, and its units |
 | `list_questions` | Every question (or one unit's, or one unit type's): unit, qtag, a short label, parts and points |
-| `get_question` | One question's full text and figures, and your `variation_guidance` if any |
+| `get_question` | One question's full text and figures, your `variation_guidance` if any, its page on the portal, and the [HTML slides](./html.md#questions-and-solutions) about it |
 | `get_rubric` | One question's rubric items and grading notes |
 | `get_solution` | One question's worked solution and its figures |
 | `get_grading_prompt` | The prompt the portal grades one question (or one part) with, minus the student's answer, plus the solution figures |
 | `score_grade` | The assistant's grade, scored as the portal scores its grader's reply: points, maximum, and feedback with the rubric table, marked as an estimate |
 | `list_materials` | The course's kinds of material with your description of each, its units, and every item: id, title, kind, units |
 | `get_material` | One item: its units and how each was found, its parts (a deck with its outline, docs pages, files), and the slides that cite it |
-| `read_material` | One slide or PDF page (image, text, notes, figure description; an HTML deck has no images), or one file's lines, with a link the student can open |
+| `read_material` | One slide or PDF page (image, text, notes, figure description; an HTML deck has no images, but gives the questions each slide is about), or one file's lines, with a link the student can open |
 | `search_materials` | Slides, PDF pages, docs pages and code that mention a topic or an identifier, best match first |
 
 An **item** is what a student is pointed to: a lecture deck, a demo with its

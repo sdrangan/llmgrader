@@ -48,8 +48,9 @@ from llmgrader.coursemcp.materials import (
     refinement_of,
     snippet,
 )
-from llmgrader.services.question_refs import slugify
+from llmgrader.services.question_refs import QuestionRefError, slugify
 
+QUESTION, SOLUTION = "question", "solution"      # a slide's data-kind
 MAX_OVERRIDE_SLIDES = 60
 MAX_RANKED_HITS = 12     # slides, PDF pages and docs sections
 MAX_HITS = 25            # in all, with code lines
@@ -139,6 +140,8 @@ class Catalog:
         self.report: list[str] = []
         self.doc_cites: dict[str, list[str]] = {}
         self.mirror_configured = bool(materials and materials.code)
+        # A mirrored deck's slides with their questions resolved, by path.
+        self.deck_pages: dict[str, list[dict]] = {}
         self._index: TermIndex | None = None
         self._index_lock = threading.Lock()
 
@@ -161,7 +164,8 @@ class Catalog:
     def paged(self, part: Part) -> Paged:
         if part.source == "mirror" and part.format == SLIDES:
             deck = self.snapshot.decks[part.path]
-            return Paged(deck.title, deck.slides, lambda name: None, html=deck)
+            return Paged(deck.title, self.deck_pages.get(part.path, deck.slides),
+                         lambda name: None, html=deck)
         if part.deck is not None:
             deck = self.materials.deck(part.deck) or {"title": part.path, "slides": []}
             return Paged(deck["title"], deck["slides"],
@@ -171,6 +175,32 @@ class Catalog:
         if doc is None:
             doc = PdfDoc(part.path, error="its pages have not been rendered yet")
         return Paged(doc.title, doc.pages, doc.image_path, error=doc.error)
+
+    def page_policy(self, item: Material, page: dict) -> str:
+        """A slide can tighten its item's policy, never loosen it: a worked
+        solution in an open deck is ``tutor``."""
+        if item.policy == "open" and page.get("kind") == SOLUTION:
+            return "tutor"
+        return item.policy
+
+    def deck_slides(self):
+        """``(item, part, slide)`` for every slide of the HTML decks a
+        student's assistant may read."""
+        for item in self.items.values():
+            for part in item.parts if item.readable else ():
+                for page in self.deck_pages.get(part.path, ()):
+                    yield item, part, page
+
+    def slides_for_question(self, unit: str, qtag: str) -> list[tuple]:
+        return [s for s in self.deck_slides() if (unit, qtag) in s[2]["questions"]]
+
+    def solution_slides(self, part: Part, page: dict) -> list[tuple]:
+        """The slides with the solution to the question *page* poses, its own
+        deck's first.  Matched by reference, so that they are found even when
+        the course has no such question."""
+        found = [s for s in self.deck_slides() if s[2]["kind"] == SOLUTION
+                 and set(s[2]["question_keys"]) & set(page["question_keys"])]
+        return sorted(found, key=lambda s: s[1].path != part.path)
 
     def text(self, part: Part):
         """A text or page part as a ``code.SourceFile``."""
@@ -297,6 +327,8 @@ class Catalog:
                                             page.get("description", "")], query)})
             if page.get("slide_id"):
                 hit["slide_id"] = page["slide_id"]
+            if self.page_policy(item, page) == "tutor":
+                hit["policy"] = "tutor"
             if paged.linkable(page):
                 url = page_url(self, part, paged, where, slide_url)
                 if url:
@@ -432,9 +464,10 @@ def pattern_matches(snapshot: CodeSnapshot, pattern: str | None,
 
 
 def build_catalog(materials: Materials | None, snapshot: CodeSnapshot | None,
-                  resolver: UnitResolver) -> Catalog:
+                  resolver: UnitResolver, questions=None) -> Catalog:
     """The index for one package and one copy of the mirror (None: no mirror,
-    or none fetched yet -- the package items are served regardless)."""
+    or none fetched yet -- the package items are served regardless).
+    *questions* (``questions.CourseQuestions``) is what slides refer to."""
     catalog = Catalog(materials, snapshot, resolver)
     if materials is None:
         return catalog
@@ -567,6 +600,7 @@ def build_catalog(materials: Materials | None, snapshot: CodeSnapshot | None,
         for refinement in repo_refinements:
             _refine(catalog, refinement, deck_units, snapshot.config.overrides_path)
     _drop_deck_items(catalog, dropped)
+    _link_questions(catalog, questions)
 
     for item in items.values():
         item.policy = catalog.kinds.get(item.kind, {}).get("policy", "open")
@@ -646,6 +680,41 @@ def _drop_deck_items(catalog: Catalog, dropped: set[str]) -> None:
         for other in items.values():
             other.slides = [s for s in other.slides if s["deck"] not in gone]
             other.related = [r for r in other.related if r != item.id]
+
+
+def _link_questions(catalog: Catalog, questions) -> None:
+    """Resolve each HTML slide's ``data-question``, and give a slide whose
+    element is empty the question's text: the page's script fetches it from
+    the portal, so the source does not have it.
+
+    A reference that matches nothing is reported and left out, never an
+    error: a deck is often written before its questions.
+    """
+    for item in catalog.items.values():
+        for part in item.parts:
+            if part.source != "mirror" or part.format != SLIDES or part.path in catalog.deck_pages:
+                continue
+            pages = []
+            for slide in catalog.snapshot.decks[part.path].slides:
+                found, keys, texts = [], [], []
+                for reference in slide["questions"]:
+                    try:
+                        key = questions.resolve(reference) if questions is not None else None
+                    except QuestionRefError as exc:
+                        # Worded as llmgrader_fill_questions words it, so that
+                        # a build can tell it has said so (check_materials).
+                        catalog.report.append(f"Deck {part.path}: slide "
+                                              f"{slide['slide_id'] or '(no id)'}: {reference}: {exc}")
+                        key = None
+                    keys.append(key or reference.lower())
+                    if key is None or key in found:
+                        continue
+                    found.append(key)
+                    if reference in slide["unfilled"]:
+                        texts.append(questions.text(*key))
+                pages.append({**slide, "questions": found, "question_keys": keys,
+                              "text": "\n".join(t for t in [slide["text"], *texts] if t)})
+            catalog.deck_pages[part.path] = pages
 
 
 def _slide_refs(catalog: Catalog) -> list[SlideRef]:
@@ -729,21 +798,21 @@ _CACHE_LOCK = threading.Lock()
 
 
 def catalog_for(materials: Materials | None, snapshot: CodeSnapshot | None,
-                resolver: UnitResolver) -> Catalog:
+                resolver: UnitResolver, questions=None) -> Catalog:
     """The catalog for this package and snapshot, built once.  Keyed by the
     objects themselves, which live until the package or the mirror changes;
     the cache holds them, so their ids are not reused while it does."""
     key = (id(materials), id(snapshot), tuple(resolver.all_names()),
-           tuple(resolver.unit_ids.items()))
+           tuple(resolver.unit_ids.items()), questions.key if questions else None)
     with _CACHE_LOCK:
         found = _CACHE.get(key)
         if found is not None:
             return found[0]
-    catalog = build_catalog(materials, snapshot, resolver)
+    catalog = build_catalog(materials, snapshot, resolver, questions)
     with _CACHE_LOCK:
         if len(_CACHE) > 16:
             _CACHE.clear()
-        _CACHE[key] = (catalog, materials, snapshot)
+        _CACHE[key] = (catalog, materials, snapshot, questions)
     return catalog
 
 
@@ -753,7 +822,8 @@ def catalog_for(materials: Materials | None, snapshot: CodeSnapshot | None,
 
 
 def local_catalog(code_config: dict | None, local_root, package_dir,
-                  unit_names: list[str], unit_ids: dict[str, str] | None = None) -> Catalog:
+                  unit_names: list[str], unit_ids: dict[str, str] | None = None,
+                  questions=None) -> Catalog:
     """The catalog the portal will build once it syncs, built on the
     instructor's machine from a local checkout of the mirrored repo and the
     package just built into *package_dir*.
@@ -778,7 +848,7 @@ def local_catalog(code_config: dict | None, local_root, package_dir,
                                   only=only)
     materials = load_materials(str(package_dir))
     resolver = UnitResolver(unit_names, materials.material_units if materials else [], unit_ids)
-    return build_catalog(materials, snapshot, resolver)
+    return build_catalog(materials, snapshot, resolver, questions)
 
 
 def catalog_problems(catalog: Catalog) -> list[str]:

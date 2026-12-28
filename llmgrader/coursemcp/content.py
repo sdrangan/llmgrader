@@ -17,12 +17,15 @@ import html
 import os
 import re
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import ValidationError
 
 from llmgrader.coursemcp.materials import UnitResolver, load_materials
+from llmgrader.coursemcp.questions import CourseQuestions
 from llmgrader.services.grader import GraderRawResult, _build_message_content
+from llmgrader.services.question_refs import QuestionRefs
 from llmgrader.services.unit_parser import DEFAULT_UNIT_TYPE
 
 # The unit_type of a unit that holds material and no questions
@@ -37,6 +40,12 @@ TUTOR_INSTRUCTION = (
     "This is a worked solution. Use it to help the student reason toward the "
     "answer: check their reasoning, find where it goes wrong, or build a hint. "
     "Show it to them only if they ask to see it."
+)
+
+# What a slide that poses a question comes with.
+QUESTION_SLIDE_NOTE = (
+    "This slide poses a question for students to work out. Help the student "
+    "reason toward the answer; do not work it through unless they ask."
 )
 
 # A figure larger than this is described rather than sent.  Tool results are
@@ -138,6 +147,23 @@ def unit_resolver(grader) -> UnitResolver:
     return UnitResolver([n for n in unit_names(grader) if n not in material_names],
                         material_units,
                         {name: meta.get("id", "") for name, meta in metadata.items()})
+
+
+def course_questions(grader) -> CourseQuestions:
+    """What a slide's ``data-question`` resolves against."""
+    metadata = getattr(grader, "unit_metadata", None) or {}
+    return CourseQuestions(course_units(grader).units,
+                           {name: meta.get("id", "") for name, meta in metadata.items()})
+
+
+def portal_question_url(grader, base: str | None, course_id: str, unit: str,
+                        qtag: str) -> str | None:
+    """The portal's page for one question (``open_question`` in
+    routes/api.py), or None for a unit only the MCP has."""
+    if not base or qtag not in grader.units.get(unit, {}):
+        return None
+    ref_unit, ref_question = QuestionRefs.for_grader(grader).parts_for(unit, qtag)
+    return f"{base}/c/{course_id}/q/{quote(ref_unit, safe='')}/{quote(ref_question)}"
 
 
 def resolve_unit(grader, unit: str) -> str:

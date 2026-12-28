@@ -98,6 +98,40 @@ Any other `.html` file, such as a figure, is not served. A deck may be up to
 
 ---
 
+## Questions and solutions
+
+A slide says what it is in `data-kind`, and which questions it is about in
+`data-question`, as `unit/question`:
+
+```html
+<section id="two-path-question" data-kind="question">
+  <h1>Question: can you separate the paths?</h1>
+  <div data-question="multipath/two-path-resolution"></div>
+</section>
+```
+
+[Questions on slides](../buildcourse/slides.md) says how to fill in the text.
+An element left empty is not empty to the assistant: it gets the question's
+text from the package.
+
+| `data-kind` | What the assistant gets |
+| --- | --- |
+| `question` | A note that the question is for students to work out, and which slide has the solution |
+| `solution` | The same instruction as [`get_solution`](./overview.md): help the student reason, and show the solution only if they ask. The outline gives its title alone. |
+
+Any slide may have `data-question` on its `<section>`, with several references
+separated by spaces. A concept slide then points to the questions that ask
+about it.
+
+The links go both ways. A slide gives each question and its page on the portal.
+A question gives its slides. A past exam that only the MCP serves has no page on
+the portal.
+
+**A solution slide is public.** The instruction guides the assistant, and does
+not hide the slide. To hold a solution back, add its slide after class.
+
+---
+
 ## Check it
 
 ```bash
@@ -105,5 +139,5 @@ llmgrader_mcp_build --materials
 ```
 
 lists each deck with its unit, and then what it skipped and what is wrong in a
-deck: two slides with one id, a slide with no id, a tag that is never closed.
-None of these stops the build, and the deck is still served.
+deck: two slides with one id, a slide with no id, a tag that is never closed, a
+`data-question` that matches no question. None of these stops the build, and the deck is still served.
