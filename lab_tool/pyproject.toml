@@ -1,0 +1,28 @@
+[project]
+name = "llmgrader-lab"
+version = "0.1.0"
+description = "Start a course lab, and check that it is ready to submit to LLM Grader"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Sundeep Rangan" }]
+dependencies = []          # Keep it empty: students install this in every course.
+
+[project.urls]
+Homepage = "https://github.com/sdrangan/llmgrader/tree/main/lab_tool"
+
+[project.scripts]
+llmgrader_lab = "llmgrader_lab.cli:main"
+llmgrader-lab = "llmgrader_lab.cli:main"
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

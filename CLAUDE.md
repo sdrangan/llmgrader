@@ -19,6 +19,9 @@ python run.py
 # Run all tests (live model tests are deselected by default)
 pytest
 
+# The student's lab tool is a package of its own (plans/lab_documents.md)
+cd lab_tool && pip install -e '.[test]' && pytest
+
 # Run a single test
 pytest tests/services/test_unit_parser.py::test_validate_unit_file_accepts_demo_unit
 
