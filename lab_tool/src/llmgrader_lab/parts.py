@@ -9,7 +9,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -83,6 +82,12 @@ def _run_checks(folder: Path, lab: Lab, part: Part, python: str) -> tuple[list[d
     return lines, late
 
 
+def _file_time(folder: Path) -> int:
+    """Now, by the clock that dates files. On Windows it can be ahead of time.time()."""
+    with tempfile.NamedTemporaryFile(dir=folder) as f:
+        return os.stat(f.name).st_mtime_ns
+
+
 def _others(folder: Path, lab: Lab, part: Part) -> list[str]:
     """The other parts' results. Running this part may write them again, from another draw of random numbers."""
     return [rules.working_path(p) for other in lab.parts if other.id != part.id
@@ -100,7 +105,7 @@ def run(folder: Path, lab: Lab, part: Part, python: str = sys.executable) -> Run
         (folder / working_path(path)).unlink(missing_ok=True)
         (folder / working_path(path)).parent.mkdir(parents=True, exist_ok=True)
     checks_hash = hash_of(folder, part.checks.src)
-    before = time.time()
+    began = _file_time(folder / RESULTS)
 
     with tempfile.TemporaryDirectory() as kept:
         others = _others(folder, lab, part)
@@ -129,7 +134,7 @@ def run(folder: Path, lab: Lab, part: Part, python: str = sys.executable) -> Run
     # When the run did not end, it could not say which files it used.
     sources = end["sources"] if end else [p for f in part.files if not is_final(f) and (p := on_disk(folder, f.paths))]
     sources = [s for s in sources if (folder / s).is_file()]
-    if any((folder / s).stat().st_mtime > before for s in sources):
+    if any((folder / s).stat().st_mtime_ns > began for s in sources):
         return Run(problem="The code was saved while it was running. Run this again")
     files = {s: hash_of(folder, s) for s in sources}
     for f in part.result_files:

@@ -238,7 +238,17 @@ def test_a_later_part_that_is_not_written_does_not_fail_this_one(lab, capsys):
     assert all(passed(lab).values()) and "guess" in record(lab)["notes"][0]
     assert main(["copy_results", "labs/kde", "--part", "1"]) == 0
     assert main(["check", "labs/kde", "--part", "2"]) == 1
-    assert "name 'guess' is not defined" in record(lab, "width")["results"][0]["note"]
+    assert "no variable named best. lab.py stopped at line" in record(lab, "width")["results"][0]["note"]
+
+
+def test_code_saved_just_before_the_run_is_fine_and_during_it_is_not(lab, capsys, monkeypatch):
+    # The clock that Python reads can be behind the one that dates files.
+    monkeypatch.setattr(time, "time", lambda: 0)
+    (lab / "lab.py").write_text(CODE)
+    assert main(["check", "labs/kde", "--part", "1"]) == 0
+    (lab / "lab.py").write_text(CODE + "import time; time.sleep(0.1); open('lab.py', 'a').write('# more')\n")
+    assert main(["check", "labs/kde", "--part", "1"]) == 1
+    assert "saved while it was running" in capsys.readouterr().out
 
 
 def test_code_that_never_ends_or_prints_without_end(lab, monkeypatch, capsys):
