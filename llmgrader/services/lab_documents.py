@@ -352,6 +352,28 @@ def _decode(document: Document, data: bytes) -> str | None:
     return None
 
 
+# ------------------------------------------------------- the student's commands
+
+def published_folder(unit_source: str) -> str | None:
+    """Where a lab is in the public course repository, from where its unit is in the
+    private one. None for a unit file that is in no folder of its own."""
+    name = PurePosixPath((unit_source or "").strip().replace("\\", "/")).parent.name
+    return f"labs/{name}" if name else None
+
+
+def student_commands(folder: str, repo: str = "") -> dict[str, str]:
+    """The commands of llmgrader-lab for a lab, run in the student's own repository,
+    with the course's repository (its GitHub address) cloned beside it."""
+    course = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git") or "COURSE_REPOSITORY"
+
+    def quoted(path: str) -> str:
+        return f'"{path}"' if " " in path else path
+
+    return {"install": "pip install llmgrader-lab",
+            "start": f"llmgrader_lab start {quoted(f'../{course}/{folder}')}",
+            "check": f"llmgrader_lab check {quoted(folder)}"}
+
+
 # ------------------------------------------------------------- in the package
 
 def _package_folder(unit_file: str) -> Path:

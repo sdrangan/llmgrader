@@ -1595,6 +1595,7 @@ class UnitParser:
                 units_order: list[dict] = []
                 units_list: list[str] = []
                 unit_ids: dict[str, str] = {}
+                lab_folders: dict[str, str | None] = {}
                 xml_path_list: list[str] = []
 
                 for child in units_elem:
@@ -1611,6 +1612,7 @@ class UnitParser:
                         units_order.append({"type": "unit", "name": name})
                         units_list.append(name)
                         unit_ids[name] = (child.findtext("id") or "").strip()
+                        lab_folders[name] = lab_documents.published_folder(child.findtext("source"))
                         xml_path_list.append(destination)
                         log.write(f"Found unit in config: {name} -> {destination}\n")
 
@@ -1631,6 +1633,8 @@ class UnitParser:
                     units[name], unit_metadata[name] = parsed
                     if unit_ids.get(name):
                         unit_metadata[name]["id"] = unit_ids[name]
+                    if lab_folders.get(name) and any("submission" in q for q in units[name].values()):
+                        unit_metadata[name]["lab_folder"] = lab_folders[name]
 
                 if len(units) == 0:
                     log.write("No valid directories units found.\n")

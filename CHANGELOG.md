@@ -30,6 +30,10 @@ version. Read "Upgrading" for every version between yours and the new one.
 - **`llmgrader_publish_lab`** writes a lab's starting files, its list of files to
   submit, its rubric and its `open` images into the public course repository. It
   stops if a file is unaccounted for or a solution's line would be published.
+- **`llmgrader-lab`, a small tool for students**, in `lab_tool/`: `llmgrader_lab start`
+  copies a lab into the student's repository, and `llmgrader_lab check` says what is
+  missing and prints the link to submit. `get_question` and `RUBRIC.md` give its
+  commands, and the student guide has a page, Doing a Lab.
 - Example: `example_repo/labs/kde`.
 
 ### Upgrading
@@ -39,6 +43,9 @@ version. Read "Upgrading" for every version between yours and the new one.
   column by itself.
 - Run `llmgrader_agent_setup --init` in the course repository for the new skill
   text and the two free `llmgrader_publish_lab` commands.
+- Before releasing a lab, `llmgrader-lab` has to be on PyPI
+  (`docs/developer/labtool.md`). Then list it in the course's `requirements.txt`, and
+  build the package again: `get_question` gives students the command to install it.
 
 ## 0.6.0
 

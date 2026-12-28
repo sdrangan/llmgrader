@@ -33,6 +33,12 @@ llmgrader_lab check labs/kde
 It checks that every file is there, committed and pushed, and that the repository is public. Then it prints
 the link to paste into the portal. It does not check that your answers are right.
 
+The names have to match exactly, capitals included. Windows and Macs ignore capitals, but GitHub does not, so
+`check` compares with the names that Git has.
+
+If `llmgrader_lab` is not found, use `python -m llmgrader_lab`. A longer guide is
+[Doing a Lab](https://sdrangan.github.io/llmgrader/docs/student/lab.html).
+
 ## For instructors
 
 A lab is a folder with a `lab.json`:

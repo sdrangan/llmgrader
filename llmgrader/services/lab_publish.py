@@ -175,16 +175,20 @@ ESTIMATE = """\
 > score from the course portal counts."""
 
 
-def _how_to(portal_url: str, files: list[dict]) -> str:
+def _how_to(portal_url: str, files: list[dict], commands: dict[str, str]) -> str:
     where = f"[the portal]({portal_url})" if portal_url else "the course portal"
     return "\n".join([
         "## How to do this lab, and submit it", "",
-        "1. Copy this folder into a **public GitHub repository of your own**.",
+        "1. Copy this folder into a **public GitHub repository of your own**. In that repository, "
+        f"`{commands['start']}` does it.",
         "2. Do the work there. These files must be at these paths, capitals included:",
         *(f"   - `{f['path']}`{' or `' + f['alt'] + '`' if f['alt'] else ''} (`{f['id']}`): {f['description']}"
           for f in files),
-        "3. Commit and push.",
+        f"3. Commit and push. Then `{commands['check']}` says what is missing, and prints the link to your folder.",
         f"4. Paste the link to your folder on GitHub into the lab's page on {where}, and press Grade.",
+        "",
+        f"The two commands are optional. Get them with `{commands['install']}`. They expect the course repository to "
+        "be cloned beside yours.",
         "",
         "A notebook is graded without its saved outputs, so save its plots as the files listed."])
 
@@ -206,11 +210,12 @@ def _fence(text: str) -> str:
 
 
 def _rubric(title: str, questions: list[ET.Element], documents: list[Document], image_paths: dict[str, str],
-            texts: dict[str, str], portal_url: str, repo: str) -> str:
+            texts: dict[str, str], portal_url: str, repo: str, commands: dict[str, str]) -> str:
     """The question, the rubric and the points.  The solution, the grading notes
     and the items' own notes to the grader are left out."""
     files = {f["id"]: f for q in questions for f in lab_documents.read_submission(q)["files"]}
-    out = [f"# {title}", "", ESTIMATE, "", _how_to(portal_url, list(files.values()))]
+    out = [f"# {title}", "", ESTIMATE, "",
+           _how_to(portal_url, list(files.values()), commands)]
     refs = set()
     for question in questions:
         text = _IMG_RE.sub("(A figure: see the lab's page on the portal.)", element_text(question.find("question_text")))
@@ -365,7 +370,8 @@ def make_plan(lab: Path, public: Path, *, repo: str = "") -> Plan:
         lab_json = _lab_json(name, title, questions, portal_url)
     except lab_rules.RuleError as exc:
         raise PublishError(str(exc)) from exc
-    rubric = _rubric(title, questions, documents, image_paths, open_texts, portal_url, repo)
+    rubric = _rubric(title, questions, documents, image_paths, open_texts, portal_url, repo,
+                     lab_documents.student_commands(lab_folder, repo or public.name))
     add(f"{lab_folder}/{lab_rules.LAB_FILE}", lab_json.encode("utf-8"), "the files to submit")
     add(f"{lab_folder}/{RUBRIC_FILE}", rubric.encode("utf-8"), "the question, the rubric and the points")
     texts[f"{lab_folder}/{lab_rules.LAB_FILE}"], texts[f"{lab_folder}/{RUBRIC_FILE}"] = lab_json, rubric

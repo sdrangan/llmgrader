@@ -536,17 +536,30 @@ has not been run**. What it settled:
   the lab does not have.
 - `lab.json` has the portal's address when `llmgrader_config.xml` has `<portal>`.
 
+**Step 4 is built, except the upload.** The tool's tests run on Linux, Windows and Mac,
+`lab-tool.yml` uploads to PyPI on a tag, and the student page and the commands in
+`get_question` and `RUBRIC.md` are in. What it settled:
+
+- **A file renamed only in its capitals** (`Plots` to `plots`) keeps its old name in git
+  on Windows and Mac, and so on GitHub. `check` now compares with git's names too, and
+  gives the `git mv` to run.
+- The link has the folder's name as git has it, for the same reason.
+- `llmgrader` does not depend on `llmgrader-lab` yet. It is not on PyPI, so depending on
+  it would break every install. `lab_rules.py` stays a copy until then.
+
+Left: Sundeep sets up the PyPI publisher and pushes the first tag
+(`docs/developer/labtool.md`). Then decide whether the dependency is worth more than the
+copy, which a test already holds equal.
+
 ## State of the draft
 
 `lab_tool/` was written before step 1, so treat it as a proposal:
 
 - `start` and `check` work. Its tests use real git repositories, with a local one
-  standing in for GitHub. It has run only on Linux: add Windows and Mac to CI,
-  since `check` compares capitals in file names, which those systems ignore.
+  standing in for GitHub.
 - `rules.py` has the rules for paths and links, and runs no command, so that the
   portal can use it. `lab.json` is described in `lab_tool/README.md`.
 - `check` prints a link to the branch, not to a commit, so a student can push again
   and grade the same link. The portal records the commit.
-- Not done: the upload to PyPI, and `llmgrader` depending on it.
 
 The example's plots and scores were checked by hand. **No model has graded them.**
