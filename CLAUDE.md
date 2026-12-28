@@ -110,6 +110,18 @@ HTTP POST /grade  (APIController, routes/api.py)
   → client polls /grade/<job_id> until job state = completed
 ```
 
+**Following a grade.** `_make_anthropic_caller` streams the reply, and
+`Grader.grade` passes on two callbacks: `on_progress(stage, item)`, a stage of
+`GRADE_STAGES` and a number, never the model's words; and `on_thinking(text)`,
+Claude's summarized thinking, which can quote the solution, the rubric and a
+lab's private documents. The API hands `grade` the second only when an admin
+started the job (`show_thinking`), since without it the summary is never
+requested, and `serialize_grade_job` returns it only to an admin's poll. Both
+live on the job in memory: never in the submission row, a log or a file. The
+browser keeps polling, because one held-open request stops the portal's only
+worker. A stream's read timeout restarts at every event, so the caller holds
+each request to `timeout` itself.
+
 ### Portal storage vs. course content
 
 `llmgrader/services/portal_storage.py` holds `PortalStorage`: the half of the

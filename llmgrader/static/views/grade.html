@@ -80,6 +80,11 @@
                 onclick="gradeCurrentQuestion()">Grade</button>
         </div>
         <div id="grade-live-status" aria-live="polite"></div>
+        <!-- Filled only when the server sends thinking, which it does for an admin -->
+        <details id="grade-thinking" class="grade-thinking" open hidden>
+            <summary>Claude's thinking (only admins see this)</summary>
+            <div id="grade-thinking-text" class="grade-thinking-text"></div>
+        </details>
         <input type="file" id="solution-image-input" accept="image/*" multiple style="display:none">
     </div>
 </div>

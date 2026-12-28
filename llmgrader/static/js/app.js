@@ -1533,6 +1533,8 @@ function displayQuestion(qtag) {
         return;
     }
 
+    showGradeThinking("");   // it was about the question shown before
+
     // Update question text
     questionBox.innerHTML = qdata.question_text || "";
     showLabFiles(questionBox, qdata.submission);
@@ -1871,6 +1873,31 @@ function initSolutionImageAttach() {
 // ---------------------------
 //  GRADE CURRENT QUESTION
 // ---------------------------
+// What a running job is doing, in words.  The server sends only a stage and
+// a rubric item's number.
+function gradeStageLabel(progress) {
+    switch (progress?.stage) {
+        case "files": return "Reading your files";
+        case "explanation": return "Writing the explanation";
+        case "feedback": return "Writing the feedback";
+        case "rubric": return `Checking rubric item ${progress.item} of ${progress.items}`;
+        default: return "Thinking";
+    }
+}
+
+// The model's thinking, which the server sends only to an admin.  As text,
+// never as HTML, and never saved with the session.
+function showGradeThinking(text) {
+    const panel = document.getElementById("grade-thinking");
+    const box = document.getElementById("grade-thinking-text");
+    if (!panel || !box) return;
+    panel.hidden = !text;
+    if (box.textContent === (text || "")) return;
+    const following = box.scrollTop + box.clientHeight >= box.scrollHeight - 5;
+    box.textContent = text || "";
+    if (following) box.scrollTop = box.scrollHeight;
+}
+
 async function gradeCurrentQuestion(allowMissing = false) {
     const dropdown = document.getElementById("question-number");
     const qtag = dropdown.value;
@@ -1899,6 +1926,8 @@ async function gradeCurrentQuestion(allowMissing = false) {
     if (liveStatus) {
         liveStatus.textContent = "Starting grading job...";
     }
+    showGradeThinking("");
+    const gradedUnit = currentUnitName;
 
     try {
         const sessionData = getSessionData(currentUnitName, qtag);
@@ -1954,6 +1983,10 @@ async function gradeCurrentQuestion(allowMissing = false) {
                 throw new Error(statusData.error || "Failed to read grading job status.");
             }
 
+            if (currentUnitName === gradedUnit && document.getElementById("question-number")?.value === qtag) {
+                showGradeThinking(statusData.thinking);
+            }
+
             const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
             if (elapsedSeconds > GRADE_MAX_POLL_DURATION_SECONDS) {
                 throw new Error("Grading is taking too long to complete. Please retry.");
@@ -1968,7 +2001,7 @@ async function gradeCurrentQuestion(allowMissing = false) {
 
             if (statusData.status === "running") {
                 if (liveStatus) {
-                    liveStatus.textContent = `Thinking... ${elapsedSeconds}s elapsed.`;
+                    liveStatus.textContent = `${gradeStageLabel(statusData.progress)}... ${elapsedSeconds}s elapsed.`;
                 }
                 await new Promise(resolve => setTimeout(resolve, GRADE_POLL_INTERVAL_MS));
                 continue;

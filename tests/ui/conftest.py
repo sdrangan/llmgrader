@@ -120,7 +120,8 @@ def _make_fake_anthropic():
     reply.usage.output_tokens = 30
 
     fake_client = MagicMock()
-    fake_client.messages.create.return_value = reply
+    stream = fake_client.with_options.return_value.messages.stream.return_value.__enter__.return_value
+    stream.get_final_message.return_value = reply
     return MagicMock(return_value=fake_client)
 
 

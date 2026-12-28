@@ -77,6 +77,8 @@ Attached images are sent to the LLM along with your text, so the grader can see 
 Once you have typed your answer (and optionally attached images), click the **Grade** button in the composer.  Within a few seconds (typically 5-10 seconds) you will see a response in the **Feedback** panel (on the right in desktop view and on a tab in mobile view).  
 
 
+While you wait, a line under your answer counts the seconds.  With a Claude model it also says what the grader is doing, such as "Writing the feedback" or "Checking rubric item 2 of 5".
+
 This feedback is meant to help you understand *why* something is correct or incorrect, not just whether you got it right.  You will also see a score for the problem.
 
 You can revise your answer as many times as you like.  If the feedback points out something you missed, edit your answer and grade again.  Many students use this loop to check their understanding before submitting the final version.

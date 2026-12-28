@@ -354,6 +354,11 @@ def requests_sent(monkeypatch):
             sent.append(request)
             raise Seen()
 
+        stream = create
+
+        def with_options(self, **options):
+            return self
+
     monkeypatch.setattr("llmgrader.services.grader.OpenAI", Client)
     monkeypatch.setattr("anthropic.Anthropic", Client)
     return sent

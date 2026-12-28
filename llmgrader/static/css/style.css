@@ -730,6 +730,23 @@ textarea {
     display: none;
 }
 
+.grade-thinking {
+    flex: 0 0 auto;
+    font-size: 0.85rem;
+    color: #555;
+}
+
+.grade-thinking summary {
+    cursor: pointer;
+}
+
+.grade-thinking-text {
+    max-height: 9em;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 .lab-files {
     margin-top: 1em;
     padding-top: 0.5em;
