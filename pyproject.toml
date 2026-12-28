@@ -61,7 +61,8 @@ llmgrader = [
 markers = [
     "live: hits the real OpenAI API; requires an API key and costs money",
 ]
-addopts = "-m 'not live'"
+# lab_tool is a package of its own, with its own tests: cd lab_tool && pytest
+addopts = "-m 'not live' --ignore=lab_tool"
 
 [project.scripts]
 create_grading_json = "llmgrader.utils.create_grading_json:main"

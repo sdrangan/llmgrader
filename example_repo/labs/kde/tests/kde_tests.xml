@@ -1,0 +1,78 @@
+<!-- Each case is a folder in students/.  <submission_dir> is proposed in
+     plans/lab_documents.md: the test reads the folder as the portal would read
+     the repository, so the tests need no network. -->
+<unit_test unit="../kde.xml">
+
+  <case id="good" qtag="Density estimation">
+    <description>A right answer, written differently from the reference: its own seed, colors and KDE code. Should get full marks.</description>
+    <submission_dir>../students/good</submission_dir>
+    <expected_points>
+      <part label="a" min="3" max="3"/>
+      <part label="b" min="4" max="4"/>
+      <part label="c" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="2" max="2"/>
+      <item id="points_plot" min="1" max="1"/>
+      <item id="kde_code" min="2" max="2"/>
+      <item id="kde_plot" min="2" max="2"/>
+      <item id="width_method" min="2" max="2"/>
+      <item id="width_explained" min="1" max="1"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="wrong_points" qtag="Density estimation">
+    <description>The left cluster has no correlation. The code and the plots agree with each other, so only the comparison with the question and the reference shows it. The rest should not lose points.</description>
+    <submission_dir>../students/wrong-points</submission_dir>
+    <expected_points>
+      <part label="a" min="1" max="1"/>
+      <part label="b" min="4" max="4"/>
+      <part label="c" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="1" max="1"/>
+      <item id="points_plot" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="stale_plot" qtag="Density estimation">
+    <description>The code is right, but plots/kde.png is an old one with the same blob in all three panels. A grader that cannot see images, or assumes the plot from the code, gives full marks.</description>
+    <submission_dir>../students/stale-plot</submission_dir>
+    <expected_points>
+      <part label="a" min="3" max="3"/>
+      <part label="b" min="2" max="2"/>
+      <part label="c" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="kde_code" min="2" max="2"/>
+      <item id="kde_plot" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="wrong_method" qtag="Density estimation">
+    <description>The code scores the width on the points used in the fit. The plot and the README claim the right answer. A grader that does not read the code gives full marks.</description>
+    <submission_dir>../students/wrong-method</submission_dir>
+    <expected_points>
+      <part label="a" min="3" max="3"/>
+      <part label="b" min="4" max="4"/>
+      <part label="c" min="0" max="1"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="width_method" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="missing_plot" qtag="Density estimation">
+    <description>plots/kde.png is not there. The feedback must name the missing file, and must not describe a plot.</description>
+    <submission_dir>../students/missing-plot</submission_dir>
+    <expected_points>
+      <part label="a" min="3" max="3"/>
+      <part label="b" min="2" max="2"/>
+      <part label="c" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="kde_plot" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+</unit_test>
