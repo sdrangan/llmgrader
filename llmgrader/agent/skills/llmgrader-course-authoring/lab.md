@@ -6,9 +6,9 @@ the rubric. The portal runs nothing, but the lab can have checks that run on the
 student's computer. The goal is a lab whose rubric says which file
 settles each item, with reference documents that show the grader a right answer.
 
-The manual is `docs/admin/buildcourse/labs.md`. The sections cited below are in
-it. Everything in [question.md](question.md) about solutions, rubrics and grading
-notes applies here too.
+The manual is two pages: `docs/admin/buildcourse/labs.md`, with a lab worked through,
+and `docs/admin/buildcourse/labformat.md`, with each piece described. Everything
+in [question.md](question.md) about solutions, rubrics and grading notes applies here too.
 
 ## 1. Gather the instructor's material
 
@@ -25,20 +25,20 @@ Never take material from a student's submission.
 Propose, in one message:
 
 - the parts and points, and what each asks. **Suggest a question for each part**
-  (`#a-lab-in-parts`), so that students get feedback on part 1 before part 2;
-- **a few checks for each part** (`#checks-that-run-the-students-code`), if a program can
+  (`labformat.md#a-lab-in-parts`), so that students get feedback on part 1 before part 2;
+- **a few checks for each part** (`labformat.md#checks-that-run-the-students-code`), if a program can
   tell a wrong answer: what each looks for, and what it tells the student;
 - **the files that students submit**, with their exact paths
-  (`#the-files-students-submit`). Ask for each plot as a file: a notebook is read
+  (`labformat.md#the-files-students-submit`). Ask for each plot as a file: a notebook is read
   without its saved outputs. Offer `alt="lab.ipynb"` if notebooks are fine;
 - **the reference documents, and the `mcp` level of each**
-  (`#reference-documents`): the level is the instructor's decision. Suggest
+  (`labformat.md#reference-documents`): the level is the instructor's decision. Suggest
   `open` for a plot students may compare with, `tutor` for expected numbers, and
   `private` for code;
-- **what students start from**, file by file (`#what-students-start-from`): a
+- **what students start from**, file by file (`labformat.md#what-students-start-from`): a
   skeleton of the solution, a whole helper or data file, or nothing. For a
   skeleton, say which parts are left out and what the `TODO` says for each;
-- **the solution's level** (`#the-solutions-level`). Say that a student's
+- **the solution's level** (`labformat.md#the-solutions-level`). Say that a student's
   assistant can read it unless it is `mcp="private"`, and that it can always read
   the rubric and the grading notes;
 - the rubric, one line per item, with the file that settles it;
@@ -48,9 +48,9 @@ Wait for the instructor.
 
 ## 3. Draft
 
-Write the unit as `#the-files-students-submit`, `#reference-documents` and
-`#pointing-to-files-in-the-rubric` show. Write every rubric item in the shape of
-`#a-clear-item`: the file that settles it, what earns each score, and what is not judged.
+Write the unit as `labformat.md#the-files-students-submit`, `labformat.md#reference-documents` and
+`labformat.md#pointing-to-files-in-the-rubric` show. Write every rubric item in the shape of
+`labformat.md#a-clear-item`: the file that settles it, what earns each score, and what is not judged.
 
 - `<documents>` comes first in `<unit>`, and `<submission>` goes in the
   question, after its text.
@@ -67,14 +67,14 @@ Write the unit as `#the-files-students-submit`, `#reference-documents` and
   don't repeat the list.
 - Never put a document under the config's `<assets>`. Those are public.
 
-**Skeletons** (`#marking-a-solution`). Mark the instructor's own solution where it
+**Skeletons** (`labformat.md#marking-a-solution`). Mark the instructor's own solution where it
 stands, and don't make a second copy for students. Change nothing else in it, and
 run it again to see that it still works. Leave the imports, the file names and the
 axis set-up in, so that students' plots land where `<submission>` wants them.
 Put a `TODO` before each block that says what to compute and the names to use, and
 not how. The skeleton is generated, so never write one by hand.
 
-**Checks** (`#checks-that-run-the-students-code`). In a lab with parts, the code writes
+**Checks** (`labformat.md#checks-that-run-the-students-code`). In a lab with parts, the code writes
 to `results/`, and `<submission>` asks for `results_final/`.
 
 - Test a property that every right answer has, whatever its library or seed. Students can
@@ -103,7 +103,7 @@ Add the lab to `<units>` in the config ([package.md](package.md)).
 ## 4. Example submissions and tests
 
 Write a few folders laid out as a student's, usually in `students/`, and a test
-file with a case for each (`#testing-the-lab`). Make at least:
+file with a case for each (`labs.md#testing-the-lab`). Make at least:
 
 - a right answer written differently from the reference;
 - a plot that does not match the code;
@@ -119,7 +119,7 @@ llmgrader_validate <unit file>
 llmgrader_test check <test file>
 ```
 
-With checks, make each folder's `results_final/` by a script (`#testing-the-lab`), and
+With checks, make each folder's `results_final/` by a script (`labs.md#testing-the-lab`), and
 run it again after any change to `checks.py`: the results hold a hash of it.
 
 Fix every `ERROR`. Read the warnings: a document that no question refers to, and
@@ -137,7 +137,7 @@ and go on with the `llmgrader-grading-tests` skill.
 
 ## 6. Stop 3: before publishing
 
-Publish only when the instructor asks (`#publishing-the-lab`). First list what it
+Publish only when the instructor asks (`labs.md#publishing-the-lab`). First list what it
 would write. This is free and writes nothing:
 
 ```

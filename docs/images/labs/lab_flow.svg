@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 330" width="1120" height="330"
+     font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+     role="img" aria-labelledby="t d">
+  <title id="t">How a lab works</title>
+  <desc id="d">On the student's computer: write code from the starting files, check it with the instructor's
+    checks, fix it and check again, and keep a run. The run is pushed to the student's public GitHub
+    repository. The portal reads the files from there and a model grades them on the rubric. The student
+    reads the feedback, improves the work and pushes again. The instructor writes the starting files, the
+    checks and the rubric.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#000" flood-opacity="0.12"/>
+    </filter>
+    <style>
+      text { text-anchor: middle; }
+      .title { font-size: 15px; font-weight: 650; }
+      .sub   { font-size: 12px; }
+      .lane  { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; }
+      .edge  { font-size: 12px; fill: #374151; font-style: italic; }
+      .box   { stroke-width: 1.5; }
+      .person .box { fill: #f3f4f6; stroke: #9ca3af; }  .person text { fill: #374151; }
+      .hub   .box { fill: #dcf3d6; stroke: #3c9a46; }   .hub    text { fill: #1d5626; }
+      .llm   .box { fill: #dfe3fc; stroke: #4f5bd5; }   .llm    text { fill: #252e7a; }
+      .you   rect { fill: #fff3d1; stroke: #d39200; }   .you    text { fill: #6b4600; font-size: 12px; font-weight: 600; }
+      .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .tie   { stroke: #d39200; stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
+    </style>
+  </defs>
+
+  <rect x="12" y="14" width="650" height="196" rx="16" fill="#fafafa" stroke="#d1d5db"/>
+  <text class="lane" x="337" y="38" fill="#6b7280">THE STUDENT'S COMPUTER</text>
+  <rect x="682" y="14" width="204" height="196" rx="16" fill="#f1faee" stroke="#b5dfae"/>
+  <text class="lane" x="784" y="38" fill="#3c9a46">GITHUB</text>
+  <rect x="906" y="14" width="202" height="196" rx="16" fill="#f2f3fd" stroke="#c5caf2"/>
+  <text class="lane" x="1007" y="38" fill="#4f5bd5">LLM GRADER PORTAL</text>
+
+  <g class="person" filter="url(#shadow)">
+    <rect class="box" x="30" y="96" width="172" height="66" rx="10"/>
+    <text class="title" x="116" y="124">Write code</text><text class="sub" x="116" y="144">run it, make plots</text>
+    <rect class="box" x="251" y="96" width="172" height="66" rx="10"/>
+    <text class="title" x="337" y="124">Check it</text><text class="sub" x="337" y="144">free, in seconds</text>
+    <rect class="box" x="472" y="96" width="172" height="66" rx="10"/>
+    <text class="title" x="558" y="124">Keep a run</text><text class="sub" x="558" y="144">results to results_final</text>
+  </g>
+  <g class="hub" filter="url(#shadow)">
+    <rect class="box" x="698" y="96" width="172" height="66" rx="10"/>
+    <text class="title" x="784" y="124">Public repository</text><text class="sub" x="784" y="144">code, plots, README</text>
+  </g>
+  <g class="llm" filter="url(#shadow)">
+    <rect class="box" x="922" y="96" width="172" height="66" rx="10"/>
+    <text class="title" x="1008" y="124">Grade</text><text class="sub" x="1008" y="144">a model reads the files</text>
+  </g>
+
+  <path class="flow" d="M202,129 H249"/>
+  <path class="flow" d="M423,129 H470"/>
+  <path class="flow" d="M644,129 H696"/><text class="edge" x="672" y="86">push</text>
+  <path class="flow" d="M870,129 H920"/><text class="edge" x="896" y="86">link</text>
+  <path class="flow" d="M337,96 C337,58 116,58 116,94"/><text class="edge" x="226" y="60">fix</text>
+  <path class="flow" d="M1008,162 V236 Q1008,250 994,250 H176 Q162,250 162,236 V164"/>
+  <text class="edge" x="585" y="243">feedback on each rubric item: improve the work, and push again</text>
+
+  <g class="tie"><path d="M80,162 V284"/><path d="M337,162 V284"/><path d="M1050,162 V284"/></g>
+  <g class="you">
+    <rect x="20" y="284" width="126" height="28" rx="14"/><text x="83" y="303">starting files</text>
+    <rect x="282" y="284" width="110" height="28" rx="14"/><text x="337" y="303">checks</text>
+    <rect x="990" y="284" width="116" height="28" rx="14"/><text x="1048" y="303">rubric</text>
+    <text x="600" y="303">The instructor writes these three</text>
+  </g>
+</svg>

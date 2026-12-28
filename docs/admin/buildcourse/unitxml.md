@@ -190,7 +190,7 @@ always sees the solution.
 files a student submits in a GitHub repository, and `<doc ref="..."/>` and
 `<file ref="..."/>` point to them. `<checks>` names checks of yours that run on the
 student's computer, and `<check ref="..."/>` points to one. A document's `student` attribute, `<ignore>`
-and `<allow_shared>` say what students start from and what is published. See [Writing a Lab](./labs.md).
+and `<allow_shared>` say what students start from and what is published. See [Lab Format](./labformat.md).
 
 ### Slide Versions
 

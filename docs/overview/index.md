@@ -33,6 +33,14 @@ Gradescope records the score.
 **[Homework with Instant Feedback](./homework.md)** ·
 **[Gradescope Integration](./gsexams.md)**
 
+### Bigger assignments: labs and coding projects
+
+For work that doesn't fit in an answer box, students write code and make plots on
+their own computer, push them to GitHub, and give the portal one link. Tests that
+you write tell them early when a number is wrong. Then the grader reads the code
+and looks at the plots, against your rubric.
+**[Labs and Coding Projects](./labs.md)** (new)
+
 ### Between classes: students study with their own AI
 
 The course's problems, rubrics, solutions, slides and code are published to
@@ -90,6 +98,7 @@ an MS course at NYU (Fall 2026).
 | Building courses with an agent, and blind AI tests | In use for writing the course's units |
 | Analytics | In use; the MCP usage log and the ready-made queries are new |
 | The course MCP | Live, and new this term |
+| Labs and coding projects from GitHub | New; tried on an example lab with test submissions, and not yet in a class |
 | Grading scanned paper exams | Run once, on a final of 26 exams |
 | Returning exam feedback through Gradescope | Run once, on that final; the upload is newly automated |
 
