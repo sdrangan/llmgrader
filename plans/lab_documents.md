@@ -571,5 +571,7 @@ Eight submissions, 24 calls, about $0.59. Claude Sonnet 5.6 graded `stale-plot`,
 that the plot in `wrong-method` cannot come from its code, which GPT did not. One item was not
 steady: `kde_plot` gave the notebook 1 or 2, since its plots come from the wrong width
 and still look about right. The rubric was then rewritten as a model for instructors: each
-item says which file settles it, what earns each score and what is not judged. **The
-rewritten rubric has not been graded yet.**
+item says which file settles it, what earns each score and what is not judged. GPT-5.6
+Terra then graded all eight three times each with it: every score was as expected, and
+the notebook got 9 each time (24 calls, about $0.58). No example has a right method with
+a missing score plot, so that 1 of 2 is untested.

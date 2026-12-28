@@ -287,7 +287,8 @@ which score a submission gets. Every item in the KDE lab has the same shape:
 **An item whose score changes from run to run is usually not clear.** This one once
 said only that width 1.5 is "a single wide blob with a peak near 0.04". A notebook
 whose blob had a higher peak got 1 point in some runs and 2 in others, because
-nothing said whether the height mattered. Grade each example a few times to find
+nothing said whether the height mattered. With the wording above it got 2 every time.
+Grade each example a few times to find
 such items.
 
 ## Testing the lab
