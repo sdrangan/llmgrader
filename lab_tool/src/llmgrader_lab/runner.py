@@ -44,12 +44,12 @@ class Tail(io.TextIOBase):
 class Variables(dict):
     """The variables a program leaves."""
 
-    def __init__(self, values: dict, name: str):
+    def __init__(self, values: dict, name: str, stopped: str = ""):
         super().__init__(values)
-        self.name = name
+        self.name, self.stopped = name, stopped
 
     def __missing__(self, key):
-        raise StudentError(f"{self.name} has no variable named {key}")
+        raise StudentError(self.stopped or f"{self.name} has no variable named {key}")
 
 
 def notebook_code(text: str) -> str:
@@ -122,7 +122,11 @@ class Checks:
         self._send(note=str(message))
 
     def run(self, path: str) -> Variables:
-        """Run a program of the student's, and return the variables it leaves."""
+        """Run a program of the student's, and return the variables it leaves.
+
+        If it stops with an error, these are the variables it had by then: a later
+        part that is not written yet must not fail this one. A check that asks for
+        a variable it does not have fails, with the error."""
         names = self._files.get(path, [path])
         name = next((n for n in names if os.path.isfile(n)), None)
         if name is None:
@@ -141,16 +145,23 @@ class Checks:
                 raise StudentError(f"{name} is not a notebook that can be read") from e
         sys.modules["__main__"] = module
         sys.argv = [name]
-        began = time.monotonic()
         try:
-            exec(compile(source, name, "exec"), module.__dict__)
+            code = compile(source, name, "exec")
+        except (SyntaxError, ValueError) as e:
+            raise StudentError(describe(e, name)) from e
+        began, stopped = time.monotonic(), ""
+        try:
+            exec(code, module.__dict__)
         except SystemExit as e:
             if e.code not in (None, 0):
-                raise StudentError(f"{name} ended early, with exit code {e.code}") from e
+                stopped = f"{name} ended early, with exit code {e.code}"
         except Exception as e:
-            raise StudentError(describe(e, name)) from e
-        self._send(ran=name, seconds=time.monotonic() - began)
-        return Variables(module.__dict__, name)
+            stopped = describe(e, name)
+        if stopped:
+            self.note(f"{stopped}. The checks used what it had done by then")
+        else:
+            self._send(ran=name, seconds=time.monotonic() - began)
+        return Variables(module.__dict__, name, stopped)
 
 
 def local_modules(folder: str, checks_file: str) -> list[str]:

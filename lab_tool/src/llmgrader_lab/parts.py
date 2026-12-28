@@ -57,7 +57,7 @@ def _stop(process: subprocess.Popen) -> None:
     process.wait()
 
 
-def _run_checks(folder: Path, lab: Lab, part: Part) -> tuple[list[dict], bool]:
+def _run_checks(folder: Path, lab: Lab, part: Part, python: str) -> tuple[list[dict], bool]:
     """Start the runner. Returns the lines that it reported, and whether time ran out."""
     with tempfile.TemporaryDirectory() as tmp:
         report, spec = Path(tmp, "report"), Path(tmp, "spec.json")
@@ -68,7 +68,7 @@ def _run_checks(folder: Path, lab: Lab, part: Part) -> tuple[list[dict], bool]:
             "files": {p: f.paths for f in lab.files for p in f.paths}}), encoding="utf-8")
         env = {**os.environ, "MPLBACKEND": "Agg", "PYTHONDONTWRITEBYTECODE": "1"}
         # No input and no terminal: a call to input() fails at once, and does not wait.
-        process = subprocess.Popen([sys.executable, str(Path(__file__).with_name("runner.py")), str(spec)],
+        process = subprocess.Popen([python, str(Path(__file__).with_name("runner.py")), str(spec)],
                                    cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
         late = False
@@ -90,8 +90,8 @@ def _others(folder: Path, lab: Lab, part: Part) -> list[str]:
             if (folder / rules.working_path(p)).is_file()]
 
 
-def run(folder: Path, lab: Lab, part: Part) -> Run:
-    """Run a part's checks, and save what they found in RESULTS."""
+def run(folder: Path, lab: Lab, part: Part, python: str = sys.executable) -> Run:
+    """Run a part's checks with *python*, and save what they found in RESULTS."""
     if not (folder / part.checks.src).is_file():
         return Run(problem=f"{part.checks.src} is missing. Copy it again with 'llmgrader_lab start'")
     (folder / RESULTS).mkdir(exist_ok=True)
@@ -108,7 +108,7 @@ def run(folder: Path, lab: Lab, part: Part) -> Run:
             Path(kept, path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(folder / path, Path(kept, path))
         try:
-            lines, late = _run_checks(folder, lab, part)
+            lines, late = _run_checks(folder, lab, part, python)
         finally:
             for path in others:
                 shutil.copy2(Path(kept, path), folder / path)

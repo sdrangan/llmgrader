@@ -215,7 +215,7 @@ def test_line_endings_do_not_make_results_old(lab):
 
 
 @pytest.mark.parametrize("code, says", [
-    ("X = [1]\nX[5]", "lab.py stopped at line 2: IndexError"),
+    ("[1][5]\nX = [1, 2, 3, 4, 5]", "lab.py stopped at line 1: IndexError"),
     ("def f(:\n", "lab.py stopped at line 1: SyntaxError"),
     ("import sys; sys.exit(3)", "exit code 3"),
     ("input('?')", "EOFError"),
@@ -228,6 +228,17 @@ def test_code_that_fails_is_a_failed_check(lab, code, says):
     (lab / "lab.py").write_text(code)
     assert main(["check", "labs/kde", "--part", "1"]) == 1
     assert says in notes(lab) and not any(passed(lab).values())
+
+
+def test_a_later_part_that_is_not_written_does_not_fail_this_one(lab, capsys):
+    (lab / "lab.py").write_text(CODE.replace("best = 0.2", "") + "print('trying')\nbest = guess\n")
+    assert main(["check", "labs/kde", "--part", "1"]) == 0
+    out = capsys.readouterr().out
+    assert "lab.py stopped at line" in out and "name 'guess' is not defined" in out
+    assert all(passed(lab).values()) and "guess" in record(lab)["notes"][0]
+    assert main(["copy_results", "labs/kde", "--part", "1"]) == 0
+    assert main(["check", "labs/kde", "--part", "2"]) == 1
+    assert "name 'guess' is not defined" in record(lab, "width")["results"][0]["note"]
 
 
 def test_code_that_never_ends_or_prints_without_end(lab, monkeypatch, capsys):
