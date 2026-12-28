@@ -1,6 +1,6 @@
 # Plan: lectures written as HTML pages
 
-**Status: approved (2026-12-26). Phases 1, 2, 2b and 3a are built; the rest is not.**
+**Status: approved (2026-12-26). Phases 1, 2, 2b, 3a and 3b are built; the rest is not.**
 Departures so far: the link and QR code appear at once instead of after a
 timeout; `data-question-link` places them apart from the question, since the
 sample's question pushed the code off its slide; and a unit `<id>` is checked
@@ -19,6 +19,9 @@ ids that name topics, not numbers.
 Written against `b6ef33c`, from the brief and sample deck of the same date,
 then revised the same day: questions shown on the course's own pages, and
 figures shown inside the Claude chat, are now part of it.
+**Phase 3b (2026-12-27)** follows sections 5, 6 and 8. Added while building: a
+solution slide with no heading is titled "Solution", so that its first line, which
+may be the answer, is not listed; a stack marked as a solution covers its slides.
 
 The spring 2027 wireless course (ECE-GY 6023, public repo
 `sdrangan/introwireless`) teaches from reveal.js decks on GitHub Pages, with

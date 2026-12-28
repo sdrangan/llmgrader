@@ -248,6 +248,15 @@ def portal_unit_names(config_path: str | Path) -> list[str]:
     return list(_portal_units(Path(config_path).resolve()).values())
 
 
+def unit_sources(config_path: str | Path,
+                 root_overrides: dict[str, str] | None = None) -> list[tuple[str, Path]]:
+    """``(name, unit XML)`` for every unit with questions: the portal's, then
+    the MCP-only ones."""
+    path = Path(config_path).resolve()
+    return ([(name, source) for source, name in _portal_units(path).items()]
+            + [(u.name, u.path) for u in read_units(config_path, root_overrides)])
+
+
 def portal_unit_ids(config_path: str | Path) -> dict[str, str]:
     """``{unit name: <id>}`` for the units of llmgrader_config.xml that have one."""
     import xml.etree.ElementTree as ET

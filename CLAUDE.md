@@ -550,6 +550,14 @@ or `materials.xml` does (`catalog._place_decks`). **A deck with no unit in the
 course is skipped and reported, never a build error**; any other item with no
 unit still stops the build.
 
+**A slide can tighten its item's policy, never loosen it**: `Catalog.page_policy`
+makes a `data-kind="solution"` slide of an open deck `tutor`. Its
+`data-question` references resolve against `questions.CourseQuestions` (all
+units the MCP serves) through `services/question_refs.py`; `_link_questions`
+stores the result in `Catalog.deck_pages`, and an unmatched one is only
+reported. `get_question` takes its slides from the snapshot in hand and must
+never wait for the mirror.
+
 **Policies**, per kind: `open`; `tutor`, whose content always carries
 `content.TUTOR_INSTRUCTION` -- the same text `get_solution` returns as
 `instruction`; `private`, listed with `readable: false`, refused by the

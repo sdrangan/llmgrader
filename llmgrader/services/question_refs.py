@@ -100,6 +100,14 @@ class QuestionRefs:
                                    f"{name}: " + ", ".join(found) + ".")
         return name, found[0]
 
+    def resolve_reference(self, reference: str) -> tuple[str, str]:
+        """:meth:`resolve` for a reference written whole, as a slide has it."""
+        unit, slash, question = (reference or "").partition("/")
+        if not slash or not unit or not question:
+            raise QuestionRefError(f"\u201c{reference}\u201d is not a unit and a question, "
+                                   "such as multipath/two-path-resolution.")
+        return self.resolve(unit, question)
+
     def parts_for(self, unit_name: str, qtag: str) -> tuple[str, str]:
         """The shortest ``(unit, question)`` that resolves back to this one.
 

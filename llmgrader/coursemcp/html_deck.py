@@ -203,6 +203,11 @@ class _Text:
         self.in_cell = outer_cell
 
 
+def html_text(fragment: str) -> str:
+    """The visible text of a piece of HTML, read as a slide's is."""
+    return _Text(fragment).of(_Tree(fragment).root, len(fragment))
+
+
 def _one_line(text: str) -> str:
     return " ".join(text.split())
 
@@ -211,6 +216,10 @@ def _one_line(text: str) -> str:
 
 
 def _slide(source: str, section: Element, end: int) -> dict:
+    # A stack marked as a solution covers its slides: missing one would show
+    # a worked solution as an ordinary slide.
+    kind = (section.attrs.get("data-kind") or (section.parent.attrs.get("data-kind", "")
+            if section.parent.tag == "section" else "")).strip().lower()
     inside = list(section.walk())
     notes = [e for e in inside if e.tag == "aside" and "notes" in e.classes]
     in_notes = {id(d) for n in notes for d in n.walk()}
@@ -219,13 +228,22 @@ def _slide(source: str, section: Element, end: int) -> dict:
     title = _one_line(_Text(source).of(heading, heading.end)) if heading is not None else ""
     text = _Text(source, skip=[*notes, *([heading] if title else [])]).of(section, end)
     if not title and text:
-        title = text.splitlines()[0][:80]
+        # The first line of a solution may be the answer, and titles are listed.
+        title = "Solution" if kind == "solution" else text.splitlines()[0][:80]
     spoken = [_Text(source).of(n, end) for n in notes]
     if section.attrs.get("data-notes"):
         spoken.append(section.attrs["data-notes"].strip())
     questions = section.attrs.get("data-question", "").split()
+    filled, empty = set(), []
     for element in inside:
-        questions += element.attrs.get("data-question", "").split()
+        named = element.attrs.get("data-question", "").split()
+        questions += named
+        # Empty as llmgrader-question.js judges it: no element, no text.
+        inner_end = element.inner_end if element.inner_end >= 0 else end
+        if element.children or _GAP_NOISE.sub("", source[element.inner:inner_end]).strip():
+            filled.update(named)
+        else:
+            empty += named
     return {
         "title": title,
         "text": text,
@@ -235,8 +253,10 @@ def _slide(source: str, section: Element, end: int) -> dict:
                                     if e.tag == "a" and e.attrs.get("href", "").strip())),
         "image": None,
         "slide_id": section.attrs.get("id", "").strip(),
-        "kind": section.attrs.get("data-kind", "").strip().lower(),
+        "kind": kind,
         "questions": list(dict.fromkeys(questions)),
+        # Shown by the page's script from the portal, so not in the source.
+        "unfilled": [q for q in dict.fromkeys(empty) if q not in filled],
         "figure": section.attrs.get("data-figure", "").strip(),
     }
 
