@@ -401,6 +401,21 @@ HOW_TO_USE_COMMANDS = (
 )
 
 
+HOW_TO_USE_RESULTS = (
+    "This question is one part of the lab, and the commands name it. The code "
+    "writes its files in results/, which is not committed. check runs the "
+    "lab's checks and says what to fix. copy_results copies that run to "
+    "results_final/, which is committed and graded, and submit says whether "
+    "all is pushed. After any change to the code, run check and copy_results "
+    "again, or the portal calls the results out of date."
+)
+
+
+def check_entries(question: dict) -> list[dict]:
+    """The checks that a student's own computer runs, and what each looks for."""
+    return [dict(c) for c in (question.get("checks") or {}).get("items", [])]
+
+
 def lab_submission(grader, unit_name: str, question: dict) -> dict:
     """What to submit for a lab, how, and the commands that help."""
     submission = {**question["submission"], "how_to_submit": HOW_TO_SUBMIT}
@@ -410,8 +425,15 @@ def lab_submission(grader, unit_name: str, question: dict) -> dict:
         repo = ((materials.code if materials else None) or {}).get("repo") or ""
         if repo:
             submission["course_repository"] = repo
-        submission["commands"] = {**student_commands(folder, repo), "how_to_use": HOW_TO_USE_COMMANDS}
+        part = submission.get("part")
+        submission["commands"] = {**student_commands(folder, repo, part, results=bool(part)),
+                                  "how_to_use": HOW_TO_USE_COMMANDS}
+    if submission.get("part"):
+        submission["how_to_use_results"] = HOW_TO_USE_RESULTS
+    if question.get("checks"):
+        submission["checks"] = check_entries(question)
     return submission
+
 
 LESS_EXACT = "The portal's grader has it, so this estimate is less exact."
 

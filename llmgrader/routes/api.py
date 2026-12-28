@@ -588,7 +588,8 @@ class APIController:
         waited for GitHub would hold up everyone.
         """
         try:
-            submission = lab_submission.fetch(job["student_soln"], job["question_dict"]["submission"]["files"])
+            submission = lab_submission.fetch(job["student_soln"], job["question_dict"]["submission"]["files"],
+                                              job["question_dict"].get("checks"))
         except lab_submission.SubmissionError as exc:
             self.stop_grade_job(job_id, "error", str(exc), error=str(exc))
             return None

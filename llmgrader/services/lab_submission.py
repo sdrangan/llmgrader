@@ -27,7 +27,7 @@ import requests
 
 from llmgrader.services import lab_rules
 from llmgrader.services.lab_documents import model_image
-from llmgrader.services.lab_rules import RuleError
+from llmgrader.services.lab_rules import CheckResult, RuleError
 
 REFS_URL = "https://github.com/{owner}/{repo}.git/info/refs?service=git-upload-pack"
 RAW_URL = "https://raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}"
@@ -56,10 +56,30 @@ class SubmittedFile:
     image: str | None = None    # a data URI
     problem: str | None = None  # "was not found", or what is wrong with the file
     missing: bool = False
+    hash: str | None = None     # to tell whether the checks ran on this file
 
     @property
     def label(self) -> str:
         return f"[student file: {self.id}]"
+
+
+#: How many of the student's own modules are compared with those that the checks ran on.
+MAX_MODULES = 10
+
+RUN_AGAIN = "Run check and copy_results again, and push"
+
+
+@dataclass
+class CheckReport:
+    """What the lab's checks found on the student's computer (plans/lab_checks.md).
+
+    It is the student's file, and they can edit it: evidence, never proof.
+    """
+    record: str                                 # results_final/<part>.json
+    state: str = "missing"                      # current | stale | missing
+    problem: str | None = None                  # why it cannot be used, for the student
+    results: list[tuple[CheckResult, str]] = field(default_factory=list)    # each with its description
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -67,10 +87,12 @@ class Submission:
     files: list[SubmittedFile] = field(default_factory=list)
     commit: str | None = None       # None for a folder on disk
     url: str | None = None          # the folder at that commit
+    checks: CheckReport | None = None   # None for a question with no checks
 
     @property
     def problems(self) -> list[str]:
-        return [f"{f.wanted if f.missing else f.path} {f.problem}" for f in self.files if f.problem]
+        problems = [f"{f.wanted if f.missing else f.path} {f.problem}" for f in self.files if f.problem]
+        return problems + ([self.checks.problem] if self.checks and self.checks.problem else [])
 
     def summary(self) -> str:
         """What was graded, as a line of Markdown for the feedback."""
@@ -79,6 +101,9 @@ class Submission:
         text = f"Files graded{source}: {graded}."
         if self.problems:
             text += " Not graded: " + "; ".join(self.problems) + "."
+        if self.checks and self.checks.state == "current":
+            passed = sum(result.passed for result, _ in self.checks.results)
+            text += f" Your own run of the lab's checks passed {passed} of {len(self.checks.results)}."
         return text
 
 
@@ -106,6 +131,7 @@ def read_files(files: list[dict], read: Callable[[str], bytes | None]) -> list[S
         if total > lab_rules.MAX_TOTAL_BYTES:
             raise SubmissionError(f"The files add up to more than {lab_rules.MAX_TOTAL_BYTES/1e6:.0f} MB. "
                                   "Make them smaller, and push again.")
+        entry.hash = lab_rules.file_hash(entry.path, data)
         entry.problem = lab_rules.file_problem(entry.path, data)
         if entry.problem:
             continue
@@ -122,9 +148,60 @@ def read_files(files: list[dict], read: Callable[[str], bytes | None]) -> list[S
     return found
 
 
+def _hashes_now(results: lab_rules.Results, files: list[SubmittedFile],
+                read: Callable[[str], bytes | None]) -> dict[str, str]:
+    """The hashes to compare, for the listed files and for the modules that the code imported."""
+    now = {f.path: f.hash for f in files if f.hash}
+    listed = {path for f in files for path in f.wanted.split(" or ")}
+    now.update({path: "missing" for path in listed - set(now)
+                if path in results.files and lab_rules.is_result(path)})
+    modules = [path for path in sorted(results.files) if path not in listed and path.endswith(".py")]
+    for path in modules[:MAX_MODULES]:
+        try:
+            data = read(path) if lab_rules.clean_path(path) == path else None
+        except RuleError:
+            data = None
+        now[path] = lab_rules.file_hash(path, data) if data is not None else "missing"
+    return now
+
+
+def read_results(checks: dict | None, files: list[SubmittedFile],
+                 read: Callable[[str], bytes | None]) -> CheckReport | None:
+    """What a question's checks found, if they ran on *files* as they are now."""
+    if not checks:
+        return None
+    part = lab_rules.Part(checks["part"], "", (), lab_rules.CheckSpec(
+        checks["src"], checks["function"], tuple((c["id"], c["description"]) for c in checks["items"])))
+    report = CheckReport(part.record)
+    data = read(part.record)
+    if data is None:
+        report.problem = (f"{part.record} was not found. It has the results of the lab's checks: run check and "
+                          "copy_results, and push")
+        return report
+    try:
+        results = lab_rules.parse_results(data[:lab_rules.MAX_FILE_BYTES].decode("utf-8", "replace"), part)
+    except RuleError as exc:
+        report.state, report.problem = "stale", f"{part.record} {exc}, and push"
+        return report
+    changed = results.out_of_date(results.checks, _hashes_now(results, files, read))
+    if changed:
+        report.state = "stale"
+        report.problem = f"{part.record} is out of date: {', '.join(changed)} changed after the checks ran. {RUN_AGAIN}"
+    elif results.checks != checks["hash"]:
+        report.state = "stale"
+        report.problem = (f"{part.record} is from another version of the lab's checks. Get the new one with "
+                          f"'llmgrader_lab start'. {RUN_AGAIN}")
+    else:
+        about = dict(part.checks.items)
+        report.state = "current"
+        report.results = [(r, about[r.id]) for r in results.results]
+        report.notes = list(results.notes)
+    return report
+
+
 # --------------------------------------------------------------------- a folder
 
-def read_folder(folder: str | os.PathLike, files: list[dict]) -> Submission:
+def read_folder(folder: str | os.PathLike, files: list[dict], checks: dict | None = None) -> Submission:
     """A folder laid out as a student's would be, for a grading test."""
     root = Path(folder)
 
@@ -137,7 +214,8 @@ def read_folder(folder: str | os.PathLike, files: list[dict]) -> Submission:
             here = here / part
         return here.read_bytes() if here.is_file() else None
 
-    return Submission(read_files(files, read))
+    found = read_files(files, read)
+    return Submission(found, checks=read_results(checks, found, read))
 
 
 # --------------------------------------------------------------------- GitHub
@@ -216,14 +294,15 @@ def parse_refs(body: bytes) -> tuple[str | None, dict[str, str]]:
     return default, branches
 
 
-def fetch(url: str, files: list[dict]) -> Submission:
-    """The files of the folder that *url* links to, at its latest commit."""
+def fetch(url: str, files: list[dict], checks: dict | None = None) -> Submission:
+    """The files of the folder that *url* links to, at its latest commit, and what
+    the question's *checks* found on the student's computer."""
     # One session, so that the files share a connection.
     with requests.Session() as session:
-        return _fetch(session, url, files)
+        return _fetch(session, url, files, checks)
 
 
-def _fetch(session: requests.Session, url: str, files: list[dict]) -> Submission:
+def _fetch(session: requests.Session, url: str, files: list[dict], checks: dict | None) -> Submission:
     deadline = time.monotonic() + FETCH_SECONDS
     try:
         link = lab_rules.parse_link(url)
@@ -268,4 +347,5 @@ def _fetch(session: requests.Session, url: str, files: list[dict]) -> Submission
         _cache.put(key, data)
         return data
 
-    return Submission(read_files(files, read), commit, lab_rules.folder_link(link, commit, folder))
+    found = read_files(files, read)
+    return Submission(found, commit, lab_rules.folder_link(link, commit, folder), read_results(checks, found, read))

@@ -252,6 +252,17 @@ those that the checks need.
 - When a run did not make a plot, `copy_results` removes the older one and says so.
 - `start` writes the `.gitignore` if the lab has none, and refreshes `checks.py`.
 
+**Step 2 is built:** `<checks>` and `<check ref>` in the schema and validator,
+`lab_submission.read_results`, and the prompt's section of results. What it settled:
+
+- **The part's name comes from its qtag:** "Points" is `points`, in `--part` and in
+  `results_final/points.json`.
+- The portal compares the student's own modules too, as `llmgrader-lab` does: ten at most.
+- Notes go inside a block whose end the student cannot write, one line each. The reason that
+  results are stale goes to the student, and not to the model.
+- **Missing results cost no points by themselves.** The model is told so.
+- The build copies `checks.py` into the package, so a new version makes old results stale.
+
 ## Left out: a build DAG
 
 hwdesign's labs use waveflow's `BuildDag`, which reruns only the steps that are out

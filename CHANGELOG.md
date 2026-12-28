@@ -11,6 +11,14 @@ version. Read "Upgrading" for every version between yours and the new one.
   copies a run that the student wants to submit from `results/` to
   `results_final/`, and `check --submit` says whether it is still up to date. A lab
   without parts works as before. See `lab_tool/README.md`.
+- **The portal reads what the checks found.** `<checks>` in a question names the
+  author's checks, and `<check ref="..."/>` in a condition or note points to one.
+  Before anything is paid for, the student is told if the results are missing or
+  out of date, and can grade anyway. The grader is told that the results are a
+  report from the student's computer, and reads the code for itself. A question
+  without `<checks>` gets the same prompt as before.
+
+**Upgrading.** Rebuild a course's package only if you add `<checks>` to it.
 
 ## 0.7.0
 

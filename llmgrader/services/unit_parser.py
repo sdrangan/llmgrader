@@ -1315,6 +1315,8 @@ class UnitParser:
 
         try:
             documents = lab_documents.load_package_documents(root, xml_path, soln_pkg_path)
+            checks = lab_documents.load_checks(root, xml_path, soln_pkg_path)
+            has_parts = bool(lab_documents.lab_parts(root))
         except lab_documents.DocumentError as exc:
             error = f"{xml_path}: /unit/documents: {exc}"
             validation_errors.append(error)
@@ -1483,6 +1485,10 @@ class UnitParser:
                 "preferred_model": preferred_model,
             }
             self._add_lab_fields(question_dict, question, documents)
+            if has_parts and "submission" in question_dict:
+                question_dict["submission"]["part"] = lab_documents.part_id(question)
+            if qtag in checks:
+                question_dict["checks"] = checks[qtag]
 
             unit_dict[qtag] = question_dict
 

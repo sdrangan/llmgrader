@@ -374,7 +374,8 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
 
         In a lab, [document: id] is an instructor's reference file and
         [student file: id] one the student submits.  documents says which of
-        the first can be read, and with which tool.
+        the first can be read, and with which tool.  [check: id] is a check that
+        runs on the student's computer, listed in checks.
         """
         log_call("get_rubric", course=course_id, unit=unit, qtag=qtag)
         grader = require_course(course_id)
@@ -405,6 +406,8 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         }
         if question.get("documents"):
             payload["documents"] = cc.document_entries(question)
+        if question.get("checks"):
+            payload["checks"] = cc.check_entries(question)
         return payload
 
     @mcp.tool(description=(

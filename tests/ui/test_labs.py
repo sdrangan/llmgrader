@@ -15,6 +15,9 @@ SUBMISSION = {"type": "github", "files": [
     {"id": "code", "path": "lab.py", "alt": "lab.ipynb", "description": "The <b>code</b>"},
     {"id": "plot", "path": "plots/p.png", "alt": "", "description": "The plot"}]}
 
+CHECKS = {"src": "checks.py", "function": "points", "part": "points", "hash": "sha256:0",
+          "items": [{"id": "n", "description": "There are <b>500</b> points"}]}
+
 
 @pytest.fixture()
 def lab(page, live_server):
@@ -26,6 +29,7 @@ def lab(page, live_server):
         body = route.fetch().json()
         for question in body["items"].values():
             question["submission"] = SUBMISSION
+            question["checks"] = CHECKS
         route.fulfill(json=body)
 
     def start(route):
@@ -48,8 +52,11 @@ def lab(page, live_server):
 
 def test_the_page_lists_the_files_and_asks_for_a_link(lab):
     _, page, _ = lab
-    files = page.locator("#question-text .lab-files li")
+    files = page.locator("#question-text .lab-files ul").first.locator("li")
     expect(files).to_have_text(["lab.py or lab.ipynb: The <b>code</b>", "plots/p.png: The plot"])
+    box = page.locator("#question-text .lab-files")
+    expect(box).to_contain_text("There are <b>500</b> points")
+    expect(box).to_contain_text("results_final/points.json")
     expect(page.locator("#solution-attach-btn")).to_be_hidden()
     assert "github.com" in page.locator("#student-solution").get_attribute("placeholder")
 

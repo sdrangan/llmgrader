@@ -74,7 +74,7 @@ def start(client, part="all", **extra) -> str:
 
 
 def poll_until(client, url, wanted, replies=None) -> dict:
-    deadline = time.time() + 20   # the first call imports the SDK
+    deadline = time.time() + 60   # the first call imports the SDK, slowly on a busy computer
     while time.time() < deadline:
         body = client.get(url).get_json()
         if replies is not None:
