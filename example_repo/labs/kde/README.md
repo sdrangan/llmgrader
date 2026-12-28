@@ -23,7 +23,7 @@ Do not write what is wrong with a submission inside its folder: the grader would
 | `wrong-method` | `student-d` | 8 | **Reading the code.** The plot and text look right |
 | `missing-plot` | `student-e` | 8 | Checking that the file is there |
 | `from-starter` | | 9 | Reading the explanation: it covers only one of two cases |
-| `notebook` | | 8 or 9 | Reading the code: SciPy's `bw_method` is not the width |
+| `notebook` | | 9 | Reading the code: SciPy's `bw_method` is not the width |
 | `cross-validation` | | 9 | **Reading the code closely.** One comparison is the wrong way around |
 
 The last three are in styles closer to what students write: the starting `lab.py` filled in, a notebook, and a

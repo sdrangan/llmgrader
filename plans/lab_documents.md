@@ -568,6 +568,8 @@ in the feedback. So it did for three more submissions, which are not in the test
 repository: the starting file filled in, a notebook, and a program in another style.
 Eight submissions, 24 calls, about $0.59. Claude Sonnet 5.6 graded `stale-plot`,
 `wrong-method` and `notebook` once each, as expected (about $0.12). It also said plainly
-that the plot in `wrong-method` cannot come from its code, which GPT did not. One item is not
-steady: `kde_plot` gives the notebook 1 or 2, since its plots come from the wrong width
-and still look about right.
+that the plot in `wrong-method` cannot come from its code, which GPT did not. One item was not
+steady: `kde_plot` gave the notebook 1 or 2, since its plots come from the wrong width
+and still look about right. The rubric was then rewritten as a model for instructors: each
+item says which file settles it, what earns each score and what is not judged. **The
+rewritten rubric has not been graded yet.**

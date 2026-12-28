@@ -22,6 +22,7 @@ labkit's, from the hwdesign course:
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 import textwrap
@@ -148,7 +149,8 @@ def _line(text: str) -> str:
 
 
 def _block(text: str) -> str:
-    return textwrap.dedent(text.replace("\r\n", "\n").strip("\n")).strip()
+    # The first line may follow its tag directly, and then has no indent to compare with.
+    return inspect.cleandoc(text.replace("\r\n", "\n")).strip()
 
 
 def _lab_json(name: str, title: str, questions: list[ET.Element], portal_url: str) -> str:

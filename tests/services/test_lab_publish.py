@@ -226,6 +226,12 @@ def test_what_is_published(lab, public):
     assert "`code`" not in rubric.partition("## The instructor's files")[2]     # only the grading notes name it
 
 
+def test_a_condition_of_several_lines_stays_a_list():
+    from llmgrader.services.lab_publish import _block
+    assert _block("Judge the plot.\n        - 1 point: it is round.\n          Or nearly.\n    ") == (
+        "Judge the plot.\n- 1 point: it is round.\n  Or nearly.")
+
+
 def test_nothing_private_is_published(lab, public):
     """The leak test. Sentinels are in the solutions, both kinds of notes, the
     tutor and private documents, a notebook's outputs and the ignored files."""
