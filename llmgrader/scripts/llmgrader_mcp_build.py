@@ -63,6 +63,7 @@ from llmgrader.coursemcp.materials import (
     estimate_cost,
     load_descriptions,
     plan_descriptions,
+    portal_unit_ids,
     portal_unit_names,
     read_code,
     read_materials,
@@ -157,7 +158,7 @@ def check_materials(config, roots: dict, spec, code, package_dir, *, log=print,
         log("  No local checkout of the mirrored repo (<code root=...>): its items are "
             "checked by the portal when it syncs, not here.")
     catalog = local_catalog(code.config if code else None, local_root, package_dir,
-                            unit_names(config, roots))
+                            unit_names(config, roots), portal_unit_ids(config))
     if local_root is None:
         catalog.report = [r for r in catalog.report if "has not been fetched" not in r]
     problems = catalog_problems(catalog)

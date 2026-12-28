@@ -44,6 +44,7 @@ class SlideRef:
     n: int
     text: str
     links: tuple[str, ...] = ()
+    path: str | None = None      # a mirrored deck's own path, for its relative links
 
 
 @dataclass
@@ -108,15 +109,29 @@ def _patterns(snapshot: CodeSnapshot):
     return bare, github, site
 
 
+_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:")
 _MD_LINK_TARGET = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 
 
 def _site_candidates(page: str) -> list[str]:
     page = page.strip("/")
     if page.endswith(".html"):
-        page = page[:-5]
+        # Built from a .md, or an .html file of the repo that the site copies.
+        return [f"{page[:-5]}.md", page]
     # The page before the folder: .../procif/ is procif/index.md.
     return [f"{page}.md", f"{page}/index.md", page]
+
+
+def _relative_candidates(page: str, target: str) -> list[str] | None:
+    """What a relative link *target* on the page or deck at *page* may name,
+    or None for a link that is not relative or leaves the repo."""
+    target = re.split(r"[#?]", target, maxsplit=1)[0]
+    if not target or target.startswith("/") or _SCHEME.match(target):
+        return None
+    joined = posixpath.normpath(posixpath.join(posixpath.dirname(page), target))
+    if joined.startswith(".."):
+        return None
+    return [joined] if target.endswith(".md") else _site_candidates(joined)
 
 
 def find_references(text: str, snapshot: CodeSnapshot, *, page: str | None = None,
@@ -137,14 +152,9 @@ def find_references(text: str, snapshot: CodeSnapshot, *, page: str | None = Non
                 found.append((number, _site_candidates(match.group(1))))
         if page is not None:
             for match in _MD_LINK_TARGET.finditer(line):
-                target = match.group(1).split("#", 1)[0]
-                if not target or "://" in target or target.startswith(("/", "mailto:")):
-                    continue
-                joined = posixpath.normpath(posixpath.join(posixpath.dirname(page), target))
-                if joined.startswith(".."):
-                    continue
-                found.append((number, [joined] if target.endswith(".md")
-                              else _site_candidates(joined)))
+                candidates = _relative_candidates(page, match.group(1))
+                if candidates is not None:
+                    found.append((number, candidates))
     return found
 
 
@@ -264,13 +274,17 @@ def link_items(snapshot: CodeSnapshot | None, slides: list[SlideRef],
             where = f"slide {slide.deck}:{slide.n}"
             refs = find_references(slide.text, snapshot, patterns=patterns)
             for link in slide.links:
-                refs += find_references(link, snapshot, patterns=patterns)
+                relative = _relative_candidates(slide.path, link) if slide.path else None
+                refs += ([(1, relative)] if relative is not None
+                         else find_references(link, snapshot, patterns=patterns))
             for _, candidates in refs:
                 status, path = resolve(candidates, snapshot)
                 note(status, where, path)
                 if status not in ("file", "dir") or path in top_roots:
                     continue
                 for item_id in owners(path, status):
+                    if slide.path and _owns(roots[item_id], slide.path):
+                        continue        # a deck's own item
                     via = f"{where} cites {path}"
                     items[item_id].add_slide(slide.deck, slide.n, via)
                     for unit in slide.units:

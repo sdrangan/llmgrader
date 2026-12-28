@@ -41,6 +41,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import quote
 
 CODE_EXTENSIONS = {
     ".sv": "systemverilog", ".svh": "systemverilog",
@@ -85,6 +86,7 @@ FIRST_FETCH_WAIT_S = 5.0
 RESYNC_COOLDOWN_S = 60
 DEFAULT_OVERRIDES_FILE = "materials.xml"
 TEXT, PAGE = "text", "page"     # the formats a mirrored file is read in
+DECK_EXTENSIONS = (".html", ".htm")
 
 # The stages a sync reports in progress.json, in order (plans/demo_code_admin.md).
 SYNC_STAGES = ("checking", "fetching", "building", "validating")
@@ -198,7 +200,7 @@ def is_build_output(path: str) -> bool:
                for part in parts)
 
 
-def _excluded_by_config(path: str, excludes: tuple[str, ...]) -> bool:
+def excluded_by_config(path: str, excludes: tuple[str, ...]) -> bool:
     name = posixpath.basename(path)
     for pattern in excludes:
         target = path if "/" in pattern else name
@@ -358,7 +360,7 @@ def read_servable(full: Path, path: str, fmt: str, excludes: tuple[str, ...]) ->
     The package build uses it too, for a package item's text files, so the
     two sources leave out the same build output, binaries and generated Tcl.
     """
-    if is_build_output(path) or _excluded_by_config(path, excludes):
+    if is_build_output(path) or excluded_by_config(path, excludes):
         return None
     if fmt == PAGE and not path.lower().endswith(".md"):
         return None
@@ -391,6 +393,32 @@ def read_servable(full: Path, path: str, fmt: str, excludes: tuple[str, ...]) ->
 
 def is_pdf(path: str) -> bool:
     return path.lower().endswith(".pdf")
+
+
+def read_mirrored_deck(full: Path, path: str, excludes: tuple[str, ...]):
+    """``(deck, problem)`` for an ``.html`` file: a reveal.js deck
+    (``html_deck.HtmlDeck``), or None for any other page, which is not served.
+    *problem* says why something that looks like a deck is not."""
+    from llmgrader.coursemcp import html_deck
+
+    if is_build_output(path) or excluded_by_config(path, excludes):
+        return None, None
+    try:
+        if full.is_symlink() or not full.is_file():
+            return None, None
+        data = full.read_bytes()
+    except OSError:
+        return None, None
+    text = data.decode("utf-8-sig", errors="replace")
+    if len(data) > html_deck.MAX_DECK_BYTES:
+        if not html_deck.looks_like_deck(text):
+            return None, None
+        return None, (f"deck {path} is {len(data) / 2**20:.1f} MB and is not served: the limit is "
+                      f"{html_deck.MAX_DECK_BYTES // 2**20} MB. Put its images in files of their own")
+    try:
+        return html_deck.read_deck(path, text), None
+    except Exception as exc:  # one bad deck must not cost the rest
+        return None, f"deck {path} could not be read and is not served: {exc!r}"
 
 
 # ---------------------------------------------------------------------------
@@ -441,7 +469,8 @@ class CodeSnapshot:
     def __init__(self, commit: str, config: CodeConfig, files: dict[str, SourceFile],
                  tree_files: frozenset[str], tree_dirs: frozenset[str],
                  site: str | None, overrides_text: str | None,
-                 pdf_paths: frozenset[str] = frozenset()):
+                 pdf_paths: frozenset[str] = frozenset(), decks: dict | None = None,
+                 deck_problems: tuple[str, ...] = ()):
         self.commit = commit
         self.config = config
         self.files = files
@@ -451,8 +480,10 @@ class CodeSnapshot:
         self.overrides_text = overrides_text
         self.pdf_paths = pdf_paths       # PDFs under the includes, rendered by attach_pdfs
         self.pdfs: dict[str, PdfDoc] = {}
+        self.decks = decks or {}         # path -> html_deck.HtmlDeck
+        self.deck_problems = deck_problems   # decks that could not be served at all
         dirs = set()
-        for path in [*files, *pdf_paths]:
+        for path in self.served_paths():
             parent = posixpath.dirname(path)
             while parent:
                 dirs.add(parent)
@@ -463,12 +494,15 @@ class CodeSnapshot:
     def short_commit(self) -> str:
         return self.commit[:12]
 
+    def served_paths(self) -> list[str]:
+        return [*self.files, *self.pdf_paths, *self.decks]
+
     def served(self, path: str) -> bool:
-        return path in self.files or path in self.pdf_paths
+        return path in self.files or path in self.pdf_paths or path in self.decks
 
     def under(self, directory: str) -> list[str]:
         """Every served path at or under *directory* (a file or a folder), sorted."""
-        return sorted(p for p in [*self.files, *self.pdf_paths]
+        return sorted(p for p in self.served_paths()
                       if p == directory or p.startswith(directory + "/"))
 
     # -- links ---------------------------------------------------------------
@@ -494,6 +528,20 @@ class CodeSnapshot:
         if posixpath.basename(page) == "index":
             page = posixpath.dirname(page) + "/"
         return f"{self.site}/{page}" + (f"#{anchor}" if anchor else "")
+
+    def slide_url(self, path: str, slide: dict | None = None) -> str | None:
+        """The live slide of a deck, or None if there is no site.
+
+        By id, which stays right when slides move.  By position without one,
+        and for an id of digits alone, which reveal.js reads as a position."""
+        if not self.site:
+            return None
+        url = f"{self.site}/{quote(path)}"
+        if slide is None:
+            return url
+        slide_id = slide.get("slide_id") or ""
+        return f"{url}#/" + (quote(slide_id, safe="") if slide_id and not slide_id.isdigit()
+                             else slide["position"])
 
     def links_for(self, path: str, start: int | None = None, end: int | None = None,
                   anchor: str | None = None) -> dict:
@@ -522,6 +570,8 @@ class CodeSnapshot:
             return found
         if normalized in self.pdf_paths:
             raise CodeError(f"{normalized!r} is a PDF; read it a page at a time.")
+        if normalized in self.decks:
+            raise CodeError(f"{normalized!r} is a slide deck; read it a slide at a time.")
         if normalized in self.tree_files or (normalized in self.tree_dirs
                                              and normalized not in self.served_dirs):
             raise CodeError(f"{normalized!r} is not served: build output, binaries, "
@@ -700,6 +750,8 @@ def build_snapshot(tree_root: str | Path, config: CodeConfig, commit: str,
     tree_root = Path(tree_root)
     files: dict[str, SourceFile] = {}
     pdfs: set[str] = set()
+    decks: dict = {}
+    deck_problems: list[str] = []
     tree_files: set[str] = set()
     tree_dirs: set[str] = set()
 
@@ -709,9 +761,16 @@ def build_snapshot(tree_root: str | Path, config: CodeConfig, commit: str,
         tree_files.add(path)
         if is_pdf(path):
             if (fmt == TEXT and not is_build_output(path)
-                    and not _excluded_by_config(path, config.excludes)
+                    and not excluded_by_config(path, config.excludes)
                     and not full.is_symlink() and full.is_file()):
                 pdfs.add(path)
+            return
+        if fmt == TEXT and path.lower().endswith(DECK_EXTENSIONS):
+            deck, problem = read_mirrored_deck(full, path, config.excludes)
+            if deck is not None:
+                decks[path] = deck
+            if problem:
+                deck_problems.append(problem)
             return
         source = read_servable(full, path, fmt, config.excludes)
         if source is not None:
@@ -741,7 +800,8 @@ def build_snapshot(tree_root: str | Path, config: CodeConfig, commit: str,
     except OSError:
         overrides = None
     return CodeSnapshot(commit, config, dict(sorted(files.items())), frozenset(tree_files),
-                        frozenset(tree_dirs), site, overrides, frozenset(pdfs))
+                        frozenset(tree_dirs), site, overrides, frozenset(pdfs),
+                        dict(sorted(decks.items())), tuple(sorted(deck_problems)))
 
 
 def attach_pdfs(snapshot: CodeSnapshot, tree_root: str | Path, cache_root: str | Path) -> None:
@@ -870,7 +930,7 @@ class SnapshotRejected(Exception):
 
 def validate_snapshot(snapshot: CodeSnapshot) -> None:
     """Refuse a commit that would empty the tools or has a broken overrides file."""
-    if not snapshot.files and not snapshot.pdf_paths:
+    if not snapshot.served_paths():
         raise SnapshotRejected("no servable files under the mirrored paths")
     from llmgrader.coursemcp.links import OverridesError, parse_overrides
 
@@ -1134,7 +1194,7 @@ class CodeSync:
                     attach_pdfs(snapshot, self.mirror, self.pdf_cache)
                     self._snapshot = snapshot
                     print(f"[CourseCode] {self.course_id}: serving {commit[:12]} "
-                          f"({len(snapshot.files)} files)")
+                          f"({len(snapshot.served_paths())} files)")
                 if state.get("commit") != commit or state.get("committed_at") is None:
                     state.update(self._commit_info())
                 state.update(commit=commit, synced_at=time.time(), last_error=None)

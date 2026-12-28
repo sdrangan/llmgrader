@@ -34,12 +34,12 @@ import secrets
 from datetime import datetime, timezone
 
 # Arguments that name course content.  Kept, and the resolved forms of
-# unit/qtag/id/path/page/kind/format go in their own columns (id as material,
+# unit/qtag/id/path/page/slide_id/kind/format go in their own columns (id as material,
 # page as slide).  kind, format and the line numbers are a material tool's
 # choice of view, not student text.
 IDENTIFIER_ARGUMENTS = frozenset({"course_id", "unit", "unit_type", "qtag", "part", "id",
-                                  "path", "page", "kind", "format", "start_line",
-                                  "end_line"})
+                                  "path", "page", "slide_id", "kind", "format",
+                                  "start_line", "end_line"})
 
 # Arguments that carry the student's own words, or a grade of their work,
 # whose evidence paraphrases it.  Never recorded.
@@ -143,7 +143,8 @@ def _request_fields(message: dict, environ) -> dict:
         row["args_json"] = json.dumps(args, ensure_ascii=False, sort_keys=True)
         row["course_id"] = args.get("course_id") if isinstance(args.get("course_id"), str) else None
         for key, column in (("unit", "unit"), ("qtag", "qtag"), ("id", "material"),
-                            ("path", "path"), ("kind", "kind"), ("format", "format")):
+                            ("path", "path"), ("kind", "kind"), ("format", "format"),
+                            ("slide_id", "slide_id")):
             if isinstance(args.get(key), str):
                 row[column] = args[key]
         if isinstance(args.get("page"), int) and not isinstance(args.get("page"), bool):
@@ -210,7 +211,8 @@ def _apply_response(row: dict, response, status_code: int) -> None:
         # A material tool echoes the item (id), its kind, and the part and
         # page it read, resolved.
         for key, column in (("unit", "unit"), ("qtag", "qtag"), ("id", "material"),
-                            ("kind", "kind"), ("path", "path"), ("format", "format")):
+                            ("kind", "kind"), ("path", "path"), ("format", "format"),
+                            ("slide_id", "slide_id")):
             if isinstance(payload.get(key), str):
                 row[column] = payload[key][:MAX_ARG_CHARS]
         for key in ("hits", "items", "courses", "units", "unit_types", "questions"):

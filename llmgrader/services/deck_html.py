@@ -20,6 +20,21 @@ OPTIONAL_END = {"p", "li", "dt", "dd", "tr", "td", "th", "thead", "tbody", "tfoo
 HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 
 
+# "?set=8&deg=0" in an attribute: a browser leaves "&deg" alone when "=" follows,
+# and Python's parser makes it a degree sign.
+_QUERY_AMP = re.compile(r"&(?=[A-Za-z][A-Za-z0-9]*=)")
+
+
+class _Attributes(HTMLParser):
+    def __init__(self, tag_text: str):
+        super().__init__()
+        self.attrs = None
+        self.feed(_QUERY_AMP.sub("&amp;", tag_text))
+
+    def handle_starttag(self, tag, attrs):
+        self.attrs = attrs if self.attrs is None else self.attrs
+
+
 @dataclass
 class Element:
     tag: str
@@ -67,6 +82,8 @@ class _Tree(HTMLParser):
 
     def _add(self, tag, attrs) -> Element:
         start = self._here()
+        if _QUERY_AMP.search(self.get_starttag_text()):
+            attrs = _Attributes(self.get_starttag_text()).attrs or attrs
         # The first of a repeated attribute counts, as in a browser.
         values: dict[str, str] = {}
         for name, value in attrs:

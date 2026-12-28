@@ -22,7 +22,13 @@ import threading
 from dataclasses import dataclass, field
 
 from llmgrader.coursemcp import code as code_module
-from llmgrader.coursemcp.code import CodeError, CodeSnapshot, PdfDoc
+from llmgrader.coursemcp.code import (
+    DECK_EXTENSIONS,
+    CodeError,
+    CodeSnapshot,
+    PdfDoc,
+    excluded_by_config,
+)
 from llmgrader.coursemcp.links import (
     OverridesError,
     SlideRef,
@@ -34,6 +40,7 @@ from llmgrader.coursemcp.materials import (
     PAGE,
     PAGED_FORMATS,
     PDF,
+    SLIDES,
     TEXT,
     Materials,
     TermIndex,
@@ -41,6 +48,7 @@ from llmgrader.coursemcp.materials import (
     refinement_of,
     snippet,
 )
+from llmgrader.services.question_refs import slugify
 
 MAX_OVERRIDE_SLIDES = 60
 MAX_RANKED_HITS = 12     # slides, PDF pages and docs sections
@@ -59,7 +67,9 @@ class Part:
     path: str
     format: str                      # slides, pdf, page or text
     source: str                      # package or mirror
-    deck: str | None = None          # a package paged part's deck
+    # What <slides deck="..."> and the link graph call it: a package paged
+    # part's deck, or a mirrored HTML deck, named after its item.
+    deck: str | None = None
     stored: dict | None = None       # a package text part's manifest entry
 
 
@@ -98,12 +108,19 @@ class Material:
 
 @dataclass
 class Paged:
-    """A paged part, a package deck or a mirrored PDF, read alike."""
+    """A paged part -- a package deck, a mirrored PDF or a mirrored HTML
+    deck -- read alike."""
     title: str
     pages: list
     image_path: object               # name -> Path | None
     deck: str | None = None          # a package deck: the slide route serves it
     error: str | None = None
+    html: object = None              # a mirrored deck's html_deck.HtmlDeck
+
+    def linkable(self, page: dict) -> bool:
+        """Whether a student can be given a link to *page*: the portal shows
+        a package slide as its image, and an HTML deck is live on its site."""
+        return bool(page.get("image")) or self.html is not None
 
     @property
     def images(self) -> bool:
@@ -142,6 +159,9 @@ class Catalog:
         return [i.id for i in self.items.values() if any(p.path == path for p in i.parts)]
 
     def paged(self, part: Part) -> Paged:
+        if part.source == "mirror" and part.format == SLIDES:
+            deck = self.snapshot.decks[part.path]
+            return Paged(deck.title, deck.slides, lambda name: None, html=deck)
         if part.deck is not None:
             deck = self.materials.deck(part.deck) or {"title": part.path, "slides": []}
             return Paged(deck["title"], deck["slides"],
@@ -275,7 +295,9 @@ class Catalog:
             hit.update({"page": where, "title": page.get("title", ""),
                         "snippet": snippet([page.get("text", ""), page.get("notes", ""),
                                             page.get("description", "")], query)})
-            if page.get("image"):
+            if page.get("slide_id"):
+                hit["slide_id"] = page["slide_id"]
+            if paged.linkable(page):
                 url = page_url(self, part, paged, where, slide_url)
                 if url:
                     hit["view_url"] = url
@@ -294,7 +316,10 @@ class Catalog:
 
 def page_url(catalog: Catalog, part: Part, paged: Paged, n: int, slide_url) -> str | None:
     """A link the student can open to see one page: the portal's slide route
-    for a package deck, the file on GitHub for a mirrored PDF."""
+    for a package deck, the live slide for an HTML deck, the file on GitHub
+    for a mirrored PDF."""
+    if paged.html is not None:
+        return catalog.snapshot.slide_url(part.path, paged.pages[n - 1])
     if paged.deck is not None:
         return slide_url(paged.deck, n)
     if catalog.snapshot is not None:
@@ -334,20 +359,28 @@ def _nav_key(snapshot: CodeSnapshot, path: str):
     return (posixpath.basename(path) != "index.md", order, title, path)
 
 
+def _deck_key(path: str):
+    return (posixpath.basename(path).lower() != "index.html", path)
+
+
 def _mirror_parts(snapshot: CodeSnapshot, roots: list[tuple[str, bool]]) -> list[Part]:
     """The files under each ``(path, docs)``: docs pages first, in their
-    navigation order, then the rest by path."""
-    pages, others = [], []
+    navigation order, then slide decks, then the rest by path."""
+    pages, decks, others = [], [], []
     for root, docs in roots:
         for path in snapshot.under(root):
             source = snapshot.files.get(path)
             if source is not None and source.format == PAGE:
                 if path not in pages:
                     pages.append(path)
+            elif path in snapshot.decks:
+                if path not in decks:
+                    decks.append(path)
             elif not docs and path not in others:
                 others.append(path)
     pages.sort(key=lambda p: _nav_key(snapshot, p))
     parts = [Part(p, PAGE, "mirror") for p in pages]
+    parts += [Part(p, SLIDES, "mirror") for p in sorted(decks, key=_deck_key)]
     for path in sorted(others):
         parts.append(Part(path, PDF if path in snapshot.pdf_paths else TEXT, "mirror"))
     return parts
@@ -356,7 +389,8 @@ def _mirror_parts(snapshot: CodeSnapshot, roots: list[tuple[str, bool]]) -> list
 def _title_and_description(snapshot: CodeSnapshot, docs_dir: str | None,
                            code_dir: str | None, fallback: str) -> tuple[str, str]:
     """What an item a pattern made is called: its docs folder's index.md (or
-    first page), else the README in its folder, else the folder's name."""
+    first page), else its slide deck, else the README in its folder, else the
+    folder's name."""
     if docs_dir:
         pages = [p for p in snapshot.under(docs_dir)
                  if p in snapshot.files and snapshot.files[p].format == PAGE]
@@ -365,6 +399,10 @@ def _title_and_description(snapshot: CodeSnapshot, docs_dir: str | None,
                 min(pages, key=lambda p: _nav_key(snapshot, p))]
             return page.title, page.first_paragraph()
     if code_dir:
+        decks = [p for p in snapshot.under(code_dir) if p in snapshot.decks]
+        if decks:
+            deck = snapshot.decks[min(decks, key=_deck_key)]
+            return deck.title or fallback, deck.description
         readmes = [p for p in snapshot.under(code_dir)
                    if posixpath.basename(p).lower() == "readme.md" and p in snapshot.files]
         if readmes:
@@ -373,13 +411,15 @@ def _title_and_description(snapshot: CodeSnapshot, docs_dir: str | None,
     return fallback, ""
 
 
-def pattern_matches(snapshot: CodeSnapshot, pattern: str | None) -> dict[str, str]:
-    """``{name: folder}`` for each folder *pattern* matches in the snapshot."""
+def pattern_matches(snapshot: CodeSnapshot, pattern: str | None,
+                    paths=None) -> dict[str, str]:
+    """``{name: folder}`` for each folder *pattern* matches among *paths*, by
+    default the files served."""
     if not pattern:
         return {}
     head, _, glob = pattern.rpartition("/")
     names = {}
-    for path in [*snapshot.files, *snapshot.pdf_paths]:
+    for path in snapshot.served_paths() if paths is None else paths:
         if head and not path.startswith(head + "/"):
             continue
         rest = path[len(head) + 1:] if head else path
@@ -418,7 +458,21 @@ def build_catalog(materials: Materials | None, snapshot: CodeSnapshot | None,
     for entry in materials.items:
         explicit_slides.append((items[entry["id"]], entry))
 
+    # The repo's corrections, read before anything is linked: a unit they
+    # give an item takes the place of the one its deck names.
+    repo_refinements: list[dict] = []
+    dropped: set[str] = set()       # items with a deck that is not served
     if snapshot is not None:
+        try:
+            root = parse_overrides(snapshot.overrides_text)
+        except OverridesError as exc:       # a sync never serves one; a local check might
+            catalog.report.append(f"{snapshot.config.overrides_path}: {exc}")
+            root = None
+        for elem in root if root is not None else []:
+            refinement = refinement_of(elem)
+            refinement["units"] = _resolve_units(catalog, refinement, snapshot.config.overrides_path)
+            repo_refinements.append(refinement)
+
         claimed: list[str] = []
         for entry in materials.mirror_items:
             item = Material(entry["id"], entry["kind"], "mirror", entry.get("title", ""),
@@ -429,6 +483,9 @@ def build_catalog(materials: Materials | None, snapshot: CodeSnapshot | None,
             for path, _ in roots:
                 if not snapshot.served(path) and path not in snapshot.served_dirs:
                     catalog.report.append(f"item {item.id!r}: {path} is not in the mirror")
+                if path in snapshot.decks:
+                    catalog.report.append(f"item {item.id!r}: {path} is one file; name its folder, "
+                                          "or the figures beside it are not fetched")
             item.roots = [path for path, _ in roots]
             item.parts = _mirror_parts(snapshot, roots)
             if not item.title:
@@ -463,11 +520,31 @@ def build_catalog(materials: Materials | None, snapshot: CodeSnapshot | None,
                 item.roots = folders
                 item.parts = _mirror_parts(snapshot, roots)
                 items[item.id] = item
+            # A folder with a page in it that is no deck: likely a lecture being drafted.
+            empty = pattern_matches(snapshot, pattern["path"], sorted(
+                p for p in snapshot.tree_files if posixpath.splitext(p)[1].lower() in DECK_EXTENSIONS
+                and not excluded_by_config(p, snapshot.config.excludes)))
+            for name in sorted(set(empty) - set(by_path) - set(by_docs)):
+                if empty[name] not in claimed:
+                    catalog.report.append(f"Skipped {empty[name]}: it has no slide deck or other "
+                                          "file to serve yet")
+
+        catalog.report += snapshot.deck_problems
+        named = {}
+        for refinement, where in [*((r, "config") for r in materials.refinements),
+                                  *((r, snapshot.config.overrides_path) for r in repo_refinements)]:
+            named.setdefault(refinement["id"], []).extend((u, where) for u in refinement["units"])
+        for item in items.values():
+            if item.source == "mirror" and not _place_decks(catalog, item, named.get(item.id, [])):
+                dropped.add(item.id)
+        if snapshot.decks and not snapshot.site:
+            catalog.report.append("Slides of HTML decks have no links: the repo's _config.yml "
+                                  "needs url and baseurl, or <code> needs site=")
     elif catalog.mirror_configured:
         catalog.report.append("the mirror has not been fetched: its items are not listed yet")
 
     # Derived links: which slides cite an item, and the units that gives it.
-    slides = _slide_refs(materials, items)
+    slides = _slide_refs(catalog)
     deck_units = {s.deck: s.units for s in slides}
     links = link_items(snapshot, slides,
                        {i.id: i.roots for i in items.values() if i.source == "mirror"})
@@ -487,15 +564,9 @@ def build_catalog(materials: Materials | None, snapshot: CodeSnapshot | None,
     for refinement in materials.refinements:
         _refine(catalog, refinement, deck_units, "config")
     if snapshot is not None:
-        try:
-            root = parse_overrides(snapshot.overrides_text)
-        except OverridesError as exc:       # a sync never serves one; a local check might
-            catalog.report.append(f"{snapshot.config.overrides_path}: {exc}")
-            root = None
-        for elem in root if root is not None else []:
-            refinement = refinement_of(elem)
-            refinement["units"] = _resolve_units(catalog, refinement, snapshot.config.overrides_path)
+        for refinement in repo_refinements:
             _refine(catalog, refinement, deck_units, snapshot.config.overrides_path)
+    _drop_deck_items(catalog, dropped)
 
     for item in items.values():
         item.policy = catalog.kinds.get(item.kind, {}).get("policy", "open")
@@ -515,9 +586,79 @@ def _resolve_units(catalog: Catalog, refinement: dict, where: str) -> list[str]:
     return names
 
 
-def _slide_refs(materials: Materials, items: dict[str, Material]) -> list[SlideRef]:
-    """Every page of the package's paged items, with its item's units."""
+def _deck_unit(catalog: Catalog, deck) -> str | None:
+    """The unit a deck's ``<meta name="llmgrader:unit">`` names: an id or a
+    name, as anywhere, or the name as a slug, as a question reference may."""
+    found = catalog.resolver.resolve(deck.unit)
+    if found is not None:
+        return found
+    slugs = [n for n in catalog.resolver.all_names() if slugify(n) == deck.unit.lower()]
+    return slugs[0] if len(slugs) == 1 else None
+
+
+def _place_decks(catalog: Catalog, item: Material, named: list[tuple[str, str]]) -> bool:
+    """Name *item*'s HTML decks and give it the unit they name, unless the
+    config or materials.xml gives it one.
+
+    A deck whose unit the course does not have is left out and reported, not
+    an error: a lecture is often drafted before its unit is set up, and must
+    not block the others.  False if one was left out.
+    """
+    parts = [p for p in item.parts if p.source == "mirror" and p.format == SLIDES]
+    if not parts:
+        return True
+    placed = bool(item.units or named)
+    for unit, where in named:
+        item.add_unit(unit, where)
+    left_out = []
+    for number, part in enumerate(parts, start=1):
+        part.deck = item.id if len(parts) == 1 else f"{item.id}-{number}"
+        deck = catalog.snapshot.decks[part.path]
+        if not placed and deck.unit:
+            unit = _deck_unit(catalog, deck)
+            if unit is None:
+                left_out.append(part)
+                catalog.report.append(f"Skipped deck {part.path}: its unit, {deck.unit!r}, is not "
+                                      "in llmgrader_config.xml")
+                continue
+            item.add_unit(unit, f"deck {part.path}")
+        catalog.report += [f"Deck {part.path}: {problem}" for problem in deck.problems]
+    item.parts = [p for p in item.parts if p not in left_out]
+    return not left_out
+
+
+def _drop_deck_items(catalog: Catalog, dropped: set[str]) -> None:
+    """Take out the items whose deck was left out, unless they have other
+    files and a unit; and those whose deck names no unit when nothing else
+    gives one."""
+    items = catalog.items
+    for item in list(items.values()):
+        decks = [p for p in item.parts if p.source == "mirror" and p.format == SLIDES]
+        if item.id in dropped and not (item.parts and item.units):
+            del items[item.id]
+        elif decks and not item.units:
+            catalog.report.append(f"Skipped deck {decks[0].path}: nothing gives it a unit; name "
+                                  'one in its <head>: <meta name="llmgrader:unit" content="...">')
+            del items[item.id]
+        else:
+            continue
+        gone = {p.deck for p in decks}
+        for other in items.values():
+            other.slides = [s for s in other.slides if s["deck"] not in gone]
+            other.related = [r for r in other.related if r != item.id]
+
+
+def _slide_refs(catalog: Catalog) -> list[SlideRef]:
+    """Every page of the paged items the package carries and of the mirrored
+    HTML decks, with its item's units."""
+    materials, items = catalog.materials, catalog.items
     refs = []
+    for item in items.values():
+        for part in item.parts:
+            if part.source == "mirror" and part.format == SLIDES:
+                refs += [SlideRef(part.deck, tuple(item.unit_names), slide["n"], _slide_text(slide),
+                                  tuple(slide["links"]), path=part.path)
+                         for slide in catalog.paged(part).pages]
     for meta in materials.decks:
         deck = materials.deck(meta["id"])
         item = items.get(meta.get("item", ""))
@@ -525,11 +666,13 @@ def _slide_refs(materials: Materials, items: dict[str, Material]) -> list[SlideR
             continue
         units = tuple(item.unit_names)
         for slide in deck["slides"]:
-            text = "\n".join([slide.get("title", ""), slide.get("text", ""),
-                              slide.get("notes", ""), slide.get("description", "")])
-            refs.append(SlideRef(meta["id"], units, slide["n"], text,
+            refs.append(SlideRef(meta["id"], units, slide["n"], _slide_text(slide),
                                  tuple(slide.get("links") or ())))
     return refs
+
+
+def _slide_text(slide: dict) -> str:
+    return "\n".join(slide.get(k, "") for k in ("title", "text", "notes", "description"))
 
 
 def _apply_slides(item: Material, slides: list[dict], not_slides: list[str],
@@ -590,7 +733,8 @@ def catalog_for(materials: Materials | None, snapshot: CodeSnapshot | None,
     """The catalog for this package and snapshot, built once.  Keyed by the
     objects themselves, which live until the package or the mirror changes;
     the cache holds them, so their ids are not reused while it does."""
-    key = (id(materials), id(snapshot), tuple(resolver.all_names()))
+    key = (id(materials), id(snapshot), tuple(resolver.all_names()),
+           tuple(resolver.unit_ids.items()))
     with _CACHE_LOCK:
         found = _CACHE.get(key)
         if found is not None:
@@ -609,7 +753,7 @@ def catalog_for(materials: Materials | None, snapshot: CodeSnapshot | None,
 
 
 def local_catalog(code_config: dict | None, local_root, package_dir,
-                  unit_names: list[str]) -> Catalog:
+                  unit_names: list[str], unit_ids: dict[str, str] | None = None) -> Catalog:
     """The catalog the portal will build once it syncs, built on the
     instructor's machine from a local checkout of the mirrored repo and the
     package just built into *package_dir*.
@@ -633,7 +777,7 @@ def local_catalog(code_config: dict | None, local_root, package_dir,
         snapshot = build_snapshot(local_root, CodeConfig.from_dict(code_config), "local",
                                   only=only)
     materials = load_materials(str(package_dir))
-    resolver = UnitResolver(unit_names, materials.material_units if materials else [])
+    resolver = UnitResolver(unit_names, materials.material_units if materials else [], unit_ids)
     return build_catalog(materials, snapshot, resolver)
 
 

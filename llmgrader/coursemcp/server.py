@@ -49,7 +49,8 @@ CONTENT_INSTRUCTIONS = (
     "(one search covers slides, docs pages and code), then get_material to "
     "open an item and see its parts, and read_material to read one slide, "
     "page or file. Most of a slide's content is in its figure, so look at "
-    "the image. Cite a slide by item and page, and code as path:line; give "
+    "the image, or read figure_description where a deck has no images. Cite "
+    "a slide by item and page, and code as path:line; give "
     "the student view_url for a slide or docs page and source_url for exact "
     "lines of code. This is practice material for a student who is "
     "studying: when they are working on a problem, help them reason toward "
@@ -551,9 +552,14 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
             for page in paged.pages:
                 # A figure-only slide has no text; its description says what it shows.
                 excerpt = " ".join((page.get("text") or page.get("description", "")).split())
-                outline.append({"page": page["n"], "title": page.get("title", ""),
-                                "excerpt": excerpt[:100] + ("…" if len(excerpt) > 100 else "")})
+                line = {"page": page["n"], "title": page.get("title", ""),
+                        "excerpt": excerpt[:100] + ("…" if len(excerpt) > 100 else "")}
+                if page.get("slide_id"):
+                    line["slide_id"] = page["slide_id"]
+                outline.append(line)
             entry["outline"] = outline
+            if paged.html is not None and catalog.snapshot.slide_url(part.path):
+                entry["view_url"] = catalog.snapshot.slide_url(part.path)
             return entry
         try:
             source = catalog.text(part)
@@ -576,9 +582,10 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
 
         id comes from list_materials or search_materials.  Each part is a
         file: a slide deck or PDF (with its outline: each page's number,
-        title and an excerpt), a docs page (with view_url, the page as
+        title and an excerpt, and its slide_id where the deck gives slides
+        permanent ids), a docs page (with view_url, the page as
         published) or a text file such as code (with source_url).  Pass a
-        part's path, and a page for a deck or PDF, to read_material.  slides
+        part's path, and a page or slide_id for a deck or PDF, to read_material.  slides
         are lecture slides that cite this item; related are other items its
         docs pages point to.
         """
@@ -597,7 +604,10 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
                 continue
             part = next(p for p in deck_item.parts if p.deck == link["deck"])
             entry = {"id": deck_item.id, "path": part.path, "page": link["slide"]}
-            url = _slide_url(public_url, course_id, link["deck"], link["slide"])
+            paged = catalog.paged(part)
+            if paged.html is not None and paged.pages[link["slide"] - 1]["slide_id"]:
+                entry["slide_id"] = paged.pages[link["slide"] - 1]["slide_id"]
+            url = page_url(catalog, part, paged, link["slide"], slide_url_for(course_id))
             if url:
                 entry["view_url"] = url
             slides.append(entry)
@@ -608,7 +618,28 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
                                   if catalog.get(r) is not None and catalog.get(r).readable]
         return with_policy(payload, item)
 
-    def choose_part(catalog, item, path: str | None, page: int | None):
+    def page_of(part, paged, page: int | None, slide_id: str | None) -> dict:
+        """The slide or page asked for, by number or by its permanent id."""
+        if slide_id:
+            if paged.html is None:
+                raise ToolError(f"{part.path!r} has no slide ids; pass page, 1 to "
+                                f"{len(paged.pages)}.")
+            entry = paged.html.find(slide_id)
+            if entry is None:
+                raise ToolError(f"{part.path!r} has no slide {slide_id!r}. Its slide ids: "
+                                + ", ".join(s["slide_id"] for s in paged.pages if s["slide_id"]))
+            if page is not None and page != entry["n"]:
+                raise ToolError(f"slide {slide_id!r} is page {entry['n']}, not {page}; pass one of "
+                                "the two.")
+            return entry
+        if page is None and len(paged.pages) == 1:
+            page = 1
+        if page is None or not 1 <= page <= len(paged.pages):
+            raise ToolError(f"{part.path!r} has pages 1 to {len(paged.pages)}; pass page"
+                            + (" or slide_id." if paged.html is not None else "."))
+        return paged.pages[page - 1]
+
+    def choose_part(catalog, item, path: str | None, paged_only: bool):
         if path:
             repo_name = catalog.snapshot.config.repo_name if catalog.snapshot else None
             paths = {p.path for p in item.parts}
@@ -628,7 +659,7 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
         if len(item.parts) == 1:
             return item.parts[0]
         paged = [p for p in item.parts if p.format in PAGED_FORMATS]
-        if page is not None and len(paged) == 1:
+        if paged_only and len(paged) == 1:
             return paged[0]
         raise ToolError(f"{item.id!r} has {len(item.parts)} parts; pass path, one of: "
                         + ", ".join(p.path for p in item.parts[:30]))
@@ -636,7 +667,7 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
     @mcp.tool()
     def read_material(course_id: str, id: str, path: str | None = None,
                       page: int | None = None, start_line: int | None = None,
-                      end_line: int | None = None):
+                      end_line: int | None = None, slide_id: str | None = None):
         """Read one part of an item: a slide or PDF page, or a file's lines.
 
         id comes from list_materials; path is one of the item's parts, from
@@ -647,40 +678,48 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
         and equations are usually only there.  The image comes to you, not
         into the student's chat; give them view_url to see it.
 
+        A deck written as a web page has no images: its equations are in the
+        text as LaTeX, and figure_description says what its figure shows.
+        Its slides have a slide_id, which you may pass instead of page and
+        which stays the same when slides are added; view_url opens the live
+        slide, where the student can use an interactive figure.
+
         For a docs page or a text file, at most 400 numbered lines come back
         per call: when truncated is true, call again with start_line =
         end_line + 1.  Give the student view_url (a docs page as published)
         or source_url (the exact lines on GitHub), and cite code as path:line.
         """
-        log_call("read_material", course=course_id, id=id, path=path, page=page)
+        log_call("read_material", course=course_id, id=id, path=path, page=page,
+                 slide_id=slide_id)
         _, catalog, _ = course_catalog(course_id)
         item = require_item(catalog, id)
-        part = choose_part(catalog, item, path, page)
+        part = choose_part(catalog, item, path, page is not None or bool(slide_id))
+        if slide_id and part.format not in PAGED_FORMATS:
+            raise ToolError(f"{part.path!r} is not a slide deck; slide_id does not apply.")
         base = {"id": item.id, "kind": item.kind, "path": part.path, "format": part.format}
 
         if part.format in PAGED_FORMATS:
             paged = catalog.paged(part)
             if paged.error and not paged.pages:
                 raise ToolError(f"{part.path!r} cannot be read here: {paged.error}.")
-            if page is None and len(paged.pages) == 1:
-                page = 1
-            if page is None or not 1 <= page <= len(paged.pages):
-                raise ToolError(f"{part.path!r} has pages 1 to {len(paged.pages)}; pass page.")
-            entry = paged.pages[page - 1]
+            entry = page_of(part, paged, page, slide_id)
             payload = {**base, "document": paged.title, "page": entry["n"],
+                       **({"slide_id": entry["slide_id"]} if entry.get("slide_id") else {}),
                        "of": len(paged.pages), "title": entry.get("title", ""),
                        "text": entry.get("text", ""), "notes": entry.get("notes", "")}
             if entry.get("description"):
                 payload["figure_description"] = entry["description"]
             cited_by = [{"id": other.id, "title": other.title}
-                        for other in (catalog.items_for_slide(paged.deck, entry["n"])
-                                      if paged.deck else [])]
+                        for other in (catalog.items_for_slide(part.deck, entry["n"])
+                                      if part.deck else [])]
             if cited_by:
                 payload["materials"] = cited_by    # items this slide points to
             image = paged.image_path(entry.get("image")) if entry.get("image") else None
             if image is None:
-                payload["image"] = "not available: this document is served as text only"
-            else:
+                payload["image"] = ("not available: open view_url to see the slide"
+                                    if paged.html is not None and catalog.snapshot.site else
+                                    "not available: this document is served as text only")
+            if image is not None or paged.html is not None:
                 url = page_url(catalog, part, paged, entry["n"], slide_url_for(course_id))
                 if url:
                     payload["view_url"] = url
@@ -708,7 +747,8 @@ def _add_material_tools(mcp: MCPServer, require_course, public_url, code) -> Non
         files, matched literally and case-insensitively.  It matches words,
         not meanings: if a search misses, try the course's own terms or
         synonyms ("FSM", "state machine"), or an exact identifier.  Each hit
-        names its item (id) and kind, its part (path) and a page or lines;
+        names its item (id) and kind, its part (path) and a page (with its
+        slide_id, where a deck has them) or lines;
         pass those to read_material.  Narrow with unit (matched loosely, as in
         list_materials: "unit 5" will do), kind, or format ("slides", "pdf",
         "page" for docs pages, "text" for code and other files).  more counts
