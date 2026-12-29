@@ -42,13 +42,14 @@ again, as many times as they need.
 
 ### Grade labs and coding projects, not only answers
 
-<img src="./images/labs/feedback.png" alt="The portal's feedback on a lab: Partial, 2 of 4. The code is right, but every panel of the plot shows the same density. The student's own run of the lab's checks passed 3 of 3" width="560">
+<img src="./images/labs/notebook_graded.png" alt="An excerpt of a student's notebook, lab.ipynb: a loop that calls gaussian_kde with bw_method set to each width, and the three density plots it makes, spiky, smooth and one wide blob. Below it, the grade: Partial, 3 of 4. The code gets 1 of 2, because bw_method is a data-dependent factor and not the kernel's standard deviation. The plots get 2 of 2" width="560">
 
-**New.** Students write programs, run them and make plots on their own computer, push them to
-GitHub, and give the portal one link. Tests that you write tell them at once when a number
-is wrong. Then the grader reads the code *and looks at the plots*. Above, every test passed,
-and the grader still saw that the three plots are the same, and named the line to fix. The
-portal never runs student code, so there is no sandbox to set up.
+**New.** Students write programs or notebooks, make plots on their own computer, push them
+to GitHub, and give the portal one link. Tests that you write tell them at once when a
+number is wrong. Then the grader reads the code *and looks at the plots*. Above, the plots
+look right and get full credit. But in SciPy, `bw_method` is not the width that the question
+asks for. The instructor's test flagged the number, and the grader found the reason in the
+code. The portal never runs student code, so there is no sandbox to set up.
 [An example lab](./overview/labs.md) · [write your own](./admin/buildcourse/labs.md)
 
 ### Let students study with their own AI
