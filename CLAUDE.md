@@ -125,8 +125,10 @@ HTTP POST /grade  (APIController, routes/api.py)
 `GRADE_STAGES` and a number, never the model's words; and `on_thinking(text)`,
 Claude's summarized thinking, which can quote the solution, the rubric and a
 lab's private documents. The API hands `grade` the second only when an admin
-started the job (`show_thinking`), since without it the summary is never
-requested, and `serialize_grade_job` returns it only to an admin's poll. Both
+started the job or the question has `<show_thinking>` on (off by default, and
+the validator warns), since without it the summary is never requested. A poll
+gets it only if `may_see_thinking` says so: an admin, or, on such a question,
+the session that started the job. Both
 live on the job in memory: never in the submission row, a log or a file. The
 browser keeps polling, because one held-open request stops the portal's only
 worker. A stream's read timeout restarts at every event, so the caller holds

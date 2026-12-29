@@ -44,7 +44,7 @@ def claude(monkeypatch):
 @pytest.fixture()
 def app(tmp_path, monkeypatch, claude):
     def load(self):
-        self.units = {"unit1": {"q1": QUESTION}}
+        self.units = {"unit1": {"q1": QUESTION, "shown": {**QUESTION, "show_thinking": True}}}
         self.units_order = []
 
     monkeypatch.setenv("LLMGRADER_STORAGE_PATH", str(tmp_path / "storage"))
@@ -65,9 +65,9 @@ def client_for(app, email):
     return client
 
 
-def start(client, part="all", **extra) -> str:
+def start(client, part="all", qtag="q1", **extra) -> str:
     reply = client.post(course_path(client, "/grade/jobs"), json={
-        "unit": "unit1", "qtag": "q1", "student_solution": "My answer", "part_label": part,
+        "unit": "unit1", "qtag": qtag, "student_solution": "My answer", "part_label": part,
         "model": "claude-haiku-5-5", "api_key": "k", **extra})
     assert reply.status_code == 202, reply.get_json()
     return course_path(client, f"/grade/jobs/{reply.get_json()['job_id']}")
@@ -123,11 +123,35 @@ def test_an_admin_sees_the_thinking_and_nobody_else_can_read_it(app, claude, tmp
     assert SECRET not in client_for(app, STUDENT).get(url).get_data(as_text=True)
 
 
-def test_the_thinking_is_never_stored(app, claude, tmp_path):
+@pytest.mark.parametrize("email", [None, STUDENT])
+def test_show_thinking_shows_a_student_their_own_job_only(app, claude, email):
+    client = client_for(app, email)
+    url = start(client, qtag="shown")
+
+    assert poll_until(client, url, lambda b: b.get("thinking"))["thinking"] == SECRET
+    # The same account in another browser is another session too.
+    for other in (None, STUDENT, "other@example.com"):
+        reply = client_for(app, other).get(url)
+        assert reply.status_code == 200 and SECRET not in reply.get_data(as_text=True)
+    assert client_for(app, ADMIN).get(url).get_json()["thinking"] == SECRET
+    claude.go.set()
+    assert poll_until(client, url, is_done)["thinking"] == SECRET
+
+
+def test_the_page_is_told_which_questions_show_it(app):
+    client = client_for(app, STUDENT)
+    items = client.get(course_path(client, "/unit/unit1")).get_json()["items"]
+    assert items["shown"]["show_thinking"] is True
+    assert "show_thinking" not in items["q1"]
+
+
+@pytest.mark.parametrize("email, qtag", [(ADMIN, "q1"), (STUDENT, "shown")])
+def test_the_thinking_is_never_stored(app, claude, tmp_path, email, qtag):
     claude.thinking = ["ZEBRA_THOUGHT"]
     claude.go.set()
-    admin = client_for(app, ADMIN)
-    poll_until(admin, start(admin), is_done)
+    client = client_for(app, email)
+    done = poll_until(client, start(client, qtag=qtag), is_done)
+    assert done["thinking"] == "ZEBRA_THOUGHT"
 
     conn = sqlite3.connect(app.registry.default_grader().storage.db_path)
     try:

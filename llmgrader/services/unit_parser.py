@@ -24,6 +24,11 @@ DEFAULT_UNIT_TYPE = "problem_set"
 # A unit with no <question> yet: valid, and left off the portal until it has one.
 NO_QUESTIONS_WARNING = "no questions yet; the portal does not show this unit until it has one."
 
+SHOW_THINKING_WARNING = (
+    "<show_thinking> is on, so students see a summary of Claude's thinking on their own answer. "
+    "It can quote the solution, the rubric, the grading notes and any private document."
+)
+
 
 def strip_code_block_leading_newlines(html_text: str) -> str:
     def strip_newlines_match(match):
@@ -533,6 +538,9 @@ class UnitParser:
             partial_credit = partial_credit_text == "true"
             if partial_credit_text and partial_credit_text not in {"true", "false"}:
                 errors.append(f"{source_label}: {question_path}: <partial_credit> must be 'true' or 'false'.")
+
+            if (question.findtext("show_thinking") or "").strip().lower() == "true":
+                warnings.append(f"{source_label}: {question_path}: {SHOW_THINKING_WARNING}")
 
             tool_value = (question.findtext("tool") or "").strip()
             if tool_value and tool_value not in supported_tools:
@@ -1383,6 +1391,8 @@ class UnitParser:
             else:
                 partial_credit = False
 
+            show_thinking = (question.findtext("show_thinking") or "").strip().lower() == "true"
+
             tools = []
             for tool_elem in question.findall("tool"):
                 if tool_elem.text is None:
@@ -1479,6 +1489,7 @@ class UnitParser:
                 "parts": parts,
                 "required": required,
                 "partial_credit": partial_credit,
+                "show_thinking": show_thinking,
                 "tools": tools,
                 "rubrics": rubrics,
                 "rubric_total": rubric_total,

@@ -3,7 +3,9 @@ import json
 import shutil
 from pathlib import Path
 
-from llmgrader.services.unit_parser import UnitParser
+import pytest
+
+from llmgrader.services.unit_parser import SHOW_THINKING_WARNING, UnitParser
 
 
 RESOURCE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "unit_parser"
@@ -349,3 +351,26 @@ def test_inline_markup_outside_cdata_is_kept_whole(tmp_path: Path) -> None:
     assert question["grading_notes"] == "Accept <code>&lt;=</code> or an equivalent."
     assert question["question_text"] == "Simulate the <code>always_ff</code> block."
     assert question["solution"] == "Use <b>non-blocking</b> assignments."
+
+
+@pytest.mark.parametrize("element, shown", [
+    ("", False),
+    ("<show_thinking>false</show_thinking>", False),
+    ("<show_thinking>true</show_thinking>", True),
+])
+def test_show_thinking_is_off_unless_set_and_warned_about(tmp_path, element, shown):
+    text = _unit_with_display_text("Thing").replace("<parts>", f"{element}<parts>", 1)
+    assert element in text
+    result = UnitParser.validate_unit_text(text)
+    assert not result["errors"]
+    assert any(SHOW_THINKING_WARNING in w for w in result["warnings"]) is shown
+
+    (tmp_path / "u.xml").write_text(text, encoding="utf-8")
+    units, _, errors = _make_parser(tmp_path).parse_unit_files([("u", "u.xml")])
+    assert not errors
+    assert [q["show_thinking"] for q in units["u"].values()] == [shown]
+
+
+def test_show_thinking_must_be_true_or_false():
+    text = _unit_with_display_text("Thing").replace("<parts>", "<show_thinking>yes</show_thinking><parts>", 1)
+    assert UnitParser.validate_unit_text(text)["errors"]

@@ -121,6 +121,10 @@ the student's answer (`rubrics.md#overview`).
 **Grading notes** say what the solution and rubric can't: acceptable
 variants, what not to penalize, common equivalent forms.
 
+**`<show_thinking>`** lets students see a summary of Claude's thinking, which
+can quote the solution and the rubric. Add it only if the instructor asks, and
+tell them that (`unitxml.md`, `<show_thinking>`).
+
 **Images** go under the config's `<assets>` and are referenced as
 `/pkg_assets/<destination>/<file>`. Never write the `/c/<course>/` prefix:
 the portal adds it. A solution figure is sent to the grading model, so use

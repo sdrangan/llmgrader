@@ -1,4 +1,4 @@
-"""The question page while a job runs: the stage for all, the thinking for an admin.
+"""The question page while a job runs: the stage for all, the thinking for whom the server sends it.
 
 The polls are canned; tests/services/test_grade_progress.py covers the server,
 which is what decides who gets a ``thinking`` field at all.
@@ -47,18 +47,63 @@ def test_an_admin_sees_the_thinking_as_text_and_it_is_not_saved(job):
     gp, page, reply = job
     reply["thinking"] = THOUGHT
     gp.submit_answer("4")
-    expect(page.locator("#grade-thinking-text")).to_have_text(THOUGHT, timeout=WAIT)
-    expect(page.locator("#grade-thinking")).to_be_visible()
+    text = page.locator("#grade-thinking-text")
+    expect(text).to_have_text(THOUGHT, timeout=WAIT)
+    # In the feedback panel, in place of the last feedback.
+    expect(text).to_be_visible()
+    expect(page.locator("#feedback-box")).to_be_hidden()
+    expect(page.locator("#grade-thinking summary")).to_have_text("Claude's thinking (only admins see this)")
 
-    # It stays to be read after the grade, and goes when the next job starts.
+    # It stays to be read after the grade, closed, and goes when the next job starts.
     reply.update(status="done", result="pass", points=1, max_points=1, feedback="Well done.")
     expect(page.locator("#feedback-box")).to_contain_text("Well done.", timeout=WAIT)
-    expect(page.locator("#grade-thinking-text")).to_have_text(THOUGHT)
+    expect(page.locator("#feedback-box")).to_be_visible()
+    expect(text).to_have_text(THOUGHT)
+    expect(text).to_be_hidden()
+    page.locator("#grade-thinking summary").click()
+    expect(text).to_be_visible()
     assert "Compare with" not in page.evaluate("JSON.stringify({...localStorage, ...sessionStorage})")
 
     del reply["thinking"]
     gp.submit_answer("5")
     expect(page.locator("#grade-thinking")).to_be_hidden(timeout=WAIT)
+
+
+def test_a_question_that_shows_it_to_students_does_not_say_admins_only(job):
+    gp, page, reply = job
+    page.evaluate("currentUnitItems[document.getElementById('question-number').value].show_thinking = true")
+    reply["thinking"] = THOUGHT
+    gp.submit_answer("4")
+    label = page.locator("#grade-thinking summary")
+    expect(label).to_have_text("Claude's thinking", timeout=WAIT)
+    reply.update(status="done", result="pass", points=1, max_points=1, feedback="Well done.")
+    expect(label).to_have_text("Show thinking", timeout=WAIT)
+
+
+def test_the_last_feedback_comes_back_if_grading_fails(job):
+    gp, page, reply = job
+    page.on("dialog", lambda d: d.accept())
+    reply["thinking"] = THOUGHT
+    gp.submit_answer("4")
+    expect(page.locator("#feedback-box")).to_be_hidden(timeout=WAIT)
+    reply.update(status="error", error="Broken.")
+    expect(page.locator("#feedback-box")).to_be_visible(timeout=WAIT)
+    expect(page.locator("#grade-thinking-text")).to_be_hidden()
+
+
+def test_a_phone_shows_it_in_the_feedback_tab(job):
+    gp, page, reply = job
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.reload()
+    page.locator('.mobile-tabs button[data-panel="solution"]').click(timeout=WAIT)
+    reply["thinking"] = THOUGHT
+    gp.submit_answer("4")
+    page.locator('.mobile-tabs button[data-panel="feedback"]').click()
+    expect(page.locator("#mobile-feedback #grade-thinking-text")).to_be_visible(timeout=WAIT)
+    expect(page.locator("#mobile-feedback-box")).to_be_hidden()
+    reply.update(status="done", result="pass", points=1, max_points=1, feedback="Well done.")
+    expect(page.locator("#mobile-feedback-box")).to_contain_text("Well done.", timeout=WAIT)
+    expect(page.locator("#grade-thinking-text")).to_be_hidden()
 
 
 @pytest.mark.parametrize("size", [(1400, 1000), (1280, 640), (375, 812)])
@@ -79,12 +124,11 @@ def test_nothing_is_drawn_over_the_answer(job, size, dragged):
         page.mouse.down()
         page.mouse.move(box["x"] + 20, size[1] - 140, steps=4)
         page.mouse.up()
-    reply["thinking"] = "Checking the width scoring against the rubric. " * 30
     gp.submit_answer("4")
-    expect(page.locator("#grade-thinking")).to_be_visible(timeout=WAIT)
+    expect(page.locator("#grade-live-status")).to_contain_text("s elapsed", timeout=WAIT)
 
     boxes = [page.locator(s).bounding_box() for s in
-             ("#student-solution", "#grade-button", "#grade-live-status", "#grade-thinking")]
+             ("#student-solution", "#grade-button", "#grade-live-status")]
     for above, below in zip(boxes, boxes[1:]):
         assert above["y"] + above["height"] <= below["y"] + 1, boxes
     assert boxes[0]["height"] >= 80

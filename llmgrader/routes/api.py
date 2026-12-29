@@ -505,6 +505,19 @@ class APIController:
         return bool(user and user["is_admin"]) or self.is_dev_open_mode()
 
     @staticmethod
+    def may_see_thinking(job: dict, *, is_admin: bool, session_id: str | None) -> bool:
+        """Whether whoever is polling *job* may read Claude's thinking.
+
+        An admin always may.  A student may only if the question has
+        ``<show_thinking>`` on, and only for a job that their own session
+        started: a job id alone is not enough.
+        """
+        if is_admin:
+            return True
+        return bool(job["question_dict"].get("show_thinking")
+                    and session_id and job.get("session_id") == session_id)
+
+    @staticmethod
     def count_rubric_items(question_dict: dict, part_label: str) -> int:
         """How many rubric items the prompt lists for *part_label*."""
         return sum(
@@ -527,7 +540,7 @@ class APIController:
                             include_thinking: bool = False) -> dict:
         """A job as the browser sees it.
 
-        ``include_thinking`` is for an admin's request only: the thinking can
+        ``include_thinking`` is what ``may_see_thinking`` said: the thinking can
         quote the solution, the rubric and a lab's private documents.
         """
         payload = {
@@ -1244,7 +1257,7 @@ class APIController:
             # An explicitly chosen model always wins; preferred_model only sets
             # the default for a client that sent none.
             model = requested_model or preferred_model_for(qdata, qtag) or DEFAULT_MODEL_SIMPLE
-            show_thinking = self.is_admin_request()
+            show_thinking = self.is_admin_request() or bool(qdata.get("show_thinking"))
             session_key = self.grade_job_session_key(session_id)
             with self.grade_job_lock:
                 self.expire_stale_active_jobs_locked()
@@ -1294,7 +1307,7 @@ class APIController:
                     "allow_missing": data.get("allow_missing") is True,
                     "session_id": session_id,
                     "tools": tools,
-                    # Decided once, here: for anyone else the thinking is never
+                    # Decided once, here: otherwise the thinking is never
                     # requested, so the portal does not have it to leak.
                     "show_thinking": show_thinking,
                 }
@@ -1323,7 +1336,9 @@ class APIController:
                         self.mark_job_timed_out_locked(job, message="Grading job timed out before completion.")
 
                 payload = self.serialize_grade_job(job, include_result=(job["status"] == "done"),
-                                                   include_thinking=is_admin)
+                                                   include_thinking=self.may_see_thinking(
+                                                       job, is_admin=is_admin,
+                                                       session_id=session.get("session_id")))
 
             return jsonify(payload)
 

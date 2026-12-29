@@ -62,6 +62,12 @@
 
                     <div id="grading-output">
                         <h3>Feedback</h3>
+                        <!-- Filled only when the server sends thinking.  JS moves it to the
+                             mobile feedback panel, and it must stay just before the feedback box. -->
+                        <details id="grade-thinking" class="grade-thinking" hidden>
+                            <summary id="grade-thinking-label">Show thinking</summary>
+                            <div id="grade-thinking-text" class="grade-thinking-text"></div>
+                        </details>
                         <div id="feedback-box" class="panel html-box text-box flex-content">No feedback yet.</div>
                     </div>
                 </div>
@@ -82,11 +88,6 @@
                 onclick="gradeCurrentQuestion()">Grade</button>
         </div>
         <div id="grade-live-status" aria-live="polite"></div>
-        <!-- Filled only when the server sends thinking, which it does for an admin -->
-        <details id="grade-thinking" class="grade-thinking" open hidden>
-            <summary>Claude's thinking (only admins see this)</summary>
-            <div id="grade-thinking-text" class="grade-thinking-text"></div>
-        </details>
         <input type="file" id="solution-image-input" accept="image/*" multiple style="display:none">
     </div>
 </div>

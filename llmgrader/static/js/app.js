@@ -653,6 +653,8 @@ function initializeGradeViewDesktop() {
     const hDiv = document.querySelector(".divider");
     if (hDiv) hDiv.style.display = "";
 
+    const thinking = document.getElementById("grade-thinking");
+    if (thinking) document.getElementById("feedback-box")?.before(thinking);
     moveSolutionComposerTo("desktop-solution-container");
     moveGradeStatusTo("desktop-grade-result-container");
 
@@ -894,6 +896,9 @@ function initializeGradeViewMobile() {
     const fb = document.getElementById("feedback-box");
     const mfb = document.getElementById("mobile-feedback-box");
     if (fb && mfb) mfb.innerHTML = fb.innerHTML;
+
+    const thinking = document.getElementById("grade-thinking");
+    if (thinking && mfb) mfb.before(thinking);
 
     // Show first panel
     showMobilePanel("question");
@@ -1534,6 +1539,8 @@ function displayQuestion(qtag) {
         return;
     }
 
+    showGradeThinking("");   // it was about the question shown before
+
     console.log("Displaying question:", qtag);
     const qdata = currentUnitItems[qtag];
     if (!qdata) {
@@ -1541,8 +1548,6 @@ function displayQuestion(qtag) {
         console.warn(`Question data not found for qtag: ${qtag}`);
         return;
     }
-
-    showGradeThinking("");   // it was about the question shown before
 
     // Update question text
     questionBox.innerHTML = qdata.question_text || "";
@@ -1595,6 +1600,7 @@ function displayQuestion(qtag) {
         updateSessionData(currentUnitName, qtag, {
             selected_part: partSelect.value
         });
+        showGradeThinking("");
         restorePartUI(qtag, partSelect.value);
         FileSubmission.redraw();
     };
@@ -1919,17 +1925,34 @@ function gradeStageLabel(progress) {
     }
 }
 
-// The model's thinking, which the server sends only to an admin.  As text,
-// never as HTML, and never saved with the session.
-function showGradeThinking(text) {
+// The model's thinking, which the server sends only to an admin, or for a
+// question with <show_thinking>.  As text, never as HTML, and never saved with
+// the session.  While the job is live it is open in place of the last feedback;
+// after that it is a closed section above the new one.
+function showGradeThinking(text, live = false) {
     const panel = document.getElementById("grade-thinking");
     const box = document.getElementById("grade-thinking-text");
     if (!panel || !box) return;
+    setGradeThinkingLive(live && Boolean(text));
     panel.hidden = !text;
     if (box.textContent === (text || "")) return;
     const following = box.scrollTop + box.clientHeight >= box.scrollHeight - 5;
     box.textContent = text || "";
     if (following) box.scrollTop = box.scrollHeight;
+}
+
+function setGradeThinkingLive(live) {
+    const panel = document.getElementById("grade-thinking");
+    const label = document.getElementById("grade-thinking-label");
+    if (!panel || !label) return;
+    // Only on a change, so that one the reader opened or closed stays so.
+    if (panel.classList.contains("live") !== live) {
+        panel.classList.toggle("live", live);
+        panel.open = live;
+    }
+    const forStudents = currentUnitItems?.[document.getElementById("question-number")?.value]?.show_thinking;
+    label.textContent = (live ? "Claude's thinking" : "Show thinking")
+        + (forStudents ? "" : " (only admins see this)");
 }
 
 async function gradeCurrentQuestion(allowMissing = false) {
@@ -2030,8 +2053,9 @@ async function gradeCurrentQuestion(allowMissing = false) {
                 throw new Error(statusData.error || "Failed to read grading job status.");
             }
 
-            if (currentUnitName === gradedUnit && document.getElementById("question-number")?.value === qtag) {
-                showGradeThinking(statusData.thinking);
+            if (currentUnitName === gradedUnit && document.getElementById("question-number")?.value === qtag
+                    && document.getElementById("part-select")?.value === selectedPart) {
+                showGradeThinking(statusData.thinking, ["queued", "running"].includes(statusData.status));
             }
 
             const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
@@ -2141,6 +2165,7 @@ async function gradeCurrentQuestion(allowMissing = false) {
             liveStatus.textContent = err.message || "Grading failed.";
         }
     } finally {
+        setGradeThinkingLive(false);   // however it ended, the feedback is shown again
         gradeBtn.disabled = false;
         gradeBtn.textContent = "Grade";
     }
