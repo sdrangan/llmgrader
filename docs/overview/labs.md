@@ -74,7 +74,8 @@ results to say that every test had passed, it still got 1 point of 3.
 ## What it means for your course
 
 - **Students use real tools**: their own editor, Python or another language, Git and
-  GitHub. There is no sandbox to run or pay for, since the portal never runs student code.
+  GitHub. Your tests run their code on that computer, and the portal never does, so there
+  is no sandbox to run or pay for.
 - **Starting files come from your solution.** Mark the parts that students write, and one
   command makes their version, with a copy of the rubric. It refuses to publish a line of
   the solution.

@@ -148,8 +148,8 @@ Both autograders are built by LLM Grader from your unit files. See
 
 More in [Data Privacy](./dataprivacy.md).
 
-## Open source
+## Code and license
 
-LLM Grader is open source, on
-[GitHub](https://github.com/sdrangan/llmgrader). The
+The code is on [GitHub](https://github.com/sdrangan/llmgrader), free for
+[non-commercial teaching and research](https://github.com/sdrangan/llmgrader/blob/main/LICENSE). The
 [developer guide](../developer/index.md) covers the code.

@@ -19,7 +19,7 @@ plots, handwritten exams, and projects in a GitHub repository.**
   already use.
 
 Students get feedback in seconds, and can study the course with their own AI. LLM Grader is
-open source, and costs a few cents an answer on your own API key.
+[free for teaching and research](https://github.com/sdrangan/llmgrader/blob/main/LICENSE), and costs a few cents an answer on your own API key.
 
 <img src="./images/home/term_flow.svg" alt="A term with LLM Grader: build the course with an agent, homework and labs on the portal with instant feedback, students study with their own AI, a handwritten exam graded against your rubric, and every grade in Gradescope; analytics loop back to the next term's rubrics" width="100%">
 
@@ -55,7 +55,8 @@ to GitHub, and give the portal one link. Tests that you write tell them at once 
 number is wrong. Then the grader reads the code *and looks at the plots*. Above, the plots
 look right and get full credit. But in SciPy, `bw_method` is not the width that the question
 asks for. The instructor's test flagged the number, and the grader found the reason in the
-code. The portal never runs student code, so there is no sandbox to set up.
+code. Your tests do run the student's code, on the student's own computer. The portal itself
+never runs it, so there is no sandbox to set up.
 [An example lab](./overview/labs.md) · [write your own](./admin/buildcourse/labs.md)
 
 ### Let students study with their own AI
@@ -139,7 +140,7 @@ answers**.
 - [**Analytics**](./analytics/): the grading and MCP usage databases
 - [**Developer Guide**](./developer/): working on the `llmgrader` code
 
-## Open source and research
+## Open to teaching and research
 
 LLM Grader is early-stage, evolving quickly, and intentionally open. It is meant
 for instructors, researchers and developers who want to explore how LLMs reason
