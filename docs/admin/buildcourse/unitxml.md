@@ -38,6 +38,7 @@ A unit XML file has the following high‑level structure:
         <checks>...</checks>         <!-- file submissions only -->
         <partial_credit>...</partial_credit>
         <required>...</required>
+        <show_thinking>...</show_thinking>
         <parts>...</parts>
         <tool>...</tool>
         <rubrics>...</rubrics>
@@ -107,6 +108,7 @@ A question's points are set by its `<parts>`. A question typically contains:
 - `<partial_credit>` — `true` for points per rubric item, `false` for pass/fail grading
 - `<parts>` — required: the parts and their points
 - `<required>` — optional flag controlling whether the question is required in normal grading/export flows
+- `<show_thinking>` — optional: `true` lets students see a summary of Claude's thinking
 - `<tool>` — optional built-in tool request for the grader
 - `<preferred_model>` — optional model hint for the grader
 - `<rubrics>` — optional grading rubrics
@@ -275,6 +277,28 @@ Allowed values:
 If omitted, the default is `true`.
 
 Use `false` for questions that should remain available in the unit but should not be enforced as part of the standard required set.
+
+---
+
+## 💭 `<show_thinking>` Element (Optional)
+
+Controls whether a student sees a summary of Claude's thinking while their answer is graded:
+
+```xml
+<show_thinking>true</show_thinking>
+```
+
+- `true` — it appears in the **Feedback** panel during grading, and stays above the feedback
+  afterwards as a closed **Show thinking** section
+- `false` — only admins see it (default)
+
+**It can give the answer away.** The summary can quote the solution, the rubric, the grading notes and
+any [private document](./labformat.md), so use it where students may see those, such as an optional
+practice question. `llmgrader_validate` warns about each question that has it on.
+
+A student sees only the thinking on their own answer. The portal keeps it in memory for about an hour,
+and never in the database, a log or the submission file. It costs nothing extra. OpenAI models don't
+show their thinking, so the setting does nothing with them.
 
 ---
 

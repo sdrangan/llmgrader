@@ -6,6 +6,11 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **Claude's thinking is in the Feedback panel.** It appears there while the model grades, in place of the
+  last feedback, and is a closed "Show thinking" section afterwards. It was under the answer.
+- **A question can show it to students.** `<show_thinking>true</show_thinking>` in the unit XML; off by
+  default. A student sees only the thinking on their own answer, and it is still never stored. It can quote the
+  solution and the rubric, so `llmgrader_validate` warns about each question that has it on.
 - **Students can upload their files.** `<submission sources="folder, zip, github">` says where the
   files may come from: a folder or a zip on the student's computer, or a public GitHub repository.
   The first is the one that the page recommends. The browser sends only the files that the
@@ -35,8 +40,8 @@ version. Read "Upgrading" for every version between yours and the new one.
 ### Upgrading
 
 - Nothing to change for an existing course.
-- Upgrade the portal before you load a package that uses `sources`: an older portal cannot load a
-  unit that has it.
+- Upgrade the portal before you load a package that uses `sources` or `<show_thinking>`: an older portal
+  cannot load a unit that has either.
 - The `submissions` table gets three columns by itself: `submission_source`, `submission_files`
   and `is_test`. In a query of your own, leave out tests with `is_test IS NOT 1`.
 - **To allow more sources in a course:** add `sources` to each `<submission>`, with the one that you

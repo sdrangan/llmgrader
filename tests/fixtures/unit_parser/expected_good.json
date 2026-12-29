@@ -16,6 +16,7 @@
         ],
         "required": false,
         "partial_credit": true,
+        "show_thinking": false,
         "tools": [
           "web_search"
         ],
@@ -47,6 +48,7 @@
         ],
         "required": true,
         "partial_credit": false,
+        "show_thinking": false,
         "tools": [],
         "rubrics": {
           "log_method": {

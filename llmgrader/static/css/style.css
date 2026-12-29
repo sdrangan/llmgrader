@@ -784,8 +784,10 @@ textarea {
     font-size: 0.85em;
 }
 
+/* Claude's thinking, above the feedback.  While the job runs it stands in for
+   the last grade's feedback; after that it is a closed section. */
 .grade-thinking {
-    flex: 0 0 auto;
+    margin-bottom: 8px;
     font-size: 0.85rem;
     color: #555;
 }
@@ -795,10 +797,17 @@ textarea {
 }
 
 .grade-thinking-text {
-    max-height: 9em;
+    max-height: 60vh;
     overflow-y: auto;
+    padding: 8px;
+    border: 1px solid #ccc;
+    background: #fafafa;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+.grade-thinking.live[open]:not([hidden]) + .html-box {
+    display: none;
 }
 
 .lab-files {
@@ -1235,8 +1244,8 @@ textarea {
     white-space: nowrap;
 }
 
-/* Keeps the height that the answer, the status line and an admin's thinking
-   need: a long question scrolls in its own panel instead.  Where the divider
+/* Keeps the height that the answer and the status line need: a long
+   question scrolls in its own panel instead.  Where the divider
    was dragged too low for them, this panel scrolls. */
 #grade-solution-panel {
     flex-shrink: 0;

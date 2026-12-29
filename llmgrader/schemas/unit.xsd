@@ -243,6 +243,9 @@
       <xs:element name="slide_solution" type="richTextType" minOccurs="0"/>
       <xs:element name="grading_notes" type="richTextType" minOccurs="0"/>
       <xs:element name="required" type="trueFalseEnum" minOccurs="0"/>
+      <!-- Whether a student sees the summary of Claude's thinking on their own
+           answer.  Off by default: it can quote the solution and the rubric. -->
+      <xs:element name="show_thinking" type="trueFalseEnum" minOccurs="0"/>
       <xs:element name="partial_credit" type="xs:string" minOccurs="0"/>
       <xs:element name="rubric_total" type="rubricTotalEnum" minOccurs="0"/>
       <xs:element name="points" type="xs:decimal" minOccurs="0"/>
