@@ -1,6 +1,8 @@
 import hashlib
 import textwrap
 
+from llmgrader.services.lab_documents import for_part
+
 
 PROMPT_PREAMBLE = textwrap.dedent(
     """
@@ -547,13 +549,14 @@ anywhere in this prompt means the check with that name here.
   "full_explanation"."""
 
 
-def _checks_section(items: list[tuple[str, str]], report=None) -> str:
+def _checks_section(items: list[dict], report=None) -> str:
     """The author's checks, and what a ``lab_submission.CheckReport`` says of them."""
-    about = "\n".join(f"[check: {check_id}] {description}" for check_id, description in items)
+    of = {c["id"]: f" (part {c['part']})" if c.get("part") else "" for c in items}
+    about = "\n".join(f"[check: {c['id']}]{of[c['id']]} {c['description']}" for c in items)
     if report is None:
         found = "The results are not here. Judge the work from its files."
     elif report.state == "current":
-        lines = [f"{r.id}: {'passed' if r.passed else 'FAILED'}{' -- ' + r.note if r.note else ''}"
+        lines = [f"{r.id}{of.get(r.id, '')}: {'passed' if r.passed else 'FAILED'}{' -- ' + r.note if r.note else ''}"
                  for r, _ in report.results]
         found = _fenced("results", "\n".join(lines + [f"note: {n}" for n in report.notes]))
     else:
@@ -618,10 +621,23 @@ def _submission_section(submission) -> str:
     return "\n\n".join(blocks)
 
 
-def _expected_files(spec: dict) -> str:
+def _other_parts(question_dict: dict, files: list[dict], checks: dict | None, part_label: str) -> str:
+    """What the question names, and is not here because only its other parts need it."""
+    here = {f["id"] for f in files}
+    left_out = [f"[student file: {f['id']}]" for f in question_dict["submission"]["files"] if f["id"] not in here]
+    here = {c["id"] for c in checks["items"]} if checks else set()
+    left_out += [f"[check: {c['id']}]" for c in (question_dict.get("checks") or {"items": []})["items"]
+                 if c["id"] not in here]
+    if not left_out:
+        return ""
+    return (f"Only part {part_label} is graded now. These are for other parts, and were left out on purpose. They "
+            f"are not missing, so do not mention them: {', '.join(left_out)}.")
+
+
+def _expected_files(files: list[dict]) -> str:
     """The files a lab asks for, where the prompt is built without them."""
     lines = ["The answer is a folder with these files:"]
-    for f in spec["files"]:
+    for f in files:
         paths = " or ".join(filter(None, (f["path"], f["alt"])))
         lines.append(f"- [student file: {f['id']}] {paths}: {f['description']}")
     return "\n".join(lines)
@@ -971,15 +987,18 @@ class PromptBuilder:
         if question_dict.get("given_files"):
             prompt += "\n\n--- GIVEN CODE ---\n" + _given_section(question_dict["given_files"])
         prompt += "\n\n--- STUDENT SOLUTION ---\n"
+        files, checks = for_part(question_dict, part_label) if question_dict.get("submission") else ([], None)
+        other = _other_parts(question_dict, files, checks, part_label) if files else ""
+        if other:
+            prompt += other + "\n\n"
         if submission is not None:
             prompt += _submission_section(submission)
         elif question_dict.get("submission"):
-            prompt += _expected_files(question_dict["submission"]) + "\n\n" + student_soln
+            prompt += _expected_files(files) + "\n\n" + student_soln
         else:
             prompt += student_soln
-        if question_dict.get("checks"):
+        if checks:
             prompt += "\n\n--- RESULTS OF THE CHECKS ---\n" + _checks_section(
-                [(c["id"], c["description"]) for c in question_dict["checks"]["items"]],
-                submission.checks if submission is not None else None)
+                checks["items"], submission.checks if submission is not None else None)
 
         return prompt, max_points_part

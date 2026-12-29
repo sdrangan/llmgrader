@@ -116,4 +116,26 @@ def points(checks):
 - Round the numbers in a note. The last digits differ between computers.
 - The checks have no points. The rubric does.
 
+### One question with several parts
+
+A lab can be one question that has parts of its own. Give the question's `labels`, and say which part each
+file and check is for:
+
+```json
+"parts": [
+  {"id": "kde", "title": "KDE", "labels": ["1", "2"],
+   "files": [{"id": "code", "path": "lab.py"},
+             {"id": "scatter", "path": "results_final/scatter.png", "parts": ["1"]},
+             {"id": "width", "path": "results_final/width.png", "parts": ["2"]}],
+   "checks": {"src": "checks.py", "function": "kde",
+              "items": [{"id": "n-points", "description": "There are 500 training points", "part": "1"},
+                        {"id": "best-width", "description": "The width is sensible", "part": "2"}]}}
+]
+```
+
+Then `--part 1` means part 1 of the question. `check` still runs the program and every check once, and shows only
+that part's. One record covers all of them, and `copy_results` copies the whole run. `check --part 1 --submit` looks
+only at the files and checks of part 1. What names no part is for all of them. A lab without checks can have
+`labels` and `parts` too, beside `files`. This needs version 0.3; an older one shows everything.
+
 `llmgrader_lab.rules` holds the rules for paths and links. The portal uses the same module.

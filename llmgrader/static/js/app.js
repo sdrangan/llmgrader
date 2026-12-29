@@ -1609,6 +1609,8 @@ function showLabFiles(questionBox, submission, checks) {
     }
     if (!submission) return;
 
+    // Which of the question's parts something is for, if it is not for all of them.
+    const ofParts = parts => parts?.length ? ` (part${parts.length > 1 ? "s" : ""} ${parts.join(", ")})` : "";
     const box = document.createElement("div");
     box.className = "lab-files";
     const intro = document.createElement("p");
@@ -1623,7 +1625,7 @@ function showLabFiles(questionBox, submission, checks) {
             code.textContent = path;
             item.append(code);
         });
-        item.append(`: ${f.description}`);
+        item.append(`: ${f.description}${ofParts(f.parts)}`);
         list.append(item);
     });
     const help = document.createElement("a");
@@ -1634,12 +1636,12 @@ function showLabFiles(questionBox, submission, checks) {
     box.append(intro, list);
     if (checks) {
         const about = document.createElement("p");
-        about.textContent = "This part has checks that run on your computer. The portal reads what they found from "
+        about.textContent = "This question has checks that run on your computer. The portal reads what they found from "
             + `results_final/${checks.part}.json, so run check and copy_results before you push. They look at:`;
         const items = document.createElement("ul");
         checks.items.forEach(c => {
             const item = document.createElement("li");
-            item.textContent = c.description;
+            item.textContent = c.description + ofParts(c.part ? [c.part] : []);
             items.append(item);
         });
         box.append(about, items);

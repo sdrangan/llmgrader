@@ -110,7 +110,7 @@ covariance. Fix it, and run the command again.
 
 - **You don't have to write part 2 first.** If your code stops there, part 1 is checked with
   what it had done by then.
-- Without `--part`, the command checks every part.
+- Without `--part`, the command checks every part. A lab that has no parts never needs it.
 
 ### What the checks can't tell you
 
@@ -176,10 +176,29 @@ you push.
 
 4. Improve your work, run steps 3 and 4 again, and press **Grade** again. The link stays the
    same: the portal reads your latest commit each time.
-5. **Go on to the next part.** Each part is a question of its own on the portal, and takes the
-   same link.
+5. **Go on to the next part,** with the same link. See [A lab in parts](#a-lab-in-parts).
 6. If the lab is due on Gradescope, submit it from the
    [dashboard](./dashboard.md) like any other question.
+
+## A lab in parts
+
+There are two kinds. In both, you give the same link every time, and you can get feedback on
+part 1 before you start part 2.
+
+| On the portal | How to submit |
+|---|---|
+| **Each part is a question of its own,** as in the lab above | Open each question, paste the link, and press Grade |
+| **The lab is one question,** and its **Part** menu lists the parts | Paste the link once. Choose one part for early feedback, and **All** for the final grade |
+
+In a lab that is one question:
+
+- **Grade with Part = All when you finish.** That is the score for the whole lab. A grade of
+  one part is only for that part.
+- **Files that only later parts need can wait.** If you grade part 1, the portal doesn't ask
+  for part 2's plots. With All, it asks for every file.
+- **`--part 1` shows part 1's checks only.** Your code still runs once from start to finish, and
+  `copy_results` still copies the whole run, since one results file covers every part. Without
+  `--part`, `check` shows all of the checks, part by part.
 
 ## Without the tool
 

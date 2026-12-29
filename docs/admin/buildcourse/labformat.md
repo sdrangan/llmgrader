@@ -29,6 +29,7 @@ finish, read [Writing a Lab](./labs.md) first. The examples are from
 | `id` | A name for the rubric to use: lower case, digits and hyphens |
 | `path` | Where the file must be in the student's folder, capitals included |
 | `alt` | Optional: one other path that is also accepted |
+| `part` | Optional: the parts of the question that use the file. See [One question with several parts](#one-question-with-several-parts) |
 
 The text describes the file. The question page shows students the list, and the
 answer box becomes a field for the link.
@@ -50,11 +51,52 @@ that were graded.
 
 ## A lab in parts
 
-**A part is a question.** Write a `<question>` for each, with its own files, rubric and
-points. All of them go in the lab's unit, and students give the same link in each. They
-can finish part 1 and get feedback before they start part 2.
+There are two ways to write one. In both, students give the same link every time, and can get
+feedback on part 1 before they start part 2.
 
-A part's name is its `qtag`, in lower case with hyphens. "Best width" is `best-width`.
+| | A question for each part | One question with several parts |
+|---|---|---|
+| Good for | Parts that stand alone | One program and one run that every part uses |
+| Checks | A function for each part, each with its own run | One function, one run and one results file |
+| Final grade | One for each question | One, with Part = All |
+
+### A question for each part
+
+Write a `<question>` for each, with its own files, rubric and points. All of them go in the
+lab's unit. A part's name is its `qtag`, in lower case with hyphens. "Best width" is
+`best-width`, and `llmgrader_lab check labs/kde --part best-width` checks it.
+
+### One question with several parts
+
+Give the question its [`<parts>`](./unitxml.md), as in any other. Then name the part that each
+file and check is for, by its label:
+
+```xml
+<submission type="github">
+  <file id="code" path="lab.py">All of the code</file>
+  <file id="scatter" path="results_final/scatter.png" part="1">The points</file>
+  <file id="width" path="results_final/width.png" part="2, 3">Score against width</file>
+</submission>
+<checks src="checks.py" function="kde">
+  <check id="n-points" part="1">Xtr has 500 points</check>
+  <check id="best-width" part="2">The best width is sensible</check>
+</checks>
+```
+
+- **No `part` means every part needs it,** as `lab.py` here. A file can name several parts, and
+  a check only one.
+- **Grading one part asks only for its own files,** and sends only those, with its own checks.
+  A missing or changed plot of part 2 does not hold up part 1. Part = All needs everything.
+- **`llmgrader_lab check --part 1` shows only part 1's checks.** The program still runs once,
+  with every check, and one results file covers the whole lab. Without `--part`, the output
+  is grouped by part.
+- **The grader is told** which part each check belongs to.
+- **A rubric item can point only to files and checks that its part has.** `llmgrader_validate`
+  says so if one does not, and if a part has no file at all.
+
+`--part 1` needs `llmgrader-lab` 0.3 or later. An older one shows every check.
+
+### Two folders for results
 
 A lab whose files are in `results_final/` uses two folders:
 
@@ -183,6 +225,33 @@ assistant the `open` documents, and `get_solution` the `tutor` ones.
 An assistant can be talked into showing whatever it can read, so make anything
 that must not reach a student `private`. The portal's grader always sees the
 document.
+
+### Pages of the course website
+
+If the lab's instructions are on your class website, the grader can read them too. Name the
+files in your **public course repository** with `repo="course"`:
+
+```xml
+<document id="instructions" repo="course"
+          src="docs/labs/kde/points.md, docs/labs/kde/width.md">
+  The instructions that students followed.
+</document>
+```
+
+- **They are read each time you build the package,** so there is no copy to keep up to date.
+  Pull the course repository first, and build again after you change a page.
+- `src` is relative to the root of the course repository. Several files, with commas between
+  them, are joined into one text, and each starts with its path. The settings at the top of a
+  page, between two lines of `---`, are taken out.
+- **Images need a document each.** The figures in a page are not sent with it.
+- The repository is your clone, which `<code repo="..." root="...">` names in
+  [`llmgrader_mcp_config.xml`](../mcp/sources.md). Building the package fails if it is not there.
+- **The package records the commit** of the course repository, beside your own, in
+  `package_info.json`. It says so if the pages had changes that were not committed.
+- `mcp` is `open` unless you say otherwise, since the pages are public. `student` is not used.
+
+Refer to it with `<doc ref="instructions"/>`, usually in the grading notes. Like any document,
+it is sent and paid for each time a question that refers to it is graded.
 
 **Never list a document under `<assets>`** in `llmgrader_config.xml`. Anyone can
 open those. `create_soln_pkg` copies documents into a folder of the package that
@@ -371,7 +440,7 @@ than guess. It stops when:
   students must submit. The checks run before anything is written, in a copy of the
   students' folder with your solution in it;
 - **every check of a part passes on the students' starting files.** Such checks prove
-  nothing;
+  nothing. This holds for each part of a question that has several;
 - a marker is left in a file that would be published;
 - a line from inside a solution block is in any published file. If it gives
   nothing away, such as `plt.close(fig)`, allow it with
