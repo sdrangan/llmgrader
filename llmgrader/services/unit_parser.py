@@ -1316,7 +1316,8 @@ class UnitParser:
         try:
             documents = lab_documents.load_package_documents(root, xml_path, soln_pkg_path)
             checks = lab_documents.load_checks(root, xml_path, soln_pkg_path)
-            has_parts = bool(lab_documents.lab_parts(root))
+            # With one question, there is nothing for --part to tell apart.
+            has_parts = len(lab_documents.lab_parts(root)) > 1
         except lab_documents.DocumentError as exc:
             error = f"{xml_path}: /unit/documents: {exc}"
             validation_errors.append(error)

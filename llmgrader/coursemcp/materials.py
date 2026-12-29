@@ -641,6 +641,13 @@ def read_code(config_path: str | Path, root_overrides: dict[str, str] | None = N
     return CodeSpec(config, roots[root_id] if root_id else None)
 
 
+def course_clone(config_path: str | Path) -> Path | None:
+    """The local clone of the repository that ``<code>`` names, or None."""
+    _, root_elem, roots = _load_config(config_path, None)
+    elem = root_elem.find("code")
+    return roots.get(elem.get("root")) if elem is not None and elem.get("root") else None
+
+
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------

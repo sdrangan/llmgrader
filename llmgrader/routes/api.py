@@ -23,6 +23,7 @@ from pathlib import Path
 from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FALLBACK
 from llmgrader.services.grader import GRADE_STAGES, preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
+from llmgrader.services.lab_documents import for_part
 from llmgrader.services.lab_rules import RuleError, parse_link
 from llmgrader.services import lab_submission
 from llmgrader.services.pkg_assets import is_servable
@@ -588,11 +589,15 @@ class APIController:
         waited for GitHub would hold up everyone.
         """
         try:
-            submission = lab_submission.fetch(job["student_soln"], job["question_dict"]["submission"]["files"],
-                                              job["question_dict"].get("checks"))
+            # Only what the part being graded needs, so that nobody is asked for a later part's files.
+            files, checks = for_part(job["question_dict"], job["part_label"])
+            submission = lab_submission.fetch(job["student_soln"], files, checks)
         except lab_submission.SubmissionError as exc:
             self.stop_grade_job(job_id, "error", str(exc), error=str(exc))
             return None
+        whole_files, whole_checks = for_part(job["question_dict"], "all")
+        if files != whole_files or checks != whole_checks:
+            submission.part = job["part_label"]
         if submission.problems and not job["allow_missing"]:
             self.stop_grade_job(job_id, "incomplete", "Some of the lab's files are not ready.",
                                 file_problems=submission.problems)

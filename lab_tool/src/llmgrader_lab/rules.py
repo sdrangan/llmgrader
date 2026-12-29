@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from urllib.parse import quote, unquote, urlsplit
 
@@ -48,6 +48,7 @@ class LabFile:
     id: str
     paths: tuple[str, ...]      # the path asked for, then the accepted alternative
     description: str = ""
+    labels: tuple[str, ...] = ()    # the question's parts that use it. Empty for all of them
 
     @property
     def path(self) -> str:
@@ -55,21 +56,29 @@ class LabFile:
 
 
 @dataclass(frozen=True)
+class Check:
+    id: str
+    description: str = ""
+    label: str = ""             # the question's part that it belongs to, if it is of one
+
+
+@dataclass(frozen=True)
 class CheckSpec:
     """The author's checks for one part: a function in a file, and what it reports."""
     src: str
     function: str
-    items: tuple[tuple[str, str], ...]      # (id, description)
+    items: tuple[Check, ...]
     time_limit: int = 120                   # seconds
 
 
 @dataclass(frozen=True)
 class Part:
-    """One question of the lab."""
+    """One question of the lab. It can have parts of its own, which `labels` names."""
     id: str
     title: str
     files: tuple[LabFile, ...]
     checks: CheckSpec | None = None
+    labels: tuple[str, ...] = ()
 
     @property
     def record(self) -> str:
@@ -80,6 +89,14 @@ class Part:
     def result_files(self) -> tuple[LabFile, ...]:
         return tuple(f for f in self.files if is_result(f.path))
 
+    def only(self, label: str) -> Part:
+        """What one of the question's parts needs. The run and its record are still the question's."""
+        checks = self.checks
+        if checks:
+            items = tuple(c for c in checks.items if used_by(label, c.label))
+            checks = replace(checks, items=items) if items else None
+        return replace(self, files=tuple(f for f in self.files if used_by(label, *f.labels)), checks=checks)
+
 
 @dataclass(frozen=True)
 class Lab:
@@ -88,6 +105,12 @@ class Lab:
     files: tuple[LabFile, ...]
     portal_url: str = ""
     parts: tuple[Part, ...] = ()
+
+
+def used_by(label: str, *labels: str) -> bool:
+    """Whether a part needs a file or a check that names *labels*. One that names none is for every part."""
+    named = [name for name in labels if name]
+    return not named or label in named
 
 
 def clean_path(path: str) -> str:
@@ -236,7 +259,7 @@ def parse_results(text: str, part: Part) -> Results:
         files = {str(p): str(h) for p, h in d["files"].items()}
         items = part.checks.items if part.checks else ()
         return Results(str(d["lab"]), part.id, d["checks"], files,
-                       tuple(found.get(i) or CheckResult(i, False, "not in the results") for i, _ in items),
+                       tuple(found.get(c.id) or CheckResult(c.id, False, "not in the results") for c in items),
                        tuple(one_line(n) for n in d.get("notes", [])[:20]))
     except (KeyError, TypeError, AttributeError, ValueError, RecursionError) as e:
         raise RuleError("cannot be read. Run check and copy_results again") from e
@@ -247,9 +270,16 @@ def one_line(text: str) -> str:
     return text if len(text) <= MAX_NOTE_CHARS else text[:MAX_NOTE_CHARS - 3] + "..."
 
 
+def _labels(names) -> tuple[str, ...]:
+    if not isinstance(names, list) or not all(isinstance(n, str) and n for n in names):
+        raise RuleError(f"{LAB_FILE} has a list of parts that cannot be read")
+    return tuple(names)
+
+
 def _files(entries) -> tuple[LabFile, ...]:
     return tuple(
-        LabFile(f["id"], (clean_path(f["path"]), *((clean_path(f["alt"]),) if "alt" in f else ())), f.get("description", ""))
+        LabFile(f["id"], (clean_path(f["path"]), *((clean_path(f["alt"]),) if "alt" in f else ())),
+                f.get("description", ""), _labels(f.get("parts", [])))
         for f in entries)
 
 
@@ -259,11 +289,11 @@ def _part(d: dict) -> Part:
     checks = None
     if "checks" in d:
         c = d["checks"]
-        items = tuple((i["id"], i.get("description", "")) for i in c["items"])
-        if not items or len({i for i, _ in items}) != len(items) or not c["function"].isidentifier():
+        items = tuple(Check(i["id"], i.get("description", ""), i.get("part", "")) for i in c["items"])
+        if not items or len({i.id for i in items}) != len(items) or not c["function"].isidentifier():
             raise RuleError(f"{LAB_FILE} has checks for '{d['id']}' that cannot be run")
         checks = CheckSpec(clean_path(c["src"]), c["function"], items, int(c.get("time_limit", 120)))
-    return Part(d["id"], d.get("title", d["id"]), _files(d["files"]), checks)
+    return Part(d["id"], d.get("title", d["id"]), _files(d["files"]), checks, _labels(d.get("labels", [])))
 
 
 def check_parts(parts: tuple[Part, ...]) -> None:
@@ -294,6 +324,8 @@ def parse_lab(text: str) -> Lab:
         files = tuple({f.path: f for p in parts for f in p.files}.values()) if parts else _files(d["files"])
         if not files:
             raise RuleError(f"{LAB_FILE} lists no files")
+        if not parts and d.get("labels"):       # one question, with nothing to run or to copy
+            parts = (Part(d["lab"], d.get("title", d["lab"]), files, None, _labels(d["labels"])),)
         return Lab(d["lab"], d.get("title", d["lab"]), files, d.get("portal_url", ""), parts)
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         if isinstance(e, RuleError):

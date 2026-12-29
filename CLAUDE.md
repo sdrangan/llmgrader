@@ -644,8 +644,15 @@ to `results_final/`, which alone is submitted. The saved record has no time, use
 the same outcome gives the same bytes. It is the student's file: evidence, never proof.
 On the portal, `lab_submission.read_results` calls the record current, stale or missing before any
 paid call. Only a current one is sent, fenced as the student's text, and no item is met by a result
-alone. A lab's part is a question, named by its qtag's slug (`lab_documents.part_id`). The build
+alone. A lab's part is a question, named by its qtag's slug (`lab_documents.part_id`), or a part of
+its one question: then `part=` on `<file>` and `<check>` holds labels, which `lab.json` carries as
+`labels`. A run and its record always cover the whole question. `for_part` (portal) and `Part.only`
+(tool) say what one part needs, and must agree. The build
 copies `checks.py` to `unit_documents/<unit>/_checks/`, to compare its hash.
+
+**`<document repo="course">`** is read from the clone that `<code root>` names, when the package is
+built: front matter off, several files joined into one `.md`. The portal sees only the package. The
+files are returned as build inputs, which is what records the course repository's commit.
 
 **Skeletons and publishing.** `services/lab_skeleton.py` turns an annotated
 solution into the students' file: hwdesign's `labkit` markers, plus notebooks,

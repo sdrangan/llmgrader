@@ -25,7 +25,9 @@ Never take material from a student's submission.
 Propose, in one message:
 
 - the parts and points, and what each asks. **Suggest a question for each part**
-  (`labformat.md#a-lab-in-parts`), so that students get feedback on part 1 before part 2;
+  (`labformat.md#a-lab-in-parts`), so that students get feedback on part 1 before part 2. If one
+  program and one run serve every part, suggest one question with several parts instead
+  (`labformat.md#one-question-with-several-parts`): students can still grade one part early;
 - **a few checks for each part** (`labformat.md#checks-that-run-the-students-code`), if a program can
   tell a wrong answer: what each looks for, and what it tells the student;
 - **the files that students submit**, with their exact paths
@@ -34,7 +36,8 @@ Propose, in one message:
 - **the reference documents, and the `mcp` level of each**
   (`labformat.md#reference-documents`): the level is the instructor's decision. Suggest
   `open` for a plot students may compare with, `tutor` for expected numbers, and
-  `private` for code;
+  `private` for code. If the instructions are pages of the public course repository, suggest
+  `repo="course"` (`labformat.md#pages-of-the-course-website`), and never copy them;
 - **what students start from**, file by file (`labformat.md#what-students-start-from`): a
   skeleton of the solution, a whole helper or data file, or nothing. For a
   skeleton, say which parts are left out and what the `TODO` says for each;
@@ -65,6 +68,8 @@ Write the unit as `labformat.md#the-files-students-submit`, `labformat.md#refere
 - The question text gives students everything they need: values, what each plot
   must show, and which libraries they may use. The page lists the files itself, so
   don't repeat the list.
+- In one question with several parts, give each `<file>` and `<check>` the `part` that uses it,
+  and none to what every part uses, such as the program.
 - Never put a document under the config's `<assets>`. Those are public.
 
 **Skeletons** (`labformat.md#marking-a-solution`). Mark the instructor's own solution where it
@@ -158,7 +163,7 @@ If it stops, fix the cause:
   published file. Use `<allow_shared>` only for a line that says nothing about the
   answer, and show the instructor which.
 
-For the first lab, offer to add `llmgrader-lab>=0.2` to the public repository's
+For the first lab, offer to add `llmgrader-lab>=0.3` to the public repository's
 `requirements.txt`: it is the student's tool for starting a lab and checking it before
 submitting (`docs/student/lab.md`).
 

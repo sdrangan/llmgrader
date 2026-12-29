@@ -146,7 +146,7 @@ def _check_all_settled(unit: Path, root: ET.Element, documents: list[Document]) 
     if lab_documents.lab_parts(root):
         patterns += RESULT_FOLDERS
     checks = filter(None, map(lab_documents.read_checks, root.findall("question")))
-    listed = {unit, *((folder / d.src).resolve() for d in documents), *((folder / c["src"]).resolve() for c in checks)}
+    listed = {unit, *((folder / d.src).resolve() for d in documents if not d.repo), *((folder / c["src"]).resolve() for c in checks)}
     unlisted = [rel for p in sorted(folder.rglob("*")) if p.is_file() and p.resolve() not in listed
                 and not _ignored(rel := p.relative_to(folder).as_posix(), patterns)]
     if unlisted:
@@ -171,16 +171,21 @@ def _lab_json(name: str, title: str, questions: list[ET.Element], portal_url: st
     files: dict[str, dict] = {}
     for question in questions:
         for f in lab_documents.read_submission(question)["files"]:
-            entry = {k: v for k, v in f.items() if v}
+            # Which parts of its own question use a file does not make it another file.
+            entry = {k: v for k, v in f.items() if v and k != "parts"}
             if files.setdefault(f["id"], entry) != entry:
                 raise PublishError(f"Two questions ask for different files with the id '{f['id']}'. "
                                    "The student has one folder, so give them different ids.")
     paths = [p.lower() for f in files.values() for p in (f["path"], f.get("alt")) if p]
     if len(paths) != len(set(paths)):
         raise PublishError("Two questions ask for the same file under different ids. Use one id.")
+    labels = lab_documents.used_labels(questions[0]) if len(questions) == 1 and not parts else []
+    if labels:
+        for f in lab_documents.read_submission(questions[0])["files"]:
+            files[f["id"]] |= {"parts": f["parts"]} if "parts" in f else {}
     lab = {"format": lab_rules.PARTS_FORMAT if parts else lab_rules.FORMAT, "lab": name, "title": title,
            **({"portal_url": portal_url} if portal_url else {}),
-           **({"parts": parts} if parts else {"files": list(files.values())})}
+           **({"parts": parts} if parts else {**({"labels": labels} if labels else {}), "files": list(files.values())})}
     text = json.dumps(lab, indent=2, ensure_ascii=False) + "\n"
     lab_rules.parse_lab(text)       # what the student's tool will do with it
     return text
@@ -192,24 +197,38 @@ ESTIMATE = """\
 > score from the course portal counts."""
 
 
-def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts: list[dict]) -> str:
+def _of_parts(names: list[str]) -> str:
+    """Which of a question's parts something is for, as in "The points (part 1)". """
+    return f" (part{'s' * (len(names) > 1)} {', '.join(names)})" if names else ""
+
+
+def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts: list[dict],
+            labels: list[str]) -> str:
+    """*labels* are the parts of a lab that is one question."""
     where = f"[the portal]({portal_url})" if portal_url else "the course portal"
+    by_label = [
+        f"**You can check one part at a time.** Add `{lab_documents.part_option(labels[0])}` to a command. The parts are {', '.join(labels)}. On "
+        "the portal, the link is the same for all of them: choose one part in the Part menu for early feedback, "
+        "and All for the final grade.", ""] if labels else []
     if parts:
+        page = "part" if len(parts) > 1 else "lab"
         steps = [
             f"3. Your code writes its files to `{lab_rules.RESULTS}/`, which Git ignores. `{commands['check']}` runs the lab's "
             "checks on your code, and says what to fix.",
             f"4. `{commands['copy_results']}` copies that run to `{lab_rules.FINAL}/`, which is graded. Do it again after "
             "any change to your code.",
             f"5. Commit and push. Then `{commands['submit']}` says whether all is there, and prints the link to your folder.",
-            f"6. Paste the link to your folder on GitHub into the part's page on {where}, and press Grade.", "",
-            "**You can do one part at a time.** Add its number or name to a command:", "",
-            *(f"- `--part {n}`, or `--part {p['id']}`: {p['title']}" for n, p in enumerate(parts, start=1)), "",
+            f"6. Paste the link to your folder on GitHub into the {page}'s page on {where}, and press Grade.", "",
+            *(["**You can do one part at a time.** Add its number or name to a command:", "",
+               *(f"- `--part {n}`, or `--part {p['id']}`: {p['title']}" for n, p in enumerate(parts, start=1)), ""]
+              if len(parts) > 1 else by_label),
             f"Get the commands with `{commands['install']}`. They expect the course repository to be cloned beside yours."]
     else:
         steps = [
             f"3. Commit and push. Then `{commands['check']}` says what is missing, and prints the link to your folder.",
             f"4. Paste the link to your folder on GitHub into the lab's page on {where}, and press Grade.",
             "",
+            *by_label,
             f"The two commands are optional. Get them with `{commands['install']}`. They expect the course repository to "
             "be cloned beside yours."]
     return "\n".join([
@@ -218,17 +237,17 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts:
         f"`{commands['start']}` does it.",
         "2. Do the work there. These files must be at these paths, capitals included:",
         *(f"   - `{f['path']}`{' or `' + f['alt'] + '`' if f['alt'] else ''} (`{f['id']}`): {f['description']}"
+            f"{_of_parts(f.get('parts', []))}"
           for f in files),
         *steps,
         "",
         "A notebook is graded without its saved outputs, so save its plots as the files listed."])
 
 
-def _document_note(d: Document, image_paths: dict[str, str], repo: str) -> str:
-    if d.id in image_paths:
-        path = image_paths[d.id]
-        link = f"[{path}]({repo}/blob/HEAD/{path})" if repo else f"`{path}` in the course repository"
-        return f"See {link}."
+def _document_note(d: Document, public_paths: dict[str, list[str]], repo: str) -> str:
+    if d.id in public_paths:
+        links = [f"[{path}]({repo}/blob/HEAD/{path})" if repo else f"`{path}`" for path in public_paths[d.id]]
+        return f"See {', '.join(links)}{'' if repo else ' in the course repository'}."
     if d.mcp == "open":
         return "It is at the end of this file."
     return "Only the portal's grader has it."
@@ -240,13 +259,16 @@ def _fence(text: str) -> str:
     return f"{mark}\n{text.strip()}\n{mark}"
 
 
-def _rubric(title: str, questions: list[ET.Element], documents: list[Document], image_paths: dict[str, str],
+def _rubric(title: str, questions: list[ET.Element], documents: list[Document], public_paths: dict[str, list[str]],
             texts: dict[str, str], portal_url: str, repo: str, commands: dict[str, str], parts: list[dict]) -> str:
     """The question, the rubric and the points.  The solution, the grading notes
     and the items' own notes to the grader are left out."""
     files = {f["id"]: f for q in questions for f in lab_documents.read_submission(q)["files"]}
+    labels = lab_documents.used_labels(questions[0]) if len(questions) == 1 else []
+    if len(questions) > 1:          # "part 1" would not say of which question
+        files = {i: {k: v for k, v in f.items() if k != "parts"} for i, f in files.items()}
     out = [f"# {title}", "", ESTIMATE, "",
-           _how_to(portal_url, list(files.values()), commands, parts)]
+           _how_to(portal_url, list(files.values()), commands, parts, labels)]
     refs = set()
     for question in questions:
         text = _IMG_RE.sub("(A figure: see the lab's page on the portal.)", element_text(question.find("question_text")))
@@ -260,7 +282,8 @@ def _rubric(title: str, questions: list[ET.Element], documents: list[Document], 
             out += ["", "### Checks", "",
                     f"These run on your computer, from `{checks['src']}`. They are evidence for the grader, and give no "
                     "points by themselves. `[check: name]` in the rubric is one of them.", "",
-                    *(f"- `{c['id']}`: {c['description']}" for c in checks["items"])]
+                    *(f"- `{c['id']}`: {c['description']}{_of_parts([c['part']] if 'part' in c else [])}"
+                      for c in checks["items"])]
         items = question.findall("rubrics/item")
         if items:
             out += ["", "### Rubric", "",
@@ -280,7 +303,7 @@ def _rubric(title: str, questions: list[ET.Element], documents: list[Document], 
     used = [d for d in documents if ("doc", d.id) in refs]
     if used:
         out += ["", "## The instructor's files", ""]
-        out += [f"- `{d.id}`: {d.description} {_document_note(d, image_paths, repo)}" for d in used]
+        out += [f"- `{d.id}`: {d.description} {_document_note(d, public_paths, repo)}" for d in used]
     for d in used:
         if d.id in texts:
             out += ["", f"### {d.id}", "", _fence(texts[d.id])]
@@ -309,8 +332,8 @@ def _check_no_leak(texts: dict[str, str], skeletons: list[lab_skeleton.Skeleton]
                     "<allow_shared>...</allow_shared>.")
 
 
-def _run_checks(lab_json: str, files: dict[str, bytes], python: str) -> dict[str, tuple[list[str], int, int]]:
-    """Run a lab's checks as a student would. ``{part: (what is wrong, checks that passed, checks)}``."""
+def _run_checks(lab_json: str, files: dict[str, bytes], python: str) -> dict[str, tuple[list[str], set[str], int]]:
+    """Run a lab's checks as a student would. ``{part: (what is wrong, the checks that passed, how many there are)}``."""
     try:
         from llmgrader_lab import parts as tool, rules
     except ImportError as exc:
@@ -332,7 +355,7 @@ def _run_checks(lab_json: str, files: dict[str, bytes], python: str) -> dict[str
                 wrong += run.results.notes
             wrong += [f"{rules.working_path(f.path)}: the code did not make it" for f in part.result_files
                       if not any((folder / rules.working_path(p)).is_file() for p in f.paths)]
-            found[part.title] = wrong, sum(r.passed for r in run.results.results), len(run.results.results)
+            found[part.title] = wrong, {r.id for r in run.results.results if r.passed}, len(run.results.results)
     return found
 
 
@@ -346,11 +369,18 @@ def _check_the_checks(lab_json: str, given: dict[str, bytes], solution: dict[str
                 if any("No module named" in w or "is not installed" in w for w in wrong) else "")
         raise PublishError("The lab's checks do not pass on your own solution:\n  " + "\n  ".join(wrong) + hint)
     start = _run_checks(lab_json, given, python)
-    empty = [part for part, (_, passed, checks) in start.items() if passed == checks]
+    empty = []
+    for part in filter(lambda p: p["title"] in start, json.loads(lab_json)["parts"]):
+        items, passed = part["checks"]["items"], start[part["title"]][1]
+        # The checks of each part of a question have to say something too.
+        groups = {label: {i["id"] for i in items if i.get("part", "") == label} for label in ("", *part.get("labels", []))}
+        if all(i["id"] in passed for i in items):
+            empty.append(part["title"])
+        empty += [f"{part['title']}, part {label}" for label, ids in groups.items() if label and ids and ids <= passed]
     if empty:
         raise PublishError(f"Every check of '{empty[0]}' passes on the files that students start from, before they write "
                            "anything. Add a check that fails until the part is done.")
-    return [f"{part}: all {passed} check(s) pass on the solution, and {start[part][1]} on the starting files"
+    return [f"{part}: all {len(passed)} check(s) pass on the solution, and {len(start[part][1])} on the starting files"
             for part, (_, passed, _) in right.items()]
 
 
@@ -359,7 +389,7 @@ def _solution_files(root: ET.Element, documents: list[Document], sources: dict[s
     files = {d.given_path: sources[d.id].read_bytes() for d in documents if d.given_path}
     # A lab that gives students nothing still has a solution among its documents.
     for path in set().union(*map(lab_documents.submitted_paths, root.findall("question"))) - set(files):
-        same = [d for d in documents if not d.given_path and d.kind == "text"
+        same = [d for d in documents if not d.given_path and not d.repo and d.kind == "text"
                 and PurePosixPath(d.src).name == PurePosixPath(path).name]
         if len(same) == 1:
             files[path] = sources[same[0].id].read_bytes()
@@ -439,11 +469,15 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
             raise PublishError(f"Two files would be published as {path}. Rename one.")
         outputs[path] = (data, what)
 
-    image_paths: dict[str, str] = {}
+    public_paths: dict[str, list[str]] = {}
     open_texts: dict[str, str] = {}
     for d in documents:
         try:
-            source = sources[d.id] = lab_documents.document_source(d, unit, repository)
+            found = lab_documents.document_files(d, unit, repository, public)
+            if d.repo:                  # public already, so there is nothing to write
+                public_paths[d.id] = d.paths
+                continue
+            source = sources[d.id] = found[0]
             data, skeleton = lab_documents.given_bytes(d, source)
             if d.given_path:
                 path = f"{lab_folder}/{d.given_path}"
@@ -456,10 +490,11 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
             if skeleton:
                 skeletons.append(skeleton)
             if d.mcp == "open" and d.kind == "image":
-                image_paths[d.id] = f"{image_folder}/{PurePosixPath(d.src).name}"
-                add(image_paths[d.id], source.read_bytes(), f"document {d.id}")
+                path = f"{image_folder}/{PurePosixPath(d.src).name}"
+                public_paths[d.id] = [path]
+                add(path, source.read_bytes(), f"document {d.id}")
             elif d.mcp == "open" and d.kind == "text":
-                open_texts[d.id] = lab_documents.load_document(d, source)["text"]
+                open_texts[d.id] = lab_documents.load_document(d, source.read_bytes())["text"]
         except DocumentError as exc:
             raise PublishError(f"Document '{d.id}': {exc}") from exc
         if d.mcp != "open":
@@ -470,7 +505,7 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
         lab_json = _lab_json(name, title, questions, portal_url, parts)
     except lab_rules.RuleError as exc:
         raise PublishError(str(exc)) from exc
-    rubric = _rubric(title, questions, documents, image_paths, open_texts, portal_url, repo,
+    rubric = _rubric(title, questions, documents, public_paths, open_texts, portal_url, repo,
                      lab_documents.student_commands(lab_folder, repo or public.name, results=bool(parts)), parts)
     for src in sorted({c["src"] for q in questions if (c := lab_documents.read_checks(q))}):
         text = (unit.parent / src).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")

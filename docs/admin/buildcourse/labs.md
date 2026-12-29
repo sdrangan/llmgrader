@@ -85,7 +85,8 @@ LLM Grader comes with a small lab,
 [`example_repo/labs/kde`](https://github.com/sdrangan/llmgrader/tree/main/example_repo/labs/kde).
 Students draw points from two clusters, estimate their density with a Gaussian kernel, and
 choose the best kernel width. It has three parts, and **each part is a question**, so a
-student can finish part 1 and get feedback before starting part 2.
+student can finish part 1 and get feedback before starting part 2. A lab can also be
+[one question with several parts](./labformat.md#one-question-with-several-parts).
 
 ### 1. The student reads the question
 
@@ -103,9 +104,10 @@ Draw 1000 points: 60% from a cluster with mean (-1.5, 0) and covariance
 [[0.6, 0.4], [0.4, 0.5]], and the rest from ... Keep 500 of them in <code>Xtr</code>.</p>
 ```
 
-The grader reads the question and the rubric, and **not your website**. So keep in the
-question whatever a student is graded on: what to do, the numbers to use, and the names of
-the variables that the checks look for.
+The grader reads the question and the rubric, and **not your website**, unless you give it the
+page. Either keep in the question whatever a student is graded on (what to do, the numbers to
+use, the names of the variables that the checks look for), or make the page a
+[reference document](./labformat.md#pages-of-the-course-website).
 
 ### 2. They fill in the starting file
 
@@ -359,7 +361,7 @@ submission.
 
 **Students can use a small tool,** `llmgrader-lab`. `llmgrader_lab start` copies the
 lab into their repository, and `llmgrader_lab check` says what is missing and prints
-the link to paste. List `llmgrader-lab>=0.2` in your course's `requirements.txt`, so that
+the link to paste. List `llmgrader-lab>=0.3` in your course's `requirements.txt`, so that
 nobody has to install it separately. `RUBRIC.md` and the course MCP give students
 these commands with the lab's own folder in them.
 

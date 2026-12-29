@@ -105,10 +105,18 @@ def start(source: Path, dest: Path | None) -> int:
     if here is None:
         print("\nNote: this folder is not in a git repository yet. It has to be in one, on GitHub, to submit.")
     if any(runs(p) for p in lab.parts):
-        print(f"\nAs you work, run:\n  llmgrader_lab check {shown(dest)}{' --part 1' if len(lab.parts) > 1 else ''}")
+        print(f"\nAs you work, run:\n  llmgrader_lab check {shown(dest)}{first_part(lab)}")
     else:
         print(f"\nWhen you are done, commit, push, and run:\n  llmgrader_lab check {shown(dest)}")
     return 0
+
+
+def first_part(lab: Lab) -> str:
+    """How to check the first part by itself, or "" in a lab with no parts."""
+    if len(lab.parts) > 1:
+        return " --part 1"
+    label = lab.parts[0].labels[0] if lab.parts[0].labels else ""
+    return f' --part "{label}"' if " " in label else f" --part {label}" if label else ""
 
 
 def shown(p: Path) -> str:
@@ -251,17 +259,25 @@ def runs(part: Part) -> bool:
     return bool(part.checks or part.result_files)
 
 
-def choose(lab: Lab, name: str | None) -> list[tuple[int, Part]]:
-    """The parts that --part names, by number or id, each with its number."""
+def choose(lab: Lab, name: str | None) -> tuple[list[tuple[int, Part]], str]:
+    """The questions that --part names, by number or id, each with its number.
+
+    In a lab that is one question, --part names a part of that question. Then this
+    also returns its label, which is "" otherwise."""
     numbered = list(enumerate(lab.parts, start=1))
     if name is None:
-        return numbered
+        return numbered, ""
     if not numbered:
         raise Stop("This lab has no parts. Run the command again without --part")
+    labels = lab.parts[0].labels if len(numbered) == 1 else ()
+    for label in labels:
+        if name.lower() == label.lower():
+            return numbered, label
     for number, part in numbered:
-        if name.lower() in (str(number), part.id, part.title.lower()):
-            return [(number, part)]
-    raise Stop(f"There is no part '{name}'. The parts are:\n" + "\n".join(f"  {n}  {p.title}" for n, p in numbered))
+        if name.lower() in (*(() if labels else (str(number),)), part.id, part.title.lower()):
+            return [(number, part)], ""
+    raise Stop(f"There is no part '{name}'. The parts are:\n" + "\n".join(
+        [f"  {label}" for label in labels] or [f"  {n}  {p.title}" for n, p in numbered]))
 
 
 def show(rows) -> None:
@@ -269,75 +285,99 @@ def show(rows) -> None:
         print(f"  {'[ok]  ' if ok else '[??]  ' if ok is None else '[FIX] '}{msg}")
 
 
-def command(verb: str, folder: Path, lab: Lab, number: int, more: str = "") -> str:
-    part = f" --part {number}" if len(lab.parts) > 1 else ""
-    return f"llmgrader_lab {verb} {shown(folder)}{part}{more}"
+def command(verb: str, folder: Path, lab: Lab, number: int, more: str = "", label: str = "") -> str:
+    part = f'"{label}"' if " " in label else label or (number if len(lab.parts) > 1 else "")
+    return f"llmgrader_lab {verb} {shown(folder)}{f' --part {part}' if part else ''}{more}"
 
 
-def check_part(folder: Path, lab: Lab, number: int, part: Part) -> bool:
-    """Run one part's checks, and say what they found."""
-    print(f"\nPart {number}: {part.title}" if len(lab.parts) > 1 else "\nChecks")
-    rows, printed = [], ""
-    if part.checks:
-        ran = parts.run(folder, lab, part)
+def by_label(rows: list[tuple[str, tuple[bool, str]]], part: Part) -> list[tuple[str, list[tuple[bool, str]]]]:
+    """Rows in the order of the question's parts. Those of no single part come first, under ""."""
+    order = ["", *part.labels]
+    grouped = {label: [] for label in order}
+    for label, row in rows:
+        grouped[label if label in grouped else ""].append(row)
+    return [(label, found) for label, found in grouped.items() if found]
+
+
+def check_part(folder: Path, lab: Lab, number: int, whole: Part, label: str = "") -> bool:
+    """Run one question's checks, and say what they found: all of it, or for its part *label*.
+
+    All of the checks run either way. The program runs once, and one record covers it."""
+    print(f"\nPart {number}: {whole.title}" if len(lab.parts) > 1 else f"\nPart {label}" if label else "\nChecks")
+    part = whole.only(label) if label else whole
+    rows, printed = [], ""          # a row is (the part it belongs to, (whether it is fine, the text))
+    if whole.checks:
+        ran = parts.run(folder, lab, whole)
         if ran.problem:
             show([(False, ran.problem)])
             return False
         printed = ran.printed
-        rows += [(True, f"{name} ran in {seconds:.1f} s") for name, seconds in ran.ran]
+        rows += [("", (True, f"{name} ran in {seconds:.1f} s")) for name, seconds in ran.ran]
     for f in part.result_files:
+        owner = f.labels[0] if len(f.labels) == 1 else ""
         there = next((p for p in map(rules.working_path, f.paths) if exact(folder, p)), None)
         if there:
             problem = rules.file_problem(there, (folder / there).read_bytes())
-            rows.append((not problem, f"{there}: {problem}" if problem else there))
+            rows.append((owner, (not problem, f"{there}: {problem}" if problem else there)))
             continue
         wanted = rules.working_path(f.path)
         near = [n for n in lookalikes(folder, wanted) if not n.startswith(FINAL + "/")]
-        rows.append((False, f"{wanted}: " + ("not found" if not part.checks else "the code did not make it")
-                     + (f". Is it {near[0]}? The code should write it to {wanted}" if near else "")))
+        rows.append((owner, (False, f"{wanted}: " + ("not found" if not whole.checks else "the code did not make it")
+                             + (f". Is it {near[0]}? The code should write it to {wanted}" if near else ""))))
+    results = []
     if part.checks:
-        about = dict(part.checks.items)
-        rows += [(r.passed, f"{r.id}: {about[r.id] or 'passed' if r.passed else r.note or about[r.id] or 'failed'}")
-                 for r in ran.results.results]
-    show(rows)
-    for note in ran.results.notes if part.checks else ():
+        found = {r.id: r for r in ran.results.results}
+        for c in part.checks.items:
+            r = found[c.id]
+            results.append(r)
+            rows.append((c.label, (r.passed, f"{r.id}: " + (
+                c.description or "passed" if r.passed else r.note or c.description or "failed"))))
+    if label:
+        show(row for _, row in rows)
+    else:
+        for heading, some in by_label(rows, whole):
+            if heading:
+                print(f"\nPart {heading}" if len(lab.parts) == 1 else f"\nPart {number}, {heading}")
+            show(some)
+    for note in ran.results.notes if whole.checks else ():
         print(f"        {note}")
-    if printed.strip():
+    if printed.strip() and not (label and all(r.passed for r in results)):
         print("\n  The last lines that the code printed:")
         for line in printed.strip().splitlines()[-8:]:
             print(f"    {line}")
-    if part.checks and any("No module named" in r.note or "is not installed" in r.note for r in ran.results.results):
+    if part.checks and any("No module named" in r.note or "is not installed" in r.note for r in results):
         print(f"\n  The code runs with {sys.executable}. Install the package there.")
 
-    if parts.same(folder, part):
+    if parts.same(folder, whole):
         print(f"  {FINAL} has these results.")
     else:
-        print(f"  {FINAL} does not have these results. To submit them, run:\n    {command('copy_results', folder, lab, number)}")
-    return all(ok for ok, _ in rows)
+        print(f"  {FINAL} does not have these results. To submit them, run:\n"
+              f"    {command('copy_results', folder, lab, number, label=label)}")
+    return all(ok for _, (ok, _) in rows)
 
 
 def check(folder: Path, name: str | None = None, submit: bool = False) -> int:
     folder, lab = read_lab(folder)
-    chosen = choose(lab, name)
-    if submit or not any(runs(p) for _, p in chosen):
-        return check_submission(folder, lab, chosen, whole=name is None)
+    chosen, label = choose(lab, name)
+    if submit or not any(runs(p.only(label) if label else p) for _, p in chosen):
+        return check_submission(folder, lab, chosen, whole=name is None, label=label)
 
     print(lab.title)
     # A list, so that every part runs
-    passed = [check_part(folder, lab, n, p) for n, p in chosen if runs(p)]
+    passed = [check_part(folder, lab, n, p, label) for n, p in chosen if runs(p)]
     n = chosen[0][0]
     ready = " --submit" if name else ""
-    print("\n" + ("Every check passed." if all(passed) else "Fix these, and run this again. You can also submit what you have."))
-    print("After you commit and push, run:\n  " + (command("check", folder, lab, n, ready) if name
+    print("\n" + ((f"Every check of part {label} passed." if label else "Every check passed.") if all(passed) else "Fix these, and run this again. You can also submit what you have."))
+    print("After you commit and push, run:\n  " + (command("check", folder, lab, n, ready, label) if name
                                                    else f"llmgrader_lab check {shown(folder)} --submit"))
     print("These checks are a first look. The grader reads your work itself.")
     return 0 if all(passed) else 1
 
 
-def check_results(folder: Path, lab: Lab, number: int, part: Part) -> tuple[bool, str]:
+def check_results(folder: Path, lab: Lab, number: int, part: Part, label: str = "") -> tuple[bool, str]:
     """Whether the part's results in FINAL are those of the code as it is now."""
-    label = f"Part {number}: " if len(lab.parts) > 1 else ""
-    again = f"Run {command('check', folder, lab, number)}, and then copy_results"
+    again = f"Run {command('check', folder, lab, number, label=label)}, and then copy_results"
+    label = f"Part {number}: " if len(lab.parts) > 1 else f"Part {label}: " if label else ""
     try:
         results = parts.saved(folder, part, final=True)
     except RuleError as e:
@@ -351,12 +391,15 @@ def check_results(folder: Path, lab: Lab, number: int, part: Part) -> tuple[bool
     return True, f"{label}{FINAL} is up to date, with {passed} of {len(results.results)} checks passed"
 
 
-def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], whole: bool) -> int:
+def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], whole: bool,
+                     label: str = "") -> int:
     """Look at the files and at git, and run nothing."""
+    if label:
+        chosen = [(n, p.only(label)) for n, p in chosen]
     wanted = lab.files if whole else chosen[0][1].files
     files, found = check_files(folder, wanted)
     checked = [(n, p) for n, p in chosen if p.checks]
-    results = [check_results(folder, lab, n, p) for n, p in checked]
+    results = [check_results(folder, lab, n, p, label) for n, p in checked]
     found += [p.record for _, p in checked if exact(folder, p.record)]
     repo, link = check_git(folder, found)
     print(lab.title)
@@ -374,6 +417,9 @@ def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], who
         return 1
     print("\nReady to submit." if None not in rows else "\nNothing to fix, but not everything could be checked.")
     print(f"Paste this link into the portal:\n\n  {link}\n")
+    if len(lab.parts) == 1 and lab.parts[0].labels:
+        print(f"There, choose Part = {label} for feedback on this part, or All for the final grade." if label
+              else "There, choose Part = All for the final grade.")
     if lab.portal_url:
         print(f"The portal: {lab.portal_url}")
     print("This checks that the files are there. It does not check that the answers are right.")
@@ -384,13 +430,14 @@ def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], who
 
 def copy_results(folder: Path, name: str | None = None) -> int:
     folder, lab = read_lab(folder)
-    chosen = [(n, p) for n, p in choose(lab, name) if runs(p) or name]
+    chosen, label = choose(lab, name)
+    chosen = [(n, p) for n, p in chosen if runs(p) or name]
     if not chosen:
         raise Stop(f"This lab does not use {FINAL}. Run: llmgrader_lab check {shown(folder)}")
     print(lab.title)
     problems = copied = 0
     for number, part in chosen:
-        done = parts.copy(folder, part, command("check", folder, lab, number))
+        done = parts.copy(folder, part, command("check", folder, lab, number, label=label))
         print(f"\nPart {number}: {part.title}" if len(lab.parts) > 1 else "")
         if done.problem:
             problems += 1
@@ -400,12 +447,17 @@ def copy_results(folder: Path, name: str | None = None) -> int:
         print(f"  Copied to {FINAL}: {', '.join(done.copied)}")
         if done.removed:
             print(f"  Removed from {FINAL}, since this run did not make it: {', '.join(done.removed)}")
-        if done.failed:
-            print(f"  Some checks failed in this run: {', '.join(done.failed)}. You can still submit it.")
+        if label:
+            print("  This is the whole run. One record covers every part.")
+            part = part.only(label)
+        failed = [i for i in done.failed if i in {c.id for c in part.checks.items}] if part.checks else []
+        if failed:
+            print(f"  Some checks failed in this run: {', '.join(failed)}. You can still submit it.")
     if copied:
-        part = f" --part {chosen[0][0]}" if name and len(lab.parts) > 1 else ""
         print(f"\nNow commit and push:\n  git add {shown(folder)}\n  git commit -m \"{lab.name}\"\n  git push\n"
-              f"\nThen get the link to submit:\n  llmgrader_lab check {shown(folder)}{part} --submit")
+              f"\nThen get the link to submit:\n  "
+              + (command("check", folder, lab, chosen[0][0], " --submit", label) if name
+                 else f"llmgrader_lab check {shown(folder)} --submit"))
     return 1 if problems else 0
 
 

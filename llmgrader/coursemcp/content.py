@@ -25,7 +25,8 @@ from pydantic import ValidationError
 from llmgrader.coursemcp.materials import UnitResolver, load_materials
 from llmgrader.coursemcp.questions import CourseQuestions
 from llmgrader.services.grader import GraderRawResult, _build_message_content
-from llmgrader.services.lab_documents import student_commands
+from llmgrader.services.lab_documents import part_option, student_commands
+from llmgrader.services.lab_rules import is_result
 from llmgrader.services.prompt import document_label
 from llmgrader.services.question_refs import QuestionRefs
 from llmgrader.services.unit_parser import DEFAULT_UNIT_TYPE
@@ -401,8 +402,17 @@ HOW_TO_USE_COMMANDS = (
 )
 
 
+ONE_OF_THE_PARTS = "This question is one part of the lab, and the commands name it. "
+
+HOW_TO_USE_PARTS = (
+    "The lab is one question with the parts {parts}, and one link serves for "
+    "all of them. To check one part while working, add --part and its label "
+    "to a command, such as {first}. On the portal, the student chooses "
+    "one part for early feedback, and All for the final grade."
+)
+
 HOW_TO_USE_RESULTS = (
-    "This question is one part of the lab, and the commands name it. The code "
+    "The code "
     "writes its files in results/, which is not committed. check runs the "
     "lab's checks and says what to fix. copy_results copies that run to "
     "results_final/, which is committed and graded, and submit says whether "
@@ -419,17 +429,22 @@ def check_entries(question: dict) -> list[dict]:
 def lab_submission(grader, unit_name: str, question: dict) -> dict:
     """What to submit for a lab, how, and the commands that help."""
     submission = {**question["submission"], "how_to_submit": HOW_TO_SUBMIT}
+    part = submission.get("part")       # None for a lab that is one question
+    results = bool(part or question.get("checks") or any(is_result(f["path"]) for f in submission["files"]))
     folder = (grader.unit_metadata.get(unit_name) or {}).get("lab_folder")
     if folder:
         materials = load_materials(grader.soln_pkg)
         repo = ((materials.code if materials else None) or {}).get("repo") or ""
         if repo:
             submission["course_repository"] = repo
-        part = submission.get("part")
-        submission["commands"] = {**student_commands(folder, repo, part, results=bool(part)),
+        submission["commands"] = {**student_commands(folder, repo, part, results=results),
                                   "how_to_use": HOW_TO_USE_COMMANDS}
-    if submission.get("part"):
-        submission["how_to_use_results"] = HOW_TO_USE_RESULTS
+    if results:
+        submission["how_to_use_results"] = (ONE_OF_THE_PARTS if part else "") + HOW_TO_USE_RESULTS
+    named = question.get("checks", {}).get("items", []) + submission["files"]
+    if not part and any(entry.get("part") or entry.get("parts") for entry in named):
+        labels = part_labels(question)
+        submission["how_to_use_parts"] = HOW_TO_USE_PARTS.format(parts=", ".join(labels), first=part_option(labels[0]))
     if question.get("checks"):
         submission["checks"] = check_entries(question)
     return submission

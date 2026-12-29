@@ -66,7 +66,18 @@
         <xs:attribute name="id" type="labId" use="required"/>
         <!-- Relative to this file, and inside the repository. -->
         <xs:attribute name="src" type="xs:string" use="required"/>
-        <!-- Omitted means private, so that a forgotten attribute hides a file. -->
+        <!-- "course": src is in the public course repository, the one that <code> in
+             llmgrader_mcp_config.xml names, and can list several files, with commas
+             between them.  They are read when the package is built. -->
+        <xs:attribute name="repo" use="optional">
+          <xs:simpleType>
+            <xs:restriction base="xs:string">
+              <xs:enumeration value="course"/>
+            </xs:restriction>
+          </xs:simpleType>
+        </xs:attribute>
+        <!-- Omitted means private, so that a forgotten attribute hides a file.
+             With repo="course", omitted means open: the file is public. -->
         <xs:attribute name="mcp" type="mcpLevelEnum" use="optional"/>
         <!-- What students get in the published lab folder.  skeleton: the file
              with its marked parts removed.  Omitted means none. -->
@@ -92,6 +103,9 @@
         <xs:attribute name="path" type="xs:string" use="required"/>
         <!-- Another path that is also accepted, such as lab.ipynb for lab.py. -->
         <xs:attribute name="alt" type="xs:string" use="optional"/>
+        <!-- The question's parts that use it, by label, with commas between them.
+             Omitted means all of them. -->
+        <xs:attribute name="part" type="xs:string" use="optional"/>
       </xs:extension>
     </xs:simpleContent>
   </xs:complexType>
@@ -119,6 +133,8 @@
           <xs:simpleContent>
             <xs:extension base="xs:string">
               <xs:attribute name="id" type="labId" use="required"/>
+              <!-- The question's part that it belongs to, by label. -->
+              <xs:attribute name="part" type="xs:string" use="optional"/>
             </xs:extension>
           </xs:simpleContent>
         </xs:complexType>

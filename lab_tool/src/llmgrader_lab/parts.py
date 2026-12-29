@@ -63,7 +63,7 @@ def _run_checks(folder: Path, lab: Lab, part: Part, python: str) -> tuple[list[d
         report.touch()
         spec.write_text(json.dumps({
             "report": str(report), "src": part.checks.src, "function": part.checks.function,
-            "ids": [i for i, _ in part.checks.items],
+            "ids": [c.id for c in part.checks.items],
             "files": {p: f.paths for f in lab.files for p in f.paths}}), encoding="utf-8")
         env = {**os.environ, "MPLBACKEND": "Agg", "PYTHONDONTWRITEBYTECODE": "1"}
         # No input and no terminal: a call to input() fails at once, and does not wait.
@@ -142,7 +142,7 @@ def run(folder: Path, lab: Lab, part: Part, python: str = sys.executable) -> Run
             if (folder / working_path(path)).is_file():
                 files[path] = hash_of(folder, path, working_path(path))
     out.results = Results(lab.name, part.id, checks_hash, files,
-                          tuple(found.get(i) or CheckResult(i, False, stopped) for i, _ in part.checks.items),
+                          tuple(found.get(c.id) or CheckResult(c.id, False, stopped) for c in part.checks.items),
                           tuple(clean(x["note"], folder) for x in lines if "note" in x and "check" not in x)[:20])
     (folder / working_path(part.record)).write_bytes(out.results.text().encode("utf-8"))
     return out
@@ -164,7 +164,8 @@ def saved(folder: Path, part: Part, final: bool) -> Results | None:
 
 
 def out_of_date(folder: Path, part: Part, results: Results, final: bool) -> list[str]:
-    """What has changed since the results were made."""
+    """What has changed since the results were made. With one part of a question (`Part.only`), the
+    files that only its other parts need are not looked at."""
     hashes = {}
     for path in results.files:
         if not rules.is_result(path):

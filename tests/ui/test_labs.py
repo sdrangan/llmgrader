@@ -80,3 +80,14 @@ def test_missing_files_are_shown_before_grading(lab, go_on):
     assert len(asked) == 1 and "plots/p.png was not found" in asked[0]
     assert [s["allow_missing"] for s in sent] == ([False, True] if go_on else [False])
     assert sent[0]["student_solution"] == LINK
+
+
+def test_the_page_says_which_part_a_file_and_a_check_are_for(lab, monkeypatch):
+    _, page, _ = lab
+    monkeypatch.setitem(SUBMISSION["files"][1], "parts", ["1", "2"])
+    monkeypatch.setitem(CHECKS["items"][0], "part", "1")
+    page.reload()
+    box = page.locator("#question-text .lab-files")
+    expect(box).to_contain_text("plots/p.png: The plot (parts 1, 2)", timeout=WAIT)
+    expect(box).to_contain_text("points (part 1)")
+    expect(box).not_to_contain_text("code</b> (part")

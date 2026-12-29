@@ -9,6 +9,31 @@ version. Read "Upgrading" for every version between yours and the new one.
 - The guide explains what a lab is, follows the KDE lab from the question to the grade, and
   says what checks are for and what the grader decides. The format is on a page of its own,
   `docs/admin/buildcourse/labformat.md`.
+- **Labs that are one question with several parts.** `part="1"` on a `<check>`, and
+  `part="2, 3"` on a `<file>`, name the parts that use it. Grading one part then asks only
+  for that part's files, and the grader sees which part each result belongs to. With
+  `llmgrader-lab` 0.3.0, `check --part 1` shows only part 1's checks, and `check` groups them
+  by part. One run and one results file still cover the whole lab.
+- **Documents from the public course repository.** `<document repo="course" src="docs/a.md,
+  docs/b.md">` reads the lab's pages when the package is built, without their front matter,
+  and `package_info.json` records the commit. No copy to keep in the private repository.
+- `get_question` and `RUBRIC.md` leave `--part` out of the commands when the lab has only one
+  question.
+- `llmgrader_publish_lab` also stops if every check of one part of a question passes on the
+  starting files.
+- The student guide describes both kinds of lab in parts.
+
+### Upgrading
+
+- Nothing to change for a lab with a question for each part.
+- Upgrade the portal before you load a package that uses `part` on a `<file>` or `<check>`,
+  or `repo="course"`: an older portal cannot load a unit that has them.
+- For a lab that is one question with parts, list `llmgrader-lab>=0.3` in the course's
+  `requirements.txt`, and tell students to run `pip install --upgrade llmgrader-lab`. An
+  older one still works, and shows every check.
+- Run `llmgrader_publish_lab` again for a lab with checks and one question, for the shorter
+  commands in `RUBRIC.md`.
+- Run `llmgrader_agent_setup` in the course repository for the new skill text.
 
 ## 0.8.0
 

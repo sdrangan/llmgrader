@@ -88,6 +88,7 @@ class Submission:
     commit: str | None = None       # None for a folder on disk
     url: str | None = None          # the folder at that commit
     checks: CheckReport | None = None   # None for a question with no checks
+    part: str = ""                  # the part of the question that these are for, if only one
 
     @property
     def problems(self) -> list[str]:
@@ -103,7 +104,8 @@ class Submission:
             text += " Not graded: " + "; ".join(self.problems) + "."
         if self.checks and self.checks.state == "current":
             passed = sum(result.passed for result, _ in self.checks.results)
-            text += f" Your own run of the lab's checks passed {passed} of {len(self.checks.results)}."
+            whose = f"part {self.part}'s" if self.part else "the lab's"
+            text += f" Your own run of {whose} checks passed {passed} of {len(self.checks.results)}."
         return text
 
 
@@ -171,7 +173,7 @@ def read_results(checks: dict | None, files: list[SubmittedFile],
     if not checks:
         return None
     part = lab_rules.Part(checks["part"], "", (), lab_rules.CheckSpec(
-        checks["src"], checks["function"], tuple((c["id"], c["description"]) for c in checks["items"])))
+        checks["src"], checks["function"], tuple(lab_rules.Check(c["id"], c["description"]) for c in checks["items"])))
     report = CheckReport(part.record)
     data = read(part.record)
     if data is None:
@@ -192,7 +194,7 @@ def read_results(checks: dict | None, files: list[SubmittedFile],
         report.problem = (f"{part.record} is from another version of the lab's checks. Get the new one with "
                           f"'llmgrader_lab start'. {RUN_AGAIN}")
     else:
-        about = dict(part.checks.items)
+        about = {c.id: c.description for c in part.checks.items}
         report.state = "current"
         report.results = [(r, about[r.id]) for r in results.results]
         report.notes = list(results.notes)

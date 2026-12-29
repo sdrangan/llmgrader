@@ -194,10 +194,11 @@ def test_the_student_is_told_before_any_paid_call(client, github, model, work, c
     assert body["status"] == "done" and "There are no results" in model[0]
 
 
-def test_the_assistant_is_told_of_the_part(client):  # noqa: F811
+def test_a_lab_with_one_question_needs_no_part_in_its_commands(client):  # noqa: F811
     asked = {"unit": "Lab", "qtag": "Lab one"}
     got = json.dumps(tool(client, "get_question", **asked)[0])
-    assert "copy_results" in got and "--part lab-one" in got and "x is one" in got
+    assert "copy_results labs/a" in got and "--submit" in got and "x is one" in got
+    assert "--part" not in got and "one part of the lab" not in got
     assert "[check: shape]" in json.dumps(tool(client, "get_rubric", **asked)[0])
     assert "The results are not here" in json.dumps(tool(client, "get_grading_prompt", **asked)[0])
 

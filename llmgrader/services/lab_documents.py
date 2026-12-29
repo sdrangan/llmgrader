@@ -37,6 +37,9 @@ from llmgrader.services.question_refs import slugify
 
 DOCUMENTS_DIR = "unit_documents"
 DEFAULT_LEVEL = "private"
+#: <document repo="course">: its files are in the public course repository.
+COURSE = "course"
+MCP_CONFIG = "llmgrader_mcp_config.xml"
 #: Under a unit's documents in the package. No document id starts with "_".
 CHECKS_DIR = "_checks"
 
@@ -74,6 +77,16 @@ class Document:
     description: str
     student: str = "none"       # none | skeleton | full
     to: str = ""
+    repo: str = ""              # "" for the unit's own, or COURSE
+
+    @property
+    def paths(self) -> list[str]:
+        """The files it is made from. Only one in the course repository can have several."""
+        return [p.strip() for p in self.src.split(",") if p.strip()] if self.repo else [self.src]
+
+    @property
+    def name(self) -> str:
+        return ", ".join(PurePosixPath(p).name for p in self.paths)
 
     @property
     def given_path(self) -> str | None:
@@ -82,11 +95,12 @@ class Document:
 
     @property
     def kind(self) -> str | None:
-        return lab_rules.file_kind(self.src)
+        kinds = {lab_rules.file_kind(p) for p in self.paths}
+        return kinds.pop() if len(kinds) == 1 else None
 
     @property
     def package_name(self) -> str:
-        return self.id + PurePosixPath(self.src).suffix.lower()
+        return self.id + (".md" if self.repo and self.kind != "image" else PurePosixPath(self.src).suffix.lower())
 
 
 # ------------------------------------------------------------- reading the XML
@@ -102,19 +116,36 @@ def _line(elem: ET.Element) -> str:
 
 def read_documents(root: ET.Element) -> list[Document]:
     return [Document((d.get("id") or "").strip(), (d.get("src") or "").strip(),
-                     (d.get("mcp") or DEFAULT_LEVEL).strip(), _line(d),
-                     (d.get("student") or "none").strip(), (d.get("to") or "").strip())
+                     (d.get("mcp") or ("open" if d.get("repo") else DEFAULT_LEVEL)).strip(), _line(d),
+                     (d.get("student") or "none").strip(), (d.get("to") or "").strip(),
+                     (d.get("repo") or "").strip())
             for d in root.findall("documents/document")]
 
 
+def part_labels(question: ET.Element) -> list[str]:
+    """The labels of a question's own parts, or [] for one that has only one."""
+    labels = [(p.findtext("part_label") or p.get("id") or "all").strip() for p in question.findall("parts/part")]
+    return labels if len(labels) > 1 else []
+
+
+def _named_parts(elem: ET.Element) -> list[str]:
+    """The parts that a <file> or a <check> names. Empty means all of them."""
+    names = [name.strip() for name in (elem.get("part") or "").split(",")]
+    return [] if "all" in names else [name for name in names if name]
+
+
 def read_submission(question: ET.Element) -> dict | None:
-    """What a question asks to be submitted, or None for one that is typed in."""
+    """What a question asks to be submitted, or None for one that is typed in.
+
+    ``parts`` is only in a file that names the parts of the question that use it.
+    """
     elem = question.find("submission")
     if elem is None:
         return None
     return {"type": elem.get("type") or "github",
             "files": [{"id": (f.get("id") or "").strip(), "path": (f.get("path") or "").strip(),
-                       "alt": (f.get("alt") or "").strip(), "description": _line(f)}
+                       "alt": (f.get("alt") or "").strip(), "description": _line(f),
+                       **({"parts": parts} if (parts := _named_parts(f)) else {})}
                       for f in elem.findall("file")]}
 
 
@@ -126,7 +157,31 @@ def read_checks(question: ET.Element) -> dict | None:
     limit = (elem.get("time_limit") or "").strip()
     return {"src": (elem.get("src") or "").strip(), "function": (elem.get("function") or "").strip(),
             **({"time_limit": int(limit)} if limit.isdigit() else {}),
-            "items": [{"id": (c.get("id") or "").strip(), "description": _line(c)} for c in elem.findall("check")]}
+            "items": [{"id": (c.get("id") or "").strip(), "description": _line(c),
+                       **({"part": ", ".join(parts)} if (parts := _named_parts(c)) else {})}
+                      for c in elem.findall("check")]}
+
+
+def part_option(label: str) -> str:
+    """How a command of the student's tool names one part of a question."""
+    return f'--part "{label}"' if " " in label else f"--part {label}"
+
+
+def used_labels(question: ET.Element) -> list[str]:
+    """A question's parts, if a file or a check names one. Only then does --part name them."""
+    named = [*question.findall("submission/file"), *question.findall("checks/check")]
+    return part_labels(question) if any(map(_named_parts, named)) else []
+
+
+def for_part(question: dict, label: str) -> tuple[list[dict], dict | None]:
+    """``(files, checks)`` that grading one part of a loaded question needs, or "all" of it."""
+    files, checks = question["submission"]["files"], question.get("checks")
+    if label == "all":
+        return files, checks
+    if checks:
+        items = [c for c in checks["items"] if lab_rules.used_by(label, c.get("part", ""))]
+        checks = {**checks, "items": items} if items else None
+    return [f for f in files if lab_rules.used_by(label, *f.get("parts", []))], checks
 
 
 def part_id(question: ET.Element) -> str:
@@ -145,6 +200,7 @@ def lab_parts(root: ET.Element) -> list[dict]:
         checks = read_checks(question)
         used = used or bool(checks) or any(lab_rules.is_result(p) for p in submitted_paths(question))
         parts.append({"id": part_id(question), "title": (question.get("qtag") or "").strip(),
+                      **({"labels": labels} if (labels := used_labels(question)) else {}),
                       "files": [{k: v for k, v in f.items() if v} for f in submission["files"]],
                       **({"checks": checks} if checks else {})})
     return parts if used else []
@@ -212,9 +268,8 @@ def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
         if d.kind is None and d.id in graded:
             errors.append(f"{where}: '{d.src}' is not a type that can be sent to a grader. "
                           "Use an image (PNG, JPEG, GIF, WebP), Markdown, text, code or a notebook.")
-        problem = _src_problem(d.src)
-        if problem:
-            errors.append(f"{where}: {problem}")
+        errors += [f"{where}: {problem}" for problem in filter(None, map(_src_problem, d.paths))]
+        errors += [f"{where}: {problem}" for problem in _course_problems(d)]
         errors += [f"{where}: {e}" for e in _student_problems(d)]
         if d.given_path:
             other = given.setdefault(d.given_path.lower(), d.id)
@@ -234,6 +289,7 @@ def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
         check_ids = {c["id"] for c in checks["items"]} if checks else set()
         if checks:
             errors += [f"{path}: <checks>: {e}" for e in _checks_problems(checks, question)]
+        errors += [f"{path}: {e}" for e in _label_problems(question)]
         if submission and question.find("tool") is not None:
             warnings.append(f"{path}: <tool> is not needed with <submission>: the portal fetches the files.")
 
@@ -266,6 +322,57 @@ def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
     warnings += [f"/unit/documents/document[@id='{d.id}']: No question refers to it, so it is never sent."
                  for d in documents if d.id not in used and d.student == "none"]
     return errors, warnings
+
+
+def _label_problems(question: ET.Element) -> list[str]:
+    """What is wrong with the parts that files and checks name.
+
+    A part can be graded by itself, with only its own files and checks. So an item
+    cannot point to a file that its part does not use.
+    """
+    problems, labels = [], part_labels(question)
+    uses: dict[tuple[str, str], list[str]] = {}
+    for kind, elems in (("file", question.findall("submission/file")), ("check", question.findall("checks/check"))):
+        for elem in elems:
+            named, name = _named_parts(elem), f'<{kind} id="{elem.get("id")}">'
+            uses[kind, (elem.get("id") or "").strip()] = named
+            unknown = [p for p in named if p not in labels]
+            if unknown:
+                problems.append(f"{name}: part '{unknown[0]}' is not a part of this question. " + (
+                    f"Its parts are: {', '.join(labels)}. Put commas between several." if labels else
+                    "It has only one, so leave out part=."))
+            if kind == "check" and len(named) > 1:
+                problems.append(f"{name}: names {len(named)} parts. A check belongs to one part, or to all of them "
+                                "if it has no part=.")
+    files = [named for (kind, _), named in uses.items() if kind == "file"]
+    problems += [f"<submission>: no <file> is for part {label}, so it cannot be graded by itself."
+                 for label in labels if files and not any(not named or label in named for named in files)]
+    for item in question.findall("rubrics/item"):
+        part = (item.get("part") or item.findtext("part") or "").strip() or "all"
+        judged = labels if part == "all" else [part]
+        for name in _ITEM_REF_FIELDS:
+            for kind, ref in sorted(refs_in(_text(item.find(name)))):
+                named = uses.get((kind, ref))
+                missing = [p for p in judged if named and p not in named]
+                if missing:
+                    problems.append(
+                        f"rubric item '{item.get('id')}' <{name}>: <{kind} ref=\"{ref}\"/> is not there when part "
+                        f"{missing[0]} is graded by itself. Add {missing[0]} to its part=, or leave its part= out.")
+    return problems
+
+
+def _course_problems(d: Document) -> list[str]:
+    """What is wrong with a document whose files are in the course repository."""
+    if not d.repo:
+        return []
+    problems = [f"write '{p}' as '{clean}'." for p in d.paths if (clean := str(PurePosixPath(p))) != p]
+    if not d.paths:
+        problems.append("src names no file.")
+    if d.kind == "image" and len(d.paths) > 1:
+        problems.append("several files are joined into one text, so each image needs a <document> of its own.")
+    if d.student != "none":
+        problems.append(f"student=\"{d.student}\" is for your own files. This one is public already.")
+    return problems
 
 
 def _student_problems(d: Document) -> list[str]:
@@ -383,16 +490,65 @@ def repository_root(path: Path, default: Path) -> Path:
     return next((p for p in path.resolve().parents if (p / ".git").exists()), default.resolve())
 
 
-def document_source(document: Document, unit_path: Path, root: Path) -> Path:
-    problem = _src_problem(document.src)
-    if problem:
-        raise DocumentError(problem)
-    source = (unit_path.resolve().parent / document.src).resolve()
-    if not source.is_relative_to(root):
-        raise DocumentError(f"src '{document.src}' is outside the repository.")
-    if not source.is_file():
-        raise DocumentError(f"src '{document.src}' does not exist.")
-    return source
+def course_folder(unit_path: Path) -> Path:
+    """The clone of the public course repository, which the MCP config above a unit names."""
+    from llmgrader.coursemcp.materials import MaterialsError, course_clone     # it imports this module
+
+    config = next((p / MCP_CONFIG for p in Path(unit_path).resolve().parents if (p / MCP_CONFIG).is_file()), None)
+    if config is None:
+        raise DocumentError(f"repo=\"course\" needs a {MCP_CONFIG} that names the course repository, "
+                            "in <code repo=\"...\" root=\"...\">.")
+    try:
+        folder = course_clone(config)
+    except MaterialsError as exc:
+        raise DocumentError(f"repo=\"course\": {exc}") from exc
+    if folder is None:
+        raise DocumentError(f"repo=\"course\" needs <code repo=\"...\" root=\"...\"> in {config.name}, "
+                            "where root is your clone of the course repository.")
+    if not folder.is_dir():
+        raise DocumentError(f"the course repository is not at {folder}. Clone it there.")
+    return folder
+
+
+def document_files(document: Document, unit_path: Path, root: Path, course: Path | None = None) -> list[Path]:
+    """The files that a document is made from. *root* is the unit's repository, and *course*
+    the clone of the course repository, if it is not the one that the MCP config names."""
+    base = Path(unit_path).resolve().parent
+    if document.repo:
+        base = root = (course or course_folder(unit_path)).resolve()
+    files = []
+    for path in document.paths:
+        problem = _src_problem(path)
+        if problem:
+            raise DocumentError(problem)
+        source = (base / path).resolve()
+        if not source.is_relative_to(root):
+            raise DocumentError(f"src '{path}' is outside the {'course ' if document.repo else ''}repository.")
+        if not source.is_file():
+            raise DocumentError(f"src '{path}' does not exist" + (f" in {base}." if document.repo else "."))
+        files.append(source)
+    return files
+
+
+def without_front_matter(text: str) -> str:
+    """A page of a website without the settings between two lines of ``---`` at its top."""
+    return re.sub(r"\A---[ \t]*\n(?:.*\n)*?---[ \t]*(?:\n|\Z)\s*", "", text)
+
+
+def document_bytes(document: Document, files: list[Path]) -> bytes:
+    """A document as the package holds it: the file itself, or the course's pages as one text."""
+    if not document.repo or document.kind == "image":
+        return files[0].read_bytes()
+    texts = []
+    for path, file in zip(document.paths, files):
+        try:
+            text = lab_rules.read_text(path, file.read_bytes())
+        except lab_rules.RuleError as exc:
+            raise DocumentError(f"{path} {exc}.") from exc
+        if PurePosixPath(path).suffix.lower() in (".md", ".html"):
+            text = without_front_matter(text)
+        texts.append((f"[From {path}]\n\n" if len(files) > 1 else "") + text.strip())
+    return ("\n\n".join(texts) + "\n").encode("utf-8")
 
 
 def file_problems(unit_path: Path, *, default_root: Path) -> tuple[list[str], list[str]]:
@@ -407,11 +563,11 @@ def file_problems(unit_path: Path, *, default_root: Path) -> tuple[list[str], li
     graded = {d.id for d in _graded_documents(root)}
     for d in read_documents(root):
         try:
-            source = document_source(d, unit_path, repository)
-            given_bytes(d, source)
+            files = document_files(d, unit_path, repository)
+            given_bytes(d, files[0])
             if d.id not in graded:
                 continue
-            loaded = load_document(d, source)
+            loaded = load_document(d, document_bytes(d, files))
         except DocumentError as exc:
             errors.append(f"{unit_path}: /unit/documents/document[@id='{d.id}']: {exc}")
             continue
@@ -507,12 +663,13 @@ def copy_documents(unit_path: Path, unit_file: str, package: Path, *, default_ro
     sources = []
     for d in _graded_documents(root):
         try:
-            source = document_source(d, unit_path, repository)
+            files = document_files(d, unit_path, repository)
+            data = document_bytes(d, files)
         except DocumentError as exc:
             raise DocumentError(f"{unit_path}: document '{d.id}': {exc}") from exc
         folder.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, folder / d.package_name)
-        sources.append(source)
+        (folder / d.package_name).write_bytes(data)
+        sources += files
     for src, checks in _all_checks(root).items():
         try:
             source = checks_source(checks, unit_path)
@@ -529,7 +686,7 @@ def document_sources(unit_path: Path, default_root: Path) -> list[Path]:
     """The files a unit's documents are copied from: what a package version hashes."""
     repository = repository_root(Path(unit_path), default_root)
     root = ET.parse(unit_path).getroot()
-    return ([document_source(d, Path(unit_path), repository) for d in _graded_documents(root)]
+    return ([f for d in _graded_documents(root) for f in document_files(d, Path(unit_path), repository)]
             + [checks_source(c, Path(unit_path)) for c in _all_checks(root).values()])
 
 
@@ -562,19 +719,22 @@ def load_package_documents(root: ET.Element, xml_path: str, package: str) -> dic
         if not path.is_file():
             raise DocumentError(f"document '{d.id}' is not in the package. Build it with create_soln_pkg.")
         try:
-            loaded[d.id] = load_document(d, path)
+            loaded[d.id] = load_document(d, path.read_bytes())
         except DocumentError as exc:
             raise DocumentError(f"document '{d.id}': {exc}") from exc
     return loaded
 
 
-def load_document(document: Document, path: Path) -> dict:
-    """A document as a question carries it: ``text`` or ``image`` holds its content."""
-    data = path.read_bytes()
-    problem = lab_rules.file_problem(document.src, data)
+def load_document(document: Document, data: bytes) -> dict:
+    """A document as a question carries it: ``text`` or ``image`` holds its content.
+
+    *data* is what ``document_bytes`` gives, and the package holds.
+    """
+    name = document.package_name if document.repo else document.src     # its type is what counts
+    problem = lab_rules.file_problem(name, data)
     if problem:
         raise DocumentError(f"{document.src} {problem}.")
-    loaded = {"id": document.id, "name": PurePosixPath(document.src).name, "kind": document.kind,
+    loaded = {"id": document.id, "name": document.name, "kind": document.kind,
               "mcp": document.mcp, "description": document.description}
     if document.kind == "image":
         try:
@@ -582,7 +742,7 @@ def load_document(document: Document, path: Path) -> dict:
         except lab_rules.RuleError as exc:
             raise DocumentError(f"{document.src} {exc}.") from exc
     else:
-        loaded["text"] = lab_rules.read_text(document.src, data)
+        loaded["text"] = lab_rules.read_text(name, data)
         if document.student != "none":
             loaded["given"] = {"path": document.given_path, "text": _given_text(document, data)}
     return loaded

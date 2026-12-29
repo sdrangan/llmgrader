@@ -393,7 +393,7 @@ def test_a_lab_with_checks_is_published_in_parts(checked, public):
     part, = lab_rules.parse_lab(files["labs/a/lab.json"].decode()).parts
     assert (part.id, part.record, part.checks.function) == ("lab-one", "results_final/lab-one.json", "one")
     rubric = files["labs/a/RUBRIC.md"].decode()
-    assert "`llmgrader_lab copy_results labs/a`" in rubric and "`--part lab-one`" in rubric and "- `value`: x is one" in rubric
+    assert "`llmgrader_lab copy_results labs/a`" in rubric and "--part" not in rubric and "- `value`: x is one" in rubric
 
 
 @pytest.mark.parametrize("name, old, new, says", [
