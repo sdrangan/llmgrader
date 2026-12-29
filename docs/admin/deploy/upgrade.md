@@ -11,7 +11,7 @@ A portal runs the LLM Grader release named in one line of its portal repo's
 `requirements.txt`:
 
 ```
-llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.8.0
+llmgrader[serve] @ git+https://github.com/sdrangan/llmgrader@v0.9.0
 ```
 
 Upgrading is changing that tag. Nothing else in the portal repo changes, and
