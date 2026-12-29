@@ -108,12 +108,17 @@ slides students' assistants open. Each term's rubrics come out sharper than they
 
 ## In use
 
-LLM Grader is piloted in
-[**Introduction to Hardware Design**](https://sdrangan.github.io/hwdesign/docs/),
-an MS course at NYU for students with no prior hardware background: homework on
-the portal all term, the course MCP for study, and a handwritten final of 26
-exams graded and reviewed this way (Fall 2026). It is also part of the course's
-[AI-driven project workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html).
+The [live portal](https://llmgrader-e6o7.onrender.com/) has graded **more than 10,000
+answers**.
+
+- [**Introduction to Hardware Design**](https://sdrangan.github.io/hwdesign/docs/), an MS
+  course at NYU for students with no prior hardware background, has used LLM Grader for two
+  semesters. In Fall 2026 that meant homework on the portal all term, the course MCP for
+  study, and a handwritten final of 26 exams graded and reviewed this way. It is also part
+  of the course's
+  [AI-driven project workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html).
+- [**Introduction to Wireless Communications**](https://sdrangan.github.io/introwireless/docs/),
+  a graduate course at NYU, will use it in Spring 2027.
 
 ## Start here
 

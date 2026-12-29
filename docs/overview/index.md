@@ -88,9 +88,10 @@ per problem per student, plus under a cent to sort its pages. Writing and
 checking course content costs nothing. The portal is a small Python app; one
 modest cloud server runs a course.
 
-**What is established, and what is new.** LLM Grader is piloted in
+**What is established, and what is new.** LLM Grader has been used
+for two semesters in
 [Introduction to Hardware Design](https://sdrangan.github.io/hwdesign/docs/),
-an MS course at NYU (Fall 2026).
+an MS course at NYU, and has graded more than 10,000 answers. The table is for Fall 2026.
 
 | Feature | Status |
 | --- | --- |
