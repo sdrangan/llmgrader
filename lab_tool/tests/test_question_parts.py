@@ -1,6 +1,7 @@
 """A lab that is one question with several parts: `labels` in lab.json."""
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -29,6 +30,7 @@ def kde(checks):
     checks.that("n-points", len(v["X"]) == 5, f"there are {len(v['X'])} points, not 5")
     checks.that("best", 0.1 < v["best"] < 0.5, f"the best width is {v['best']}")
 '''
+SHOWN = str(Path("labs/kde"))       # as the tool prints it: Windows has backslashes
 WRONG_2 = CODE.replace("best = 0.2", "best = 9")
 
 
@@ -46,7 +48,7 @@ def lab(world):  # noqa: F811
 
 def test_start_says_how_to_check_part_1(world, lab, capsys):  # noqa: F811
     assert main(["start", "../course/labs/kde"]) == 0
-    assert "llmgrader_lab check labs/kde --part 1" in capsys.readouterr().out
+    assert f"llmgrader_lab check {SHOWN} --part 1" in capsys.readouterr().out
 
 
 def test_the_whole_lab_is_grouped_by_part(lab, capsys):
@@ -68,7 +70,7 @@ def test_one_part_shows_only_its_checks_and_one_record_has_all(lab, capsys):
     out = capsys.readouterr().out
     assert "n-points" in out and "names" in out and "scatter.png" in out and "Every check of part 1 passed" in out
     assert "best" not in out and "width.png" not in out
-    assert "copy_results labs/kde --part 1" in out and "check labs/kde --part 1 --submit" in out
+    assert f"copy_results {SHOWN} --part 1" in out and f"check {SHOWN} --part 1 --submit" in out
     assert passed(lab, "kde") == {"best": False, "n-points": True, "names": True}
     assert (lab / "ran.txt").read_text() == "once ", "one run covers every part"
     assert [p.name for p in (lab / "results").glob("*.json")] == ["kde.json"]
@@ -85,7 +87,7 @@ def test_copy_results_copies_the_whole_run_and_speaks_of_the_part(lab, capsys):
     assert main(["copy_results", "labs/kde", "--part", "1"]) == 0
     out = capsys.readouterr().out
     assert "One record covers every part" in out and "Some checks failed" not in out
-    assert "check labs/kde --part 1 --submit" in out
+    assert f"check {SHOWN} --part 1 --submit" in out
     assert {p.name for p in (lab / "results_final").iterdir()} == {"kde.json", "scatter.png", "width.png"}
     main(["copy_results", "labs/kde"])
     assert "Some checks failed in this run: best." in capsys.readouterr().out
@@ -142,7 +144,7 @@ def test_a_label_with_a_space_is_quoted(lab, capsys):
     text = json.dumps(LAB).replace('"1"', '"Task A"')
     (lab / "lab.json").write_text(text)
     assert main(["check", "labs/kde", "--part", "task a"]) == 0
-    assert 'copy_results labs/kde --part "Task A"' in capsys.readouterr().out
+    assert f'copy_results {SHOWN} --part "Task A"' in capsys.readouterr().out
 
 
 def test_code_that_stops_in_part_2_passes_part_1(lab):
