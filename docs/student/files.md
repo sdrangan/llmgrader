@@ -32,6 +32,11 @@ that the question needs are taken out and sent. The zip can't have a password.
 Push your folder to a **public** repository, and paste the link to the folder. See
 [Doing a Lab](./lab.md).
 
+## A private repository on GitHub
+
+Choose **Private GitHub**, and paste the link. The portal needs a token to read the repository,
+which you make once: see [Private Repositories](./private.md).
+
 ## Good to know
 
 - **After you change a file, choose the folder again,** or make the zip again and choose it.
@@ -45,6 +50,11 @@ Push your folder to a **public** repository, and paste the link to the folder. S
   submit. The page then also sends what the checks found, and any file of your own that your
   code imports. `llmgrader_lab check <folder> --submit` tells you whether everything is ready.
 
-**What happens to your files:** the portal passes them to the AI model that grades them, and
-does not keep them. It keeps their names, sizes and fingerprints (hashes), along with your
-grade and feedback. The feedback can quote a line of your work.
+**What happens to your files:** the portal passes them to the AI model that grades them. It does
+not keep those that you upload, or those from a private repository: only their names, sizes and
+fingerprints (hashes), along with your grade and feedback. The feedback can quote a line of your
+work.
+
+**If you submit on Gradescope,** the files of your last upload to each question go into the
+[download](./dashboard.md), so that a person can look at them. Your own browser keeps them for that. If you
+download from another browser, or after clearing its data, the page says that they are missing.

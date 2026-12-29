@@ -208,3 +208,26 @@ def test_the_flag_check_would_catch_a_made_up_flag():
     assert "--max-calls" in _help("llmgrader_test", "run")
     assert "--max-calls" not in _help("llmgrader_test", "check")
     assert _invocations("run `llmgrader_validate --strict` then") == [("llmgrader_validate", " --strict")]
+
+
+# ------------------------------------------------------------ the examples
+
+EXAMPLES = sorted((shipped_skills_dir() / "llmgrader-course-authoring/examples").glob("*.xml"))
+
+
+@pytest.mark.parametrize("path", EXAMPLES, ids=[p.name for p in EXAMPLES])
+def test_every_example_validates(path):
+    from llmgrader.services.authoring_check import check_unit
+    errors = [e for e in check_unit(path).errors if "image '" not in e]     # an example has no course around it
+    assert not errors, errors
+
+
+def test_the_examples_cover_the_response_types_and_the_sources():
+    from xml.etree import ElementTree as ET
+    from llmgrader.services.lab_documents import read_submission
+    from llmgrader.services.lab_rules import SOURCES
+    questions = [q for p in EXAMPLES for q in ET.parse(p).getroot().findall("question")]
+    files = [read_submission(q)["sources"] for q in questions if q.find("submission") is not None]
+    assert set(SOURCES) in map(set, files) and len(files) >= 3
+    assert any(q.findtext("tool") == "web_search" for q in questions)
+    assert any(q.find("submission") is None and q.find("tool") is None for q in questions)

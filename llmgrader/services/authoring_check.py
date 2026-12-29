@@ -124,7 +124,8 @@ def check_unit(unit_path: Path, *, config_path: Path | None = None) -> Report:
     )
     label = str(unit_path)
     report.errors += [e.replace("<unit_xml>", label) for e in result["errors"]]
-    report.warnings += [w.replace("<unit_xml>", label) for w in result["warnings"]]
+    for w in result["warnings"]:
+        (report.errors if lab_documents.FILES_AND_TOOL in w else report.warnings).append(w.replace("<unit_xml>", label))
     if result["errors"] and any("Failed to parse XML" in e for e in result["errors"]):
         return report
 
@@ -203,7 +204,8 @@ def check_config(config_path: Path) -> Report:
         if source.is_file():
             unit = check_unit(source, config_path=config_path)
             # Schema and semantic errors are already in the config's own list.
-            report.errors += [e for e in unit.errors if "image '" in e and e not in report.errors]
+            report.errors += [e for e in unit.errors if ("image '" in e or lab_documents.FILES_AND_TOOL in e)
+                              and e not in report.errors]
             report.warnings += [w for w in unit.warnings if "not listed under" not in w]
     return report
 

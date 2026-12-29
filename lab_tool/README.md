@@ -42,6 +42,10 @@ Some labs let you upload your folder, or a zip of it, instead of a link. Then yo
 `check` looks only at the files, and says what to choose on the portal. If your folder is on GitHub, it gives you
 the link. Add `--upload` to upload the folder anyway.
 
+Some labs also take a link to a private repository. The portal then needs a token for it, which you make once:
+[Private Repositories](https://sdrangan.github.io/llmgrader/docs/student/private.html). This tool never asks for the
+token.
+
 ## A lab with checks
 
 Some labs come in parts, with checks that run your code. Your code writes its plots to `results/`. Run the

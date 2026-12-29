@@ -10,9 +10,11 @@ has_children: false
 ## What a lab is
 
 A **lab** is work that students do on their own computer, or on a lab machine, and not in
-the portal's answer box. They write code, run it, and save plots and results. Then they
-push the folder to GitHub and give the portal **one link**. The portal reads the files
-from GitHub, and a model grades them on your rubric, like any other question.
+the portal's answer box. They write code, run it, and save plots and results in a folder. Then they
+give the portal **one link** to the folder on GitHub, or upload it. The portal reads the files,
+and a model grades them on your rubric, like any other question. You choose
+[which ways to allow](./labformat.md#where-the-files-come-from). The example on this page uses a public
+GitHub repository.
 
 Use one when the answer is too big for a box:
 
@@ -65,7 +67,7 @@ mycourse/                      public
     lab.json                   the files to submit, for the student's tool
 ```
 
-**3. The student's own public repository** is where they work, and what the portal reads:
+**3. The student's own repository** is where they work, and what the portal reads:
 
 ```
 mycourse-works/                public, one for each student
@@ -76,8 +78,10 @@ mycourse-works/                public, one for each student
     results_final/             the run they chose to submit
 ```
 
-The portal has no GitHub account, so students' repositories must be **public**. Tell them
-so, along with your rules on sharing work.
+In this example, students' repositories must be **public**. Tell them so, along with your rules on
+sharing work. If you don't want their work to be public, allow `folder` and `zip`, or
+`private-github`: see [Where the files come from](./labformat.md#where-the-files-come-from). With an
+upload, a student needs no repository at all.
 
 ## The KDE lab, step by step
 
@@ -254,18 +258,21 @@ The grader sees which checks passed, as evidence. In the rubric, you say which f
 > Split the KDE lab into three parts, and write checks that tell students early
 > when their points or their kernel are wrong.
 
+> Let students upload the KDE lab as a folder or a zip, as well as from GitHub.
+
 > Write three example submissions for the KDE lab, each with one mistake, and
 > say what each should score.
 
 > Publish the KDE lab to the course's public repository.
 
 Give the agent your own working solution and the plots it makes. It proposes the
-parts, the files to submit and the rubric before it writes anything.
+parts, the files to submit, where they may come from and the rubric before it writes anything. It
+never changes where the files of an existing question come from unless you ask.
 
 ## Where it stops for you
 
 1. **Before writing any file.** It proposes the parts and points, the files that
-   students submit, what they start from, what each check looks for, the reference
+   students submit and where they may come from, what they start from, what each check looks for, the reference
    documents and who may see each, and the rubric.
 2. **After writing the lab.** It shows the lab, its rubric and the students'
    starting files, and what `llmgrader_validate` reports.
@@ -297,6 +304,10 @@ reference documents, starting files, and how to write a rubric item that grades 
 way every time.
 
 ## Testing the lab
+
+**Try it once yourself.** Before class, sign in to the portal as an admin, open the question, and
+choose the folder of your own solution. You need no repository for this, even if the lab takes only
+GitHub links. It costs one grade. See [Trying it yourself](./labformat.md#trying-it-yourself).
 
 Make a few example submissions, each a folder laid out as a student's would be,
 with one mistake in each. A test case names the folder:
@@ -361,7 +372,7 @@ submission.
 
 **Students can use a small tool,** `llmgrader-lab`. `llmgrader_lab start` copies the
 lab into their repository, and `llmgrader_lab check` says what is missing and prints
-the link to paste. List `llmgrader-lab>=0.3` in your course's `requirements.txt`, so that
+the link to paste. List `llmgrader-lab>=0.5` in your course's `requirements.txt`, so that
 nobody has to install it separately. `RUBRIC.md` and the course MCP give students
 these commands with the lab's own folder in them.
 

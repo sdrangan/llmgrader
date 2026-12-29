@@ -1968,7 +1968,7 @@ async function gradeCurrentQuestion(allowMissing = false) {
         const solutionImages = sessionData.solution_images || [];
         const question = currentUnitItems[qtag];
         const files = question?.submission
-            ? await FileSubmission.collect(gradedUnit, qtag, question, selectedPart) : null;
+            ? await FileSubmission.collect(gradedUnit, qtag, question, selectedPart, studentSolution) : null;
         const fields = {
             unit: gradedUnit,
             qtag: qtag,
@@ -1983,6 +1983,7 @@ async function gradeCurrentQuestion(allowMissing = false) {
             allow_missing: allowMissing
         };
         if (files) fields.source = files.source;
+        if (files?.github_token) fields.github_token = files.github_token;
         let body = null;
         if (files?.paths) {
             // An upload: the fields and the paths as JSON, then the files in the same order.
@@ -2104,6 +2105,9 @@ async function gradeCurrentQuestion(allowMissing = false) {
                 required: currentUnitItems[qtag]?.required !== false,
                 partial_credit: currentUnitItems[qtag]?.partial_credit === true
             });
+
+            // Not waited for: the grade does not depend on it.
+            if (question?.submission) GradedFiles.keep(gradedUnit, qtag, statusData.submitted, files);
 
             // Save grading results per part
             const partToSave = selectedPart === "all" ? "all" : selectedPart;

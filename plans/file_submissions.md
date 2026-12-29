@@ -1,6 +1,7 @@
 # Plan: file submissions from GitHub or the student's computer
 
-**Status: step 1 is built (2026-12-29); steps 2 to 4 are not.** Sundeep agreed to all four
+**Status: all four steps are built (2026-12-29). Step 1 is merged.** One thing is not confirmed: that a
+real fine-grained token works, which needs one from Sundeep. Sundeep agreed to all four
 decisions on 2026-12-29, as recommended. It extends `lab_documents.md` and
 `lab_checks.md`. The request it answers is at the end, word for word.
 
@@ -225,6 +226,10 @@ would look missing. The test needs a small private repository and a token from S
 fails, GitHub's documented contents API is the way, and that is a third host (decision 4). Its
 limit on requests is then per student, and not shared by the class.
 
+**As built,** both are in place, since no token was there to try. The raw host is asked first. When it
+answers 404, the contents API is asked too, and the first of the two to give a file is used from then on.
+So a student's token goes to `api.github.com` only if the raw host refuses it, or a file is missing.
+
 ## The student's tool (`llmgrader-lab` 0.4)
 
 - `lab.json` gains `"sources"`. The format number stays: I checked that 0.3 ignores the new key.
@@ -270,6 +275,9 @@ hashes, so a person could not see the work.
 browser (IndexedDB), and add them to the zip under `files/<question>/`. The signed
 `results.json` already has their hashes, so a reviewer can tell whether they are the graded ones.
 The autograder does not change.
+
+**As built,** a private repository has only its link in the download, which a reviewer cannot open without
+access. The portal does not send its files back to the browser.
 
 ## Steps
 

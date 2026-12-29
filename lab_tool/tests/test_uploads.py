@@ -77,6 +77,25 @@ def test_a_private_repository_can_be_uploaded_instead(world, monkeypatch, capsys
     assert "--upload" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("sources, public, says", [
+    (("private-github",), False, "The repository is private"), (("private-github",), True, "anyone can read your work"),
+    (("private-github",), None, "can be private"), (("github", "private-github"), False, "The repository is private")])
+def test_a_private_repository_that_the_lab_allows(world, monkeypatch, capsys, sources, public, says):  # noqa: F811
+    allow(world, *sources)
+    finish(world)
+    monkeypatch.setattr(cli, "is_public", lambda url: public)
+    assert main(["check", "labs/kde"]) == 0
+    out = capsys.readouterr().out
+    assert says in out and "choose Private GitHub" in out and "token" in out and "Paste this link" in out
+
+
+def test_a_public_one_needs_no_token_where_both_are_allowed(world, capsys):  # noqa: F811
+    allow(world, "github", "private-github")
+    finish(world)
+    assert main(["check", "labs/kde"]) == 0
+    assert "token" not in capsys.readouterr().out
+
+
 def test_a_lab_for_github_takes_no_upload(world, capsys):  # noqa: F811
     finish(world)
     assert main(["check", "labs/kde", "--upload"]) == 2

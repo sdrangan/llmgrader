@@ -642,7 +642,7 @@ its tests run on three systems, since only GitHub tells capitals apart. `check` 
 names with git's index, and not only the disk. Its commands for a lab are written once, in
 `lab_documents.student_commands`, for `RUBRIC.md` and `get_question`.
 
-**Uploads** (`plans/file_submissions.md`). `<submission sources="folder, zip, github">`; without
+**Uploads** (`plans/file_submissions.md`). `<submission sources="folder, zip, github, private-github">`; without
 it, `github`. `static/js/file-submission.js` takes the files out of a folder or a zip, so the
 portal never opens a zip, and posts a multipart form to the same `/grade/jobs`. `start_grade_job`
 checks the source (the question's, or any for an admin) and every path (`check_paths`) before a job
@@ -652,6 +652,22 @@ and text are never kept:** not in a file, not in the job after it starts, and no
 which is built again from `Submission.without_contents()`. A signed-in admin's file submission has
 `is_test = 1`, which Analytics leaves out (`NOT_A_TEST`). A message that says what to do next takes
 its ending from `_then(source)`: never write "push" into one.
+
+**Private repositories.** The student's tokens are in `localStorage` (`static/js/github-tokens.js`), one
+for each repository, and match on the whole `owner/repo` only, in the browser and again in
+`lab_submission.token_for`. A token arrives as `github_token`, only with the source `private-github`, and
+leaves the job before anything else runs. **It is never in a message, a log, a prompt, a row or a file,**
+so every error about one is a fixed text. `_token_headers` gives it to three hosts and refuses all others.
+A request with a token neither reads nor fills the file cache. The raw host is asked first, and the contents
+API only when that gives a 404: it is not known here whether raw takes fine-grained tokens. `Submission.private`
+decides whether file text stays out of `raw_prompt`.
+
+**Uploads in the Gradescope download.** `static/js/graded-files.js` keeps the last graded upload of each
+question in IndexedDB, with the answer that names its hashes; `dashboard.js` adds it to the zip as
+`files/<qtag>/` only while that is still the saved answer. `gradetests._uploaded_files` mirrors it.
+
+**A file list with `web_search`** is a warning in `unit_problems`, so that a portal loads the unit, and an
+error in `authoring_check`.
 
 **Parts and checks** (`plans/lab_checks.md`) are in the tool: `runner.py` runs the author's
 checks and the student's code in one new process, and imports nothing but the standard library,

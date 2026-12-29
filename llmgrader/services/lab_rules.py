@@ -27,10 +27,13 @@ MAX_TOTAL_BYTES = 20_000_000
 #: What a file may add to the prompt, after a notebook loses its outputs.
 MAX_TEXT_CHARS = 100_000
 
-#: Where the files may come from: a public repository, or the student's own computer.
+#: Where the files may come from: a public repository, a private one that is read with
+#: the student's token, or the student's own computer.
 GITHUB = "github"
+PRIVATE_GITHUB = "private-github"
 UPLOADS = ("folder", "zip")
-SOURCES = (GITHUB, *UPLOADS)
+LINKS = (GITHUB, PRIVATE_GITHUB)
+SOURCES = (*LINKS, *UPLOADS)
 
 IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 TEXT_EXTENSIONS = frozenset("""
@@ -116,6 +119,11 @@ class Lab:
     def uploads(self) -> bool:
         """Whether a student may upload the files."""
         return any(s in self.sources for s in UPLOADS)
+
+    @property
+    def links(self) -> bool:
+        """Whether a student may give a link to GitHub."""
+        return any(s in self.sources for s in LINKS)
 
 
 def used_by(label: str, *labels: str) -> bool:

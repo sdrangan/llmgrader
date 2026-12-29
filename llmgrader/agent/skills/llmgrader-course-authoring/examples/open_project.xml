@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- An open project: the files cannot be named in advance, so the model browses a
+     public link.  OpenAI models only, it cannot see plots, and no fixed version is graded.
+     Never put <tool>web_search</tool> and <submission> in one question. -->
+
+<unit id="open_project" title="Open project" version="1.0">
+    <question qtag="Project proposal" preferred_model="complex">
+        <question_text><![CDATA[
+        <p>Propose a project that uses a sensor to control something. Put the proposal in a public GitHub repository, in files of your choice. In your answer, give the link, and say in a few sentences where to find each of these:</p>
+        <ul>
+            <li>The goal, with a number that says when it is met</li>
+            <li>The parts of the system, and what passes between them</li>
+        </ul>
+        ]]></question_text>
+        <solution><![CDATA[
+        <p>Proposals differ. A good one has a goal that can be measured, such as "holds the level within 1 cm", and names each part of the system with its inputs and outputs.</p>
+        ]]></solution>
+        <partial_credit>true</partial_credit>
+        <required>false</required>
+        <parts>
+            <part><part_label>all</part_label><points>4</points></part>
+        </parts>
+        <tool>web_search</tool>
+        <rubrics>
+            <item id="goal" point_adjustment="+2">
+                <display_text>The goal has a number that can be measured</display_text>
+                <condition>The repository states a goal with a measurable target. 1 point for a goal with no number.</condition>
+            </item>
+            <item id="system" point_adjustment="+2">
+                <display_text>Each part of the system has inputs and outputs</display_text>
+                <condition>The repository names the parts and what passes between them. 1 point if the parts are named but not connected.</condition>
+            </item>
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+        <grading_notes><![CDATA[
+        Open the repository, and quote the file that each score rests on. If it cannot be opened, say so and give no points for what could not be read.
+        ]]></grading_notes>
+    </question>
+</unit>

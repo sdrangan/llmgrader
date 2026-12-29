@@ -25,7 +25,7 @@ from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FAL
 from llmgrader.services.grader import GRADE_STAGES, preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
 from llmgrader.services.lab_documents import for_part
-from llmgrader.services.lab_rules import GITHUB, MAX_TOTAL_BYTES, SOURCES, UPLOADS, RuleError, parse_link
+from llmgrader.services.lab_rules import GITHUB, PRIVATE_GITHUB, MAX_TOTAL_BYTES, SOURCES, UPLOADS, RuleError, parse_link
 from llmgrader.services import lab_submission
 from llmgrader.services.pkg_assets import is_servable
 from llmgrader.services.question_refs import QuestionRefError, QuestionRefs
@@ -99,6 +99,8 @@ PUBLIC_QUESTION_MAX_AGE_S = 300
 
 #: An upload's files, and room for the form around them and what the checks found.
 MAX_UPLOAD_BYTES = MAX_TOTAL_BYTES + 2_000_000
+#: Tests of a GitHub token that may run at once.
+MAX_TOKEN_TESTS = 10
 
 
 def read_grade_request() -> tuple[dict, dict[str, bytes] | None]:
@@ -158,6 +160,8 @@ class APIController:
         # start two jobs at once, so a double-click or an impatient retry does
         # not pay for two gradings -- and drops the one that never did.
         self.active_job_by_session = {}
+        # Tests of a GitHub token: {id: (when, state, message)}, and never the token.
+        self.token_tests = {}
 
     @classmethod
     def grade_job_session_key(cls, session_id) -> str:
@@ -618,10 +622,12 @@ class APIController:
         allowed = question["submission"]["sources"]
         if source in allowed or self.is_admin_request():
             return None
-        names = {"github": "a link to GitHub", "folder": "a folder", "zip": "a zip file"}
+        names = {"github": "a link to a public repository", "private-github": "a link to a private repository",
+                 "folder": "a folder", "zip": "a zip file"}
         return f"This question does not take {names[source]}. It takes {' or '.join(names[s] for s in allowed)}."
 
-    def fetch_lab_files(self, job_id: str, job: dict, uploaded: dict[str, bytes] | None = None):
+    def fetch_lab_files(self, job_id: str, job: dict, uploaded: dict[str, bytes] | None = None,
+                        github_token: str | None = None):
         """A lab's files, or None if the job was stopped here, before any paid call.
 
         On the job's own thread: the portal has one worker, and a request that
@@ -634,7 +640,7 @@ class APIController:
                 submission = lab_submission.read_upload(uploaded, files, checks, job["source"])
                 job["student_soln"] = submission.answer()
             else:
-                submission = lab_submission.fetch(job["student_soln"], files, checks)
+                submission = lab_submission.fetch(job["student_soln"], files, checks, github_token)
         except lab_submission.SubmissionError as exc:
             self.stop_grade_job(job_id, "error", str(exc), error=str(exc))
             return None
@@ -650,8 +656,9 @@ class APIController:
     def run_grade_job(self, job_id: str) -> None:
         with self.grade_job_lock:
             job = self.grade_jobs.get(job_id)
-            # The job is kept for an hour after it ends, and an upload is not.
+            # The job is kept for an hour after it ends. An upload and a token are not.
             uploaded = job.pop("uploaded", None) if job else None
+            github_token = job.pop("github_token", None) if job else None
             if not job or job["status"] != "queued":
                 return
             job["status"] = "running"
@@ -670,8 +677,8 @@ class APIController:
         try:
             if job["question_dict"].get("submission"):
                 self.note_grade_progress(job_id, progress=("files", 0))
-                lab["submission"] = self.fetch_lab_files(job_id, job, uploaded)
-                uploaded = None
+                lab["submission"] = self.fetch_lab_files(job_id, job, uploaded, github_token)
+                uploaded = github_token = None
                 lab["is_test"] = job["is_test"]
                 self.note_grade_progress(job_id, progress=None)
                 with self.grade_job_lock:
@@ -1091,6 +1098,47 @@ class APIController:
                 "grading_notes": q.get("grading_notes", ""),
             })
 
+        @bp.post("/api/github-tokens/test")
+        def start_token_test():
+            """Whether a student's token can read their repository.  On a thread, since no
+            request may wait for GitHub."""
+            data = request.get_json(silent=True)
+            data = data if isinstance(data, dict) else {}
+            repository = str(data.get("repository") or "")
+            try:
+                token = lab_submission.check_token(repository, data)
+            except lab_submission.SubmissionError as exc:
+                return jsonify({"error": str(exc)}), 400
+            with self.grade_job_lock:
+                now = time.time()
+                self.token_tests = {k: v for k, v in self.token_tests.items() if now - v[0] < 300}
+                if sum(state == "running" for _, state, _ in self.token_tests.values()) >= MAX_TOKEN_TESTS:
+                    return jsonify({"error": "Many tokens are being tested. Try again in a minute."}), 429
+                test_id = secrets.token_hex(12)
+                self.token_tests[test_id] = (now, "running", "")
+
+            def run():
+                try:
+                    lab_submission.try_token(repository, token)
+                    outcome = "ok", f"The token can read {repository}."
+                except lab_submission.SubmissionError as exc:
+                    outcome = "failed", str(exc)
+                except Exception:
+                    outcome = "failed", "The test did not finish. Try again."
+                with self.grade_job_lock:
+                    self.token_tests[test_id] = (time.time(), *outcome)
+
+            threading.Thread(target=run, daemon=True).start()
+            return jsonify({"test_id": test_id}), 202
+
+        @bp.get("/api/github-tokens/test/<test_id>")
+        def token_test_status(test_id):
+            with self.grade_job_lock:
+                found = self.token_tests.get(test_id)
+            if not found:
+                return jsonify({"error": "That test is not known. Try again."}), 404
+            return jsonify({"status": found[1], "message": found[2]})
+
         @bp.get("/api/models")
         def list_models():
             """The supported model slate, ordered simple -> standard -> complex.
@@ -1163,7 +1211,7 @@ class APIController:
             qdata = u[qtag]
             tools = qdata.get("tools", [])
             fetch_seconds = 0.0
-            source, is_test = None, False
+            source, is_test, github_token = None, False, None
             if qdata.get("submission"):
                 source = data.get("source", GITHUB)
                 problem = self.source_problem(qdata, source, uploaded is not None)
@@ -1172,6 +1220,8 @@ class APIController:
                 try:
                     if uploaded is None:
                         parse_link(str(student_soln))
+                        if source == PRIVATE_GITHUB:
+                            github_token = lab_submission.token_for(student_soln, data.get("github_token"))
                         fetch_seconds = lab_submission.FETCH_SECONDS
                     else:
                         lab_submission.check_paths(list(uploaded), qdata)
@@ -1186,6 +1236,10 @@ class APIController:
                 is_test = bool(user and user["is_admin"])
             elif uploaded is not None:
                 return jsonify({"error": "This question does not take files."}), 400
+            if data.get("github_token") is not None and github_token is None:
+                # The page sends one only for a private repository, so this is some other program's mistake.
+                return jsonify({"error": "A GitHub token was sent for a request that does not use one. "
+                                         "Nothing was graded."}), 400
 
             # An explicitly chosen model always wins; preferred_model only sets
             # the default for a client that sent none.
@@ -1229,6 +1283,7 @@ class APIController:
                     "student_soln": student_soln,
                     "source": source,
                     "uploaded": uploaded,
+                    "github_token": github_token,
                     "is_test": is_test,
                     "question_dict": qdata,
                     "model": model,

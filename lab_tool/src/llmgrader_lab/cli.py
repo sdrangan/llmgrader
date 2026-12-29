@@ -19,6 +19,11 @@ OWNED = (LAB_FILE, "RUBRIC.md")
 SKIP = {RESULTS, "__pycache__", ".ipynb_checkpoints", ".git", ".DS_Store"}
 
 
+#: What a private repository needs on the portal.
+PRIVATE_NEXT = ("On the portal, choose Private GitHub. It needs a token for this repository, saved once in "
+                "File > Preferences: " + "https://sdrangan.github.io/llmgrader/docs/student/private.html")
+
+
 class Stop(Exception):
     """End with this message."""
 
@@ -59,7 +64,7 @@ def by_git(folder: Path, lab: Lab) -> bool:
     """Whether the work is submitted as a link to GitHub, and not uploaded.
 
     Where a lab takes both, a folder in a repository on GitHub means a link."""
-    if rules.GITHUB not in lab.sources:
+    if not lab.links:
         return False
     if not lab.uploads:
         return True
@@ -198,7 +203,7 @@ def key(path: str) -> str:
     return unicodedata.normalize("NFC", path).casefold()
 
 
-def check_git(folder: Path, found: list[str], uploads: bool = False) -> tuple[list[tuple[bool | None, str]], str | None]:
+def check_git(folder: Path, found: list[str], lab: Lab) -> tuple[list[tuple[bool | None, str]], str | None]:
     """What to print for the repository, and the link to paste if there is one."""
     root = top(folder)
     if root is None:
@@ -260,11 +265,18 @@ def check_git(folder: Path, found: list[str], uploads: bool = False) -> tuple[li
             out.append((False, "Your latest commits are not on GitHub. Run: git push"))
 
     public = is_public(link.repo_url)
-    out.append((public, {
-        True: "The repository is public",
-        False: f"{link.repo_url} is private, or does not exist. The portal cannot read it. Make it public in "
-               "Settings, under Danger Zone" + (". Or upload your folder: run this again with --upload" if uploads else ""),
-        None: "Could not tell whether the repository is public"}[public]))
+    if rules.PRIVATE_GITHUB in lab.sources and (not public or rules.GITHUB not in lab.sources):
+        # Git reached it, or a line above says that it could not.
+        out.append((True, {True: "The repository is public, so anyone can read your work. This lab also works with a private one",
+                           False: "The repository is private",
+                           None: "The repository can be private"}[public] + f". {PRIVATE_NEXT}"))
+    else:
+        out.append((public, {
+            True: "The repository is public",
+            False: f"{link.repo_url} is private, or does not exist. The portal cannot read it. Make it public in "
+                   "Settings, under Danger Zone"
+                   + (". Or upload your folder: run this again with --upload" if lab.uploads else ""),
+            None: "Could not tell whether the repository is public"}[public]))
     return out, rules.folder_link(link, branch, rel_folder)
 
 
@@ -425,7 +437,7 @@ def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], who
     results = [check_results(folder, lab, n, p, label) for n, p in checked]
     found += [p.record for _, p in checked if exact(folder, p.record)]
     upload = upload or not by_git(folder, lab)
-    repo, link = ([], None) if upload else check_git(folder, found, lab.uploads)
+    repo, link = ([], None) if upload else check_git(folder, found, lab)
     print(lab.title)
     for heading, rows in (("Files", files), ("Results", results), ("Repository", repo)):
         if rows:
