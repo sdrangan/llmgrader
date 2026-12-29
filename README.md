@@ -4,7 +4,8 @@ nav_exclude: true
 
 # LLM Grader
 
-LLM Grader is an open-source autograding engine for engineering courses.  It is
+LLM Grader is an autograding engine for engineering courses, free for
+[non-commercial teaching and research](LICENSE).  It is
 built for the assignments traditional autograders cannot handle: multi-step
 derivations, design tradeoffs, approximations, and open-ended justification.
 

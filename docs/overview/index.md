@@ -103,4 +103,5 @@ an MS course at NYU, and has graded more than 10,000 answers. The table is for F
 | Grading scanned paper exams | Run once, on a final of 26 exams |
 | Returning exam feedback through Gradescope | Run once, on that final; the upload is newly automated |
 
-Open source, on [GitHub](https://github.com/sdrangan/llmgrader).
+The code is on [GitHub](https://github.com/sdrangan/llmgrader), free for
+[non-commercial teaching and research](https://github.com/sdrangan/llmgrader/blob/main/LICENSE).
