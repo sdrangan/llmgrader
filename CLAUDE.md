@@ -102,6 +102,11 @@ Portals run an **installed** package with `gunicorn
 here and is missing from every portal. Record what a release asks of portals
 and courses under "Upgrading" in `CHANGELOG.md`.
 
+**A push to `main` that passes CI ships** (`docs/developer/shipping.md`): the maintainer's
+portal redeploys from `main`, and the lab tool goes to PyPI if its version is new. So raise
+the lab tool's version in the change itself, and never make a separate release pull request
+or ask for a tag. Tags are only for other people's portals.
+
 ### Grading flow
 
 ```
@@ -632,7 +637,7 @@ prompt is unchanged, byte for byte.
 `services/lab_rules.py` is a copy of `lab_tool/src/llmgrader_lab/rules.py`, so
 that the portal and the student's tool agree; edit the latter and copy it. A test
 holds them equal. The tool goes to PyPI as `llmgrader-lab` from
-`.github/workflows/lab-tool.yml` on a `lab-tool-v*` tag (`docs/developer/labtool.md`);
+`.github/workflows/lab-tool.yml` when a push to `main` has a new version (`docs/developer/labtool.md`);
 its tests run on three systems, since only GitHub tells capitals apart. `check` compares
 names with git's index, and not only the disk. Its commands for a lab are written once, in
 `lab_documents.student_commands`, for `RUBRIC.md` and `get_question`.

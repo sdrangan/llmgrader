@@ -48,3 +48,21 @@ jobs:
       - name: Check the installed package
         working-directory: ${{ runner.temp }}
         run: venv/bin/python -I "$GITHUB_WORKSPACE/tests/packaging/check_installed.py" --checkout "$GITHUB_WORKSPACE"
+
+  # Ship it: a push to main that passes redeploys the portal, whose
+  # requirements.txt installs llmgrader@main.  See docs/developer/shipping.md.
+  deploy-portal:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [unit-tests, installed-package]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Ask Render to deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::RENDER_DEPLOY_HOOK is not set, so the portal was not deployed"
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 30 -o /dev/null -X POST "$HOOK"

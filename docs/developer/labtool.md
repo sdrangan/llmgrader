@@ -32,7 +32,7 @@ Windows and Macs ignore capitals in file names, and GitHub does not.
 
 ## Releasing it
 
-A pushed tag builds the package, tests it and uploads it to PyPI. There is no token:
+A push to `main` tests the package, builds it, and uploads it to PyPI if its version is not there yet. There is no token:
 PyPI trusts uploads from that workflow file, in this repository.
 
 **Once, before the first release.** The owner of the project does this:
@@ -41,22 +41,14 @@ PyPI trusts uploads from that workflow file, in this repository.
    GitHub: project `llmgrader-lab`, owner `sdrangan`, repository `llmgrader`,
    workflow `lab-tool.yml`, environment `pypi`. The first upload creates the
    project.
-2. On GitHub, open **Settings → Environments**, and create `pypi`. Add yourself as
-   a required reviewer if each upload should wait for your approval.
+2. On GitHub, open **Settings → Environments**, and create `pypi`. With a
+   required reviewer there, each upload waits for an approval.
 
-**For each release:**
+**For each release,** raise `version` in `lab_tool/pyproject.toml` and `__version__` in
+`lab_tool/src/llmgrader_lab/__init__.py`, and merge that. A change without a new version is
+not uploaded.
 
-1. Raise `version` in `lab_tool/pyproject.toml` and `__version__` in
-   `lab_tool/src/llmgrader_lab/__init__.py`, and merge that.
-2. On `main`, tag it and push the tag:
-
-   ```bash
-   git tag lab-tool-v0.1.0
-   git push origin lab-tool-v0.1.0
-   ```
-
-A version on PyPI cannot be replaced, only followed by a higher one. The workflow
-stops if the tag and the version differ.
+A version on PyPI cannot be replaced, only followed by a higher one.
 
 The name `llmgrader` on PyPI belongs to an unrelated project. **Never write
 `pip install llmgrader`** in any documentation.
