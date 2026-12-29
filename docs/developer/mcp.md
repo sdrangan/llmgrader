@@ -30,7 +30,7 @@ packages.
  Student's assistant (claude.ai, VS Code, Claude Code, ...)
         │  HTTPS POST /mcp   one JSON-RPC message: "call get_rubric(...)"
         ▼
- Render ──► gunicorn (one sync worker) ──► create_app() (Flask WSGI app)
+ Render ──► gunicorn (one worker)      ──► create_app() (Flask WSGI app)
                                               │
                          werkzeug DispatcherMiddleware
                      /mcp ─────────────┴──────────── everything else
@@ -71,8 +71,8 @@ packages.
   It is started on the first `/mcp` request inside the process serving it, never
   at app creation: gunicorn may load the app before forking its worker, and a
   thread does not survive the fork. That bug froze the live portal once.
-- **Nothing but POST reaches the MCP.** Render runs one *sync* gunicorn worker,
-  so any request that stays open holds the whole portal. mcp 2 opens a
+- **Nothing but POST reaches the MCP.** Render runs one gunicorn worker with a few
+  threads, so requests that stay open would soon hold the whole portal. mcp 2 opens a
   never-closing event stream for a GET that accepts `*/*` -- every browser -- so
   `CourseMCPRunner` answers non-POST requests itself with a 405 page. For the
   same reason the server is stateless with JSON responses, and

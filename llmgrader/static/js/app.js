@@ -367,7 +367,7 @@ function showChangesFromAnotherTab(before, after) {
     const differs = (field) => JSON.stringify(before?.[field]) !== JSON.stringify(after[field]);
     const solBox = document.getElementById("student-solution");
     if (solBox && differs("student_solution")) {
-        solBox.value = after.student_solution || "";
+        solBox.value = answerText(after, currentQuestionData()) || "";
         syncSolutionTextareaSizing(solBox);
     }
     if (differs("solution_images")) {
@@ -376,6 +376,15 @@ function showChangesFromAnotherTab(before, after) {
     if (differs("parts")) {
         restorePartUI(currentQtagName, document.getElementById("part-select").value);
     }
+}
+
+// What the answer box holds.  A question answered with files keeps a link
+// there: after an upload, the saved answer names the files, and the link that
+// the student had is kept beside it.
+function answerText(saved, qdata) {
+    const answer = saved.student_solution || "";
+    if (!qdata?.submission || !answer.startsWith("Uploaded from ")) return answer;
+    return saved.github_link || "";
 }
 
 // The saved record of one question, as last saved by any tab.  A later call
@@ -1547,7 +1556,7 @@ function displayQuestion(qtag) {
 
     // Update student solution - prefer session state, then fall back to loaded file
     const solBox = document.getElementById("student-solution");
-    solBox.value = sessionData.student_solution || 
+    solBox.value = answerText(sessionData, qdata) ||
                    currentStudentSolutions[qtag]?.solution || "";
     syncSolutionTextareaSizing(solBox);
 
@@ -1587,17 +1596,19 @@ function displayQuestion(qtag) {
             selected_part: partSelect.value
         });
         restorePartUI(qtag, partSelect.value);
+        FileSubmission.redraw();
     };
 
     // Restore grading UI from session state for the currently selected part
     restorePartUI(qtag, partSelect.value);
+    FileSubmission.show(currentUnitName, qtag, qdata);  // after the part menu, which its list follows
 
     applyQuestionModel();
 }
 
 
-// A lab is answered with one link, to a folder holding the files it lists:
-// show the list under the question, and make the answer box a link field.
+// A question answered with files: show the list under the question, and make
+// the answer box a field for a link.  file-submission.js shows the other sources.
 function showLabFiles(questionBox, submission, checks) {
     document.getElementById("solution-composer")?.classList.toggle("lab", Boolean(submission));
     const solBox = document.getElementById("student-solution");
@@ -1614,8 +1625,11 @@ function showLabFiles(questionBox, submission, checks) {
     const box = document.createElement("div");
     box.className = "lab-files";
     const intro = document.createElement("p");
-    intro.textContent = "Submit a link to a folder in your public GitHub repository. "
-        + "The portal reads these files from it, so push them first:";
+    const linkOnly = submission.sources.join() === "github";
+    intro.textContent = linkOnly
+        ? "Submit a link to a folder in your public GitHub repository. "
+          + "The portal reads these files from it, so push them first:"
+        : "Submit one folder with these files:";
     const list = document.createElement("ul");
     submission.files.forEach(f => {
         const item = document.createElement("li");
@@ -1629,15 +1643,15 @@ function showLabFiles(questionBox, submission, checks) {
         list.append(item);
     });
     const help = document.createElement("a");
-    help.href = "https://sdrangan.github.io/llmgrader/docs/student/lab.html";
+    help.href = `https://sdrangan.github.io/llmgrader/docs/student/${linkOnly ? "lab" : "files"}.html`;
     help.target = "_blank";
     help.rel = "noopener";
-    help.textContent = "How to do a lab";
+    help.textContent = linkOnly ? "How to do a lab" : "How to submit files";
     box.append(intro, list);
     if (checks) {
         const about = document.createElement("p");
         about.textContent = "This question has checks that run on your computer. The portal reads what they found from "
-            + `results_final/${checks.part}.json, so run check and copy_results before you push. They look at:`;
+            + `results_final/${checks.part}.json, so run check and copy_results before you ${linkOnly ? "push" : "submit"}. They look at:`;
         const items = document.createElement("ul");
         checks.items.forEach(c => {
             const item = document.createElement("li");
@@ -1952,22 +1966,34 @@ async function gradeCurrentQuestion(allowMissing = false) {
     try {
         const sessionData = getSessionData(currentUnitName, qtag);
         const solutionImages = sessionData.solution_images || [];
-        const startResp = await fetch(courseUrl("/grade/jobs"), {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                unit: currentUnitName,
-                qtag: qtag,
-                student_solution: studentSolution,
-                part_label: selectedPart,
-                model: model,
-                api_key : apiKey,
-                provider: provider,
-                timeout: timeout,
-                solution_images: solutionImages,
-                allow_missing: allowMissing
-            })
-        });
+        const question = currentUnitItems[qtag];
+        const files = question?.submission
+            ? await FileSubmission.collect(gradedUnit, qtag, question, selectedPart) : null;
+        const fields = {
+            unit: gradedUnit,
+            qtag: qtag,
+            student_solution: studentSolution,
+            part_label: selectedPart,
+            model: model,
+            api_key : apiKey,
+            provider: provider,
+            timeout: timeout,
+            // An answer in files has no images beside it, though some may be saved from before.
+            solution_images: files ? [] : solutionImages,
+            allow_missing: allowMissing
+        };
+        if (files) fields.source = files.source;
+        let body = null;
+        if (files?.paths) {
+            // An upload: the fields and the paths as JSON, then the files in the same order.
+            body = new FormData();
+            body.append("payload", JSON.stringify({ ...fields, student_solution: "", paths: files.paths }));
+            files.blobs.forEach(blob => body.append("file", blob, "file"));
+            if (liveStatus) liveStatus.textContent = "Sending your files...";
+        }
+        const startResp = await fetch(courseUrl("/grade/jobs"), body
+            ? { method: "POST", body }
+            : { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(fields) });
 
         const startData = await startResp.json();
         if (startResp.status === 409 && liveStatus) {
@@ -2036,7 +2062,9 @@ async function gradeCurrentQuestion(allowMissing = false) {
                 const problems = (statusData.file_problems || []).map(p => `- ${p}`).join("\n");
                 gradeAnyway = confirm(
                     `Not graded yet. These files are not ready:\n\n${problems}\n\n`
-                    + "Choose Cancel to fix and push them, or OK to grade without them.");
+                    + (FileSubmission.isUpload(files?.source)
+                        ? "Choose Cancel to fix them and choose them again, or OK to grade without them."
+                        : "Choose Cancel to fix and push them, or OK to grade without them."));
                 if (liveStatus) liveStatus.textContent = "Not graded: some files are not ready.";
                 break;
             }
@@ -2070,7 +2098,8 @@ async function gradeCurrentQuestion(allowMissing = false) {
 
             // Save student solution at qtag level
             updateSessionData(currentUnitName, qtag, {
-                student_solution: studentSolution,
+                student_solution: statusData.submitted || studentSolution,
+                ...(statusData.submitted ? { github_link: studentSolution } : {}),
                 selected_part: selectedPart,
                 required: currentUnitItems[qtag]?.required !== false,
                 partial_credit: currentUnitItems[qtag]?.partial_credit === true

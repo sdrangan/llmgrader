@@ -11,7 +11,7 @@ from playwright.sync_api import expect
 
 WAIT = 8_000
 LINK = "https://github.com/ada/work/tree/main/labs/kde"
-SUBMISSION = {"type": "github", "files": [
+SUBMISSION = {"sources": ["github"], "files": [
     {"id": "code", "path": "lab.py", "alt": "lab.ipynb", "description": "The <b>code</b>"},
     {"id": "plot", "path": "plots/p.png", "alt": "", "description": "The plot"}]}
 

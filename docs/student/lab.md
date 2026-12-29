@@ -9,7 +9,13 @@ has_children: false
 
 A **lab** is work that you do on your own computer, and not in the portal's answer box. You
 write code, run it, and save plots and results in a folder of your GitHub repository. Then
-you answer the question on the portal with **one link**, to that folder. You upload nothing.
+you answer the question on the portal with **one link**, to that folder.
+
+**Some labs let you upload the folder or a zip instead.** The lab's page and its `RUBRIC.md` say
+so. Then you need no Git or GitHub: do steps 1 to 3 in any folder, run `copy_results` if the lab
+has checks, and follow [Submitting Files](./files.md). `llmgrader_lab check labs/kde --submit`
+says whether all is ready. Add `--upload` if your folder is on GitHub and you want to upload it
+anyway.
 
 <img src="../images/labs/lab_flow.svg" alt="Write code from the starting files, run llmgrader_lab check, fix and repeat, then copy_results to keep a run. Push it to your public GitHub repository, paste the link into the portal and press Grade. Read the feedback, improve your work and push again" width="100%">
 

@@ -142,7 +142,8 @@ def read_submission(question: ET.Element) -> dict | None:
     elem = question.find("submission")
     if elem is None:
         return None
-    return {"type": elem.get("type") or "github",
+    sources = elem.get("sources")
+    return {"sources": [lab_rules.GITHUB] if sources is None else [s.strip() for s in sources.split(",") if s.strip()],
             "files": [{"id": (f.get("id") or "").strip(), "path": (f.get("path") or "").strip(),
                        "alt": (f.get("alt") or "").strip(), "description": _line(f),
                        **({"parts": parts} if (parts := _named_parts(f)) else {})}
@@ -204,6 +205,14 @@ def lab_parts(root: ET.Element) -> list[dict]:
                       "files": [{k: v for k, v in f.items() if v} for f in submission["files"]],
                       **({"checks": checks} if checks else {})})
     return parts if used else []
+
+
+def lab_sources(root: ET.Element) -> list[str]:
+    """Where a lab's files may come from. Its questions share one folder, so they must agree."""
+    found = [s["sources"] for s in map(read_submission, root.findall("question")) if s]
+    if any(sources != found[0] for sources in found):
+        raise DocumentError("the lab's questions allow different sources. Give every <submission> the same sources=.")
+    return found[0]
 
 
 def refs_in(text: str) -> set[tuple[str, str]]:
@@ -453,8 +462,23 @@ def _all_checks(root: ET.Element) -> dict[str, dict]:
     return {c["src"]: c for c in found}
 
 
-def _submission_problems(submission: dict | None) -> list[str]:
+def _source_problems(sources: list[str]) -> list[str]:
+    known = "Write one or more of: " + ", ".join(lab_rules.SOURCES) + ", with commas between them."
+    if not sources:
+        return [f"<submission>: sources= is empty. {known}"]
     problems = []
+    for name in dict.fromkeys(sources):
+        if name == "private-github":
+            problems.append(f"<submission>: this version cannot read a private repository yet. {known}")
+        elif name not in lab_rules.SOURCES:
+            problems.append(f"<submission>: '{name}' is not a source of files. {known}")
+        elif sources.count(name) > 1:
+            problems.append(f"<submission>: sources= lists '{name}' twice.")
+    return problems
+
+
+def _submission_problems(submission: dict | None) -> list[str]:
+    problems = _source_problems(submission["sources"]) if submission else []
     seen: set[str] = set()
     for f in submission["files"] if submission else []:
         kinds = set()

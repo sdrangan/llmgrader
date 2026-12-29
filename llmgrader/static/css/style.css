@@ -728,6 +728,45 @@ textarea {
     display: none;
 }
 
+/* An upload has no text: the list of files takes the place of the answer box. */
+.solution-composer.upload #student-solution {
+    display: none;
+}
+
+.file-submission {
+    flex: 0 0 auto;
+    font-size: 0.9rem;
+}
+
+.file-submission:empty {
+    display: none;
+}
+
+.file-submission p,
+.file-submission ul {
+    margin: 0.4em 0;
+}
+
+.submission-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-bottom: 8px;
+}
+
+.submission-choose {
+    padding: 5px 12px;
+    border: 1px solid #57068c;
+    border-radius: 8px;
+    background: #fff;
+    color: #57068c;
+    cursor: pointer;
+}
+
+.submission-problem {
+    color: #a12622;
+}
+
 .grade-thinking {
     flex: 0 0 auto;
     font-size: 0.85rem;

@@ -256,10 +256,9 @@ Before…** (MCP DB only). Grades are never touched by it.
   safe.
 - **Only POST reaches the MCP.** Anything else gets the plain-text *"course MCP
   server ... is running"* page. A long-lived stream -- an MCP GET stream, or a
-  `subscriptions/listen` request -- would hold one of gunicorn's sync workers
+  `subscriptions/listen` request -- would hold one of gunicorn's threads
   for as long as it stayed open, so the MCP offers neither.
 - **Capacity.** MCP calls are fast lookups, but they share the portal's
-  gunicorn workers with grading. The documented start command,
-  `gunicorn --timeout 120 "llmgrader.app:create_app()"`, runs one sync
-  worker. TBD: whether to recommend adding `--workers 2 --threads 4` once
-  the MCP has real traffic.
+  gunicorn worker with grading. The documented
+  [start command](../deploy/render.md) runs one worker with eight threads.
+  Don't add workers: grading jobs are kept in one worker's memory.
