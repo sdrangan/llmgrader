@@ -17,14 +17,30 @@ proposal for the whole unit: a table with one row per question (what it asks,
 parts and points, binary or partial credit, tier). Don't send one proposal
 per question. Draft, validate, and show the whole unit at stop 2. Follow the
 source's numbering and point values unless the instructor says otherwise. A
-problem whose answer is code with plots may be a lab ([lab.md](lab.md)). One
-whose answer is a drawing, a single code file or a physical build needs the
-instructor's choice: an image the student uploads, a text answer that
-describes it, or leaving the problem out. Flag it in the proposal; don't
-pick for them.
+problem whose answer is code with plots is a file submission
+([The response type](question.md#the-response-type)). One whose answer is a drawing or a
+physical build needs the instructor's choice: an image the student uploads, a
+text answer that describes it, or leaving the problem out. Flag it in the
+proposal; don't pick for them.
 
 Use only material the instructor gives you for this. Never take it from a
 student's submission.
+
+## The response type
+
+For a new question, work out how students answer it, and say why in one line of
+the proposal. Ask only if it is unclear.
+
+| Type | When it fits | In the XML | Example |
+| --- | --- | --- | --- |
+| **Typed answer** | Text, math, short code, or a photo of handwritten work | Nothing extra | [calculus.xml](examples/calculus.xml) |
+| **File submission** | Files that can be named in advance. Plots are seen, and every student is graded on the same files | `<submission>`: see [files.md](files.md) | [file_submission.xml](examples/file_submission.xml) |
+| **Open project** | Files that can't be named in advance. The answer is text with a public link, which the model browses | `<tool>web_search</tool>` | [open_project.xml](examples/open_project.xml) |
+
+**Say the limits of an open project** when you propose one: OpenAI models only,
+plots are not seen, and no fixed version is graded, so a student can change the
+repository afterwards. If the main files can be named, suggest a file
+submission. A question is never both.
 
 ## 1. Find a model to work from
 
@@ -35,7 +51,8 @@ written from a description of the format. Look, in this order:
    code, design, short answer) and the same grading mode. Its conventions
    are the course's: how the solution is laid out, how big the rubric items
    are, how grading notes are written.
-2. **The shipped example**, [examples/calculus.xml](examples/calculus.xml).
+2. **The shipped examples**, one for each [response type](question.md#the-response-type).
+   The largest is [examples/calculus.xml](examples/calculus.xml).
    It has a binary question with a `one_of` group, a partial-credit question,
    and a multi-part partial-credit question with a solution image.
 3. **The LLM Grader repository's `example_repo/`**, if it is in the

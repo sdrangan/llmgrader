@@ -26,7 +26,7 @@ and the steps are the same.
 
 - **[Git](https://git-scm.com/)** and a [GitHub](https://github.com/) account.
 - **A public repository of your own** for your work in the course, such as
-  `mycourse-works`. The portal cannot read a private one.
+  `mycourse-works`. Some labs also take [a private one](./private.md).
 - **A copy of the course repository** next to it. Your instructor gives you its
   address.
 - **The lab tool**, which needs Python 3.10 or later. Your course may already have
@@ -219,7 +219,7 @@ folder, and copy the address from your browser.
 | `llmgrader_lab` is not recognized, or not found | Run `python -m llmgrader_lab` in its place, such as `python -m llmgrader_lab check labs/kde` |
 | `is not a lab: it has no lab.json` | Give the lab's own folder, such as `../mycourse/labs/kde`, and run `git pull` in the course repository |
 | `This is the course repository` | Go to your own repository, and run the command again |
-| `is private, or does not exist` | On GitHub, open your repository's **Settings**, and make it public under **Danger Zone** |
+| `is private, or does not exist` | If the lab takes private repositories, choose **Private GitHub** and [save a token](./private.md). Otherwise, on GitHub, open your repository's **Settings**, and make it public under **Danger Zone** |
 | `GitHub tells capitals apart` | Run the `git mv` command that it shows, then commit and push |
 | `skipped by .gitignore` | Add the file with `git add -f` |
 | `changed since the last run`, or `out of date` | Run `check` and `copy_results` again, then commit and push |

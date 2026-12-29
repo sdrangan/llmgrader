@@ -17,24 +17,44 @@ finish, read [Writing a Lab](./labs.md) first. The examples are from
 `<submission>` goes in the question, after its text:
 
 ```xml
-<submission type="github">
+<submission sources="folder, zip, github, private-github">
   <file id="readme" path="README.md">How to run it, and what goes wrong at small and large widths</file>
   <file id="code" path="lab.py" alt="lab.ipynb">All of the code</file>
   <file id="width" path="results_final/width.png">Score against width</file>
 </submission>
 ```
 
-`type="github"` means that students paste a link to a public GitHub repository. To let them upload
-the files instead, use `sources`, with the one that you recommend first:
+### Where the files come from
 
-```xml
-<submission sources="folder, zip, github">
-```
+`sources` lists the ways that students may submit. The page shows them in your order and
+selects the first, so **put the one that you recommend first**.
 
-`folder` and `zip` come from the student's computer, and only the listed files are sent. The
-portal doesn't keep them: it records their names, sizes and hashes. Students need
-`llmgrader-lab` 0.4 or later. The questions of one lab must all have the same `sources`. As an
-admin you can use any source on any question, to try it, and those grades are marked as tests.
+| Source | What students do |
+|---|---|
+| `folder` | Choose a folder on their computer. Only the listed files are sent |
+| `zip` | Choose a zip of that folder |
+| `github` | Paste a link to a folder in a **public** repository |
+| `private-github` | The same for a **private** one, which the portal reads with [a token that the student makes](../../student/private.md) |
+
+- **Without `sources`, only `github` is allowed.** So a question that you wrote before stays as
+  it was. `type="github"`, the older form, means the same.
+- **All are graded alike:** the same files, limits, prompt and rubric.
+- **Files that aren't public are not kept.** For a folder, a zip or a private repository, the
+  portal records the names, sizes and hashes. The feedback can still quote a line.
+- **On Gradescope,** the student's download has the files of an upload, for a person to look at.
+  For a repository it has the link, and you can't open a private one.
+- The questions of one lab must all have the same `sources`.
+- Students need `llmgrader-lab` 0.4 or later for uploads, and 0.5 for private repositories.
+- Change the question's text too, if it tells students to push.
+
+### Trying it yourself
+
+As an admin you can use any source on any question, so you can grade an example solution from a
+folder on your computer before students get the question. Nothing has to be published. Sign in, open
+the question, and choose **Folder**. Each press of Grade is one paid call. Those grades are marked as
+tests, and the ready-made Analytics queries leave them out.
+
+### The files
 
 | Attribute of a `<file>` | Meaning |
 |---|---|
@@ -43,23 +63,23 @@ admin you can use any source on any question, to try it, and those grades are ma
 | `alt` | Optional: one other path that is also accepted |
 | `part` | Optional: the parts of the question that use the file. See [One question with several parts](#one-question-with-several-parts) |
 
-The text describes the file. The question page shows students the list, and the
-answer box becomes a field for the link.
+The text describes the file, and the question page shows students the list.
 
-When a student presses **Grade**, the portal finds the latest commit, and reads
-the listed files at that commit. If one is missing, empty or unreadable, it says
-which, and nothing is graded or paid for. The student can push it and try again,
-or choose to be graded without it. The feedback names the commit and the files
-that were graded.
+When a student presses **Grade**, the portal reads the listed files: those that the
+browser sent, or those at the repository's latest commit. If one is missing, empty or
+unreadable, it says which, and nothing is graded or paid for. The student can fix it and try
+again, or choose to be graded without it. The feedback names the files that were graded, with the
+commit, or with short hashes for an upload.
 
 - **Files can be** images (PNG, JPEG, GIF, WebP), Markdown, text, code and
   notebooks. Each can be up to 5 MB, and all together up to 20 MB. A text file,
   or a notebook without its outputs, can have up to 100,000 characters.
 - **A notebook is read without its saved outputs.** Ask for its plots as files.
-- **A GitHub repository must be public.** The portal has no GitHub account.
-- For a project too open for a fixed list, use
-  [`<tool>web_search</tool>`](./unitxml.md#-tool-element-optional) instead. It
-  cannot see plots.
+- **The portal has no GitHub account.** It reads public repositories, and private ones with the
+  student's own token.
+- For a project too open for a fixed list, use an
+  [open project](./unitxml.md#how-students-answer) instead. A question can't be both:
+  `llmgrader_validate` reports `<submission>` with `web_search` as an error.
 
 ## A lab in parts
 

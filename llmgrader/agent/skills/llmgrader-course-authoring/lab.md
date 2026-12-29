@@ -1,8 +1,9 @@
 # Writing or revising a lab
 
-In a lab, students submit one link, to a folder in their public GitHub
-repository. The portal reads the files the lab lists, and a model grades them on
-the rubric. The portal runs nothing, but the lab can have checks that run on the
+A lab is a file submission with starting files, checks, reference documents or
+parts. Read [files.md](files.md) first: the files, where they may come from, and
+how to ask about them. The portal reads the files the lab lists, and a model
+grades them on the rubric. The portal runs nothing, but the lab can have checks that run on the
 student's computer. The goal is a lab whose rubric says which file
 settles each item, with reference documents that show the grader a right answer.
 
@@ -33,6 +34,7 @@ Propose, in one message:
 - **the files that students submit**, with their exact paths
   (`labformat.md#the-files-students-submit`). Ask for each plot as a file: a notebook is read
   without its saved outputs. Offer `alt="lab.ipynb"` if notebooks are fine;
+- **the sources**, and which one to recommend ([files.md](files.md#1-ask-once-in-one-message));
 - **the reference documents, and the `mcp` level of each**
   (`labformat.md#reference-documents`): the level is the instructor's decision. Suggest
   `open` for a plot students may compare with, `tutor` for expected numbers, and
@@ -137,6 +139,7 @@ get. List each document with its level again, and the solution's. Say that it va
 weren't sure of. Show each starting file as students will get it, with what every
 block takes out, and `checks.py` with the notes that a student could see: a comment left outside a block may give the answer away.
 
+Suggest that they try one in the portal from a local folder ([files.md](files.md#3-before-students-get-it)).
 Grading the submissions costs money (stop 4 in [SKILL.md](SKILL.md)). Offer it,
 and go on with the `llmgrader-grading-tests` skill.
 
@@ -163,7 +166,7 @@ If it stops, fix the cause:
   published file. Use `<allow_shared>` only for a line that says nothing about the
   answer, and show the instructor which.
 
-For the first lab, offer to add `llmgrader-lab>=0.3` to the public repository's
+For the first lab, offer to add `llmgrader-lab>=0.5` to the public repository's
 `requirements.txt`: it is the student's tool for starting a lab and checking it before
 submitting (`docs/student/lab.md`).
 

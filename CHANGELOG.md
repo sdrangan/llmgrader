@@ -13,10 +13,23 @@ version. Read "Upgrading" for every version between yours and the new one.
   `type="github"`, or no attribute, means what it always did.
 - **An upload is not kept.** The database has each file's name, size and SHA-256, and not its
   text. The feedback says "uploaded" where it names the commit of a GitHub submission.
+- **Students can keep their repository private.** With the source `private-github`, a student makes a
+  fine-grained token for that one repository and saves it in Preferences, under Private
+  repositories, with a button to test it. The token stays in the browser. It is sent only with the
+  student's own request, for the repository of exactly that name, and goes only to GitHub. The portal keeps
+  neither the token nor the files, and never caches them.
+- **The Gradescope download has the uploaded files,** in `files/<question>/`, so that a person can look at
+  them. The student's browser keeps those of the last grade. `llmgrader_test run --gradescope` does the same.
+  The autograder does not change.
+- `llmgrader_validate` reports `<submission>` together with `<tool>web_search</tool>` as an error. A portal
+  still loads such a unit.
+- The authoring skill chooses between a typed answer, a file submission and an open project, asks where the
+  files may come from, and has an example of each. It never changes an existing question's sources unasked.
 - An admin can use any source on any file submission. A signed-in admin's try is marked `is_test`,
   and the ready-made Analytics queries leave it out. One of them lists only these.
 - `llmgrader-lab` 0.4.0: `check` needs no Git for a lab that can be uploaded, and says which folder
   to choose. `--upload` leaves out the Git checks for a folder that is on GitHub.
+- `llmgrader-lab` 0.5.0: `check` does not call a private repository a mistake if the lab allows one.
 - `RUBRIC.md` and the MCP's `get_question` say how each lab can be submitted.
 
 ### Upgrading
@@ -26,8 +39,13 @@ version. Read "Upgrading" for every version between yours and the new one.
   unit that has it.
 - The `submissions` table gets three columns by itself: `submission_source`, `submission_files`
   and `is_test`. In a query of your own, leave out tests with `is_test IS NOT 1`.
-- For a lab that can be uploaded, list `llmgrader-lab>=0.4` in the course's `requirements.txt`, and
-  run `llmgrader_publish_lab` again. An older tool still asks for GitHub.
+- **To allow more sources in a course:** add `sources` to each `<submission>`, with the one that you
+  recommend first; change any text that tells students to push; list `llmgrader-lab>=0.5` in the course's
+  `requirements.txt` (0.4 is enough without `private-github`); and run `llmgrader_publish_lab` again. An older
+  tool still asks for a public repository.
+- If `llmgrader_validate` now reports a question with both a file list and `web_search`, remove one of the two.
+  Until then, `llmgrader_upload` refuses the course.
+- Run `llmgrader_agent_setup` in the course to get the new authoring skill.
 - The portal now needs Flask 3.1 or later.
 - Before students upload, change the portal's start command, or one slow upload holds up every page:
   `gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 120 "llmgrader.app:create_app()"`. Keep it at one worker.

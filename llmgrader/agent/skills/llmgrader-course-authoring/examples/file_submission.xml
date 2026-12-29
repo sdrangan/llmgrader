@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- File submissions, one for each usual choice of sources.  The first source is
+     the one that the page selects for students. -->
+
+<unit id="file_submission" title="File submissions" version="1.0">
+
+    <!-- Every source.  Folder first: it needs no GitHub account. -->
+    <question qtag="Sine plot" preferred_model="standard">
+        <question_text><![CDATA[
+        <p>Write a program that plots \(\sin(2\pi f t)\) for \(f = 5\) Hz and \(0 \le t \le 1\) s, with both axes labeled. Save the plot as <code>plots/sine.png</code>.</p>
+        ]]></question_text>
+
+        <submission sources="folder, zip, github, private-github">
+            <file id="code" path="sine.py" alt="sine.ipynb">All of the code</file>
+            <file id="plot" path="plots/sine.png">The plot</file>
+        </submission>
+
+        <solution><![CDATA[
+        <p>Sample \(t\) finely, such as 1000 points, and plot \(\sin(10\pi t)\). The plot shows 5 full periods.</p>
+        ]]></solution>
+        <partial_credit>true</partial_credit>
+        <required>false</required>
+        <parts>
+            <part><part_label>all</part_label><points>4</points></part>
+        </parts>
+        <rubrics>
+            <item id="samples" point_adjustment="+2">
+                <display_text>The code samples the sine finely over one second</display_text>
+                <condition>Judge <file ref="code"/>.
+                    - 2 points: it computes sin(2 pi 5 t) for t from 0 to 1, with at least 100 points.
+                    - 1 point: the frequency or the range is wrong, or there are too few points.
+                    - 0 points: it plots something else.</condition>
+            </item>
+            <item id="plot_periods" point_adjustment="+2">
+                <display_text>The plot shows 5 periods and labels both axes</display_text>
+                <condition>Judge <file ref="plot"/> itself, and not what the code should draw.
+                    - 2 points: 5 full periods, and a label on each axis.
+                    - 1 point: one of the two.
+                    - Not judged: colors, line style and title.</condition>
+            </item>
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+        <grading_notes><![CDATA[
+        Any language or library is fine. If the plot does not match the code, say so in the feedback.
+        ]]></grading_notes>
+    </question>
+
+    <!-- Uploads only: for a class that does not use GitHub. -->
+    <question qtag="Report" preferred_model="simple">
+        <question_text><![CDATA[
+        <p>In <code>report.md</code>, explain in one paragraph why sampling below twice the highest frequency loses information.</p>
+        ]]></question_text>
+
+        <submission sources="folder, zip">
+            <file id="report" path="report.md">Your paragraph</file>
+        </submission>
+
+        <solution><![CDATA[
+        <p>Below the Nyquist rate, two different frequencies give the same samples (aliasing), so the samples cannot tell which one was there.</p>
+        ]]></solution>
+        <partial_credit>false</partial_credit>
+        <required>false</required>
+        <parts>
+            <part><part_label>all</part_label><points>2</points></part>
+        </parts>
+        <rubrics>
+            <item id="aliasing" condition_type="positive" action="fail">
+                <display_text>Different frequencies give the same samples</display_text>
+                <condition><file ref="report"/> says that two different signals or frequencies become the same samples. The word "aliasing" alone is not enough.</condition>
+            </item>
+        </rubrics>
+    </question>
+
+    <!-- GitHub only: where using Git is part of the course.  sources="github" is also
+         what a <submission> with no sources means. -->
+    <question qtag="First push" preferred_model="simple">
+        <question_text><![CDATA[
+        <p>In a folder of your repository, write a <code>README.md</code> that says what the project does and how to run it.</p>
+        ]]></question_text>
+
+        <submission sources="github, private-github">
+            <file id="readme" path="README.md">What the project does, and how to run it</file>
+        </submission>
+
+        <solution><![CDATA[
+        <p>One or two sentences on the purpose, and the exact command that runs it.</p>
+        ]]></solution>
+        <partial_credit>true</partial_credit>
+        <required>false</required>
+        <parts>
+            <part><part_label>all</part_label><points>2</points></part>
+        </parts>
+        <rubrics>
+            <item id="purpose" point_adjustment="+1">
+                <display_text>Says what the project does</display_text>
+                <condition><file ref="readme"/> says what the project is for, beyond its name.</condition>
+            </item>
+            <item id="command" point_adjustment="+1">
+                <display_text>Gives a command that runs it</display_text>
+                <condition><file ref="readme"/> has a command to type, such as <code>python main.py</code>.</condition>
+            </item>
+        </rubrics>
+        <rubric_total>sum_positive</rubric_total>
+    </question>
+</unit>

@@ -24,6 +24,9 @@ Once you are satisfied with your results on the required problem, click the
 
 - A JSON file of the results on all submitted problems
 - Any images you attached to your answers (included automatically)
+- The files of your last graded upload to each question, in `files/`, if you
+  [uploaded a folder or a zip](./files.md). They come from this browser, so download
+  from the one that you graded in
 - A text version of the file that can be read by a human grader, if there
 is a dispute or clarification needed.
 

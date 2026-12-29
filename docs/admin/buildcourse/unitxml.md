@@ -30,12 +30,12 @@ A unit XML file has the following high‑level structure:
 
 ```xml
 <unit id="...">
-    <documents>...</documents>      <!-- labs only -->
+    <documents>...</documents>      <!-- file submissions only -->
     <question qtag="..." preferred_model="simple">
         <question_text>...</question_text>
         <solution>...</solution>
-        <submission>...</submission> <!-- labs only -->
-        <checks>...</checks>         <!-- labs only -->
+        <submission>...</submission> <!-- file submissions only -->
+        <checks>...</checks>         <!-- file submissions only -->
         <partial_credit>...</partial_credit>
         <required>...</required>
         <parts>...</parts>
@@ -50,6 +50,22 @@ A unit XML file has the following high‑level structure:
 ```
 
 The `<unit>` element is the root.  Each `<question>` element defines one question within the unit.
+
+---
+
+## How students answer
+
+A question has one of three response types:
+
+| Type | Use it for | In the XML | The model reads |
+|---|---|---|---|
+| **Typed answer** | Text, math, short code, a photo of handwritten work | Nothing extra | The text and the attached images |
+| **File submission** | Files that you can name in advance. A [lab](./labs.md) is one use of it | [`<submission>`](./labformat.md#the-files-students-submit) | The listed files, plots included |
+| **Open project** | Files that you can't name in advance | [`<tool>web_search</tool>`](#-tool-element-optional) | A public link in the answer, by browsing it |
+
+An open project has limits: it needs an OpenAI model, the model can't see plots, and it reads
+whatever is at the link at that moment. If you can name the main files, use a file submission. A
+question can't be both, and `llmgrader_validate` reports one that tries.
 
 ---
 
@@ -184,10 +200,10 @@ it to help the student reason and to show the solution only if asked. `private`
 withholds it. A solution marked `open` is treated as `tutor`. The portal's grader
 always sees the solution.
 
-### Labs
+### File submissions and labs
 
 `<documents>` lists reference files for the grader, `<submission>` lists the
-files a student submits in a GitHub repository, and `<doc ref="..."/>` and
+files a student submits and where they may come from, and `<doc ref="..."/>` and
 `<file ref="..."/>` point to them. `<checks>` names checks of yours that run on the
 student's computer, and `<check ref="..."/>` points to one. A document's `student` attribute, `<ignore>`
 and `<allow_shared>` say what students start from and what is published. See [Lab Format](./labformat.md).
@@ -304,10 +320,10 @@ You may include more than one `<tool>` element, but currently only one tool valu
 
 Why use `web_search`:
 
-This is most commonly used to inspect a students GitHub repository say for projects.  The students
-can provide a GitHub URL and the grader can inspect and critique the files.
-Later we will use it for accessing programs written by the student and (with an python tool),
-running those programs.
+Its main use is an [open project](#how-students-answer): the student gives a link to a public GitHub
+repository, and the grader opens and critiques the files. Only OpenAI models can do this. If you can
+name the files, use [`<submission>`](./labformat.md#the-files-students-submit) instead, and never both
+in one question.
 
 It can also be used:
 - when correctness depends on current external information rather than only the reference solution
