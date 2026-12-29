@@ -148,7 +148,7 @@ Notes:
 Render will:
 
 - install the pinned release (`pip install -r requirements.txt`)
-- start it with `gunicorn --timeout 120 "llmgrader.app:create_app()"`
+- start it with `gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 120 "llmgrader.app:create_app()"`
 - mount the persistent disk
 
 Once deployed, Render shows the service's URL, such as:
@@ -189,7 +189,7 @@ Start from the portal repo of step 1; you can delete its `render.yaml`.
    | --- | --- |
    | Runtime | Python 3 |
    | Build command | `pip install -r requirements.txt` |
-   | Start command | `gunicorn --timeout 120 "llmgrader.app:create_app()"` |
+   | Start command | `gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 120 "llmgrader.app:create_app()"` |
    | Instance type | a paid one (Starter is enough to begin) |
 
 3. **Advanced → Add Disk**: name `grader-data`, mount path `/var/data`,
@@ -198,7 +198,9 @@ Start from the portal repo of step 1; you can delete its `render.yaml`.
    `LLMGRADER_SECRET_KEY` set to a long random string, and the four values of
    step 2's table.
 
-The start command runs one sync gunicorn worker. Grading runs as a background
+The start command runs one gunicorn worker with eight threads, so that one slow
+upload does not hold up every other page. Keep it at one worker: grading jobs are
+kept in its memory, and a second worker would not find them. Grading runs as a background
 job, one at a time per instance, and a service with a disk runs exactly one
 instance. `--timeout 120` keeps a slow request, such as a large package
 upload, from having its worker killed at gunicorn's default of 30 seconds.

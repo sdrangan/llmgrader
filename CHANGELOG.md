@@ -29,6 +29,8 @@ version. Read "Upgrading" for every version between yours and the new one.
 - For a lab that can be uploaded, list `llmgrader-lab>=0.4` in the course's `requirements.txt`, and
   run `llmgrader_publish_lab` again. An older tool still asks for GitHub.
 - The portal now needs Flask 3.1 or later.
+- Before students upload, change the portal's start command, or one slow upload holds up every page:
+  `gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 120 "llmgrader.app:create_app()"`. Keep it at one worker.
 
 ## 0.9.0
 

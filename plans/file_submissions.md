@@ -1,7 +1,7 @@
 # Plan: file submissions from GitHub or the student's computer
 
-**Status: step 1 is built (2026-12-29); steps 2 to 4 are not.** Decision 1 was agreed with step 1.
-Decisions 2 to 4 are open. It extends `lab_documents.md` and
+**Status: step 1 is built (2026-12-29); steps 2 to 4 are not.** Sundeep agreed to all four
+decisions on 2026-12-29, as recommended. It extends `lab_documents.md` and
 `lab_checks.md`. The request it answers is at the end, word for word.
 
 None of the requests that this one replaces has started: no branch has unmerged work on
@@ -20,9 +20,9 @@ files with web search.
 - **Three steps:** folder and zip; then skill, validation and docs; then private GitHub.
 - **After step 1, Sundeep can try Lab 1** as an admin, with no change to the course.
 
-## Decisions for Sundeep
+## Decisions
 
-| | Question | Recommendation |
+| | Question | Agreed |
 |---|---|---|
 | 1 | The database keeps the full text of every submitted text file, inside `raw_prompt`. Keep it for uploads and private repositories? | **No.** Store each file's name, size and hash in place of its text |
 | 2 | May the portal's start command change, so that one slow upload does not block everyone? | **Yes**, before students upload. See "The portal's one worker" |
@@ -190,12 +190,14 @@ Typed answers with photos have the same problem already, but they are smaller.
 **Recommendation:** in `rangan-portal`, let the worker use threads:
 
 ```bash
-gunicorn --worker-class gthread --threads 8 --timeout 120 "llmgrader.app:create_app()"
+gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 120 "llmgrader.app:create_app()"
 ```
 
 It stays one process, so the jobs in memory still work, and the development server already runs
-this code with threads. I would test it here first with a deliberately slow upload. Sundeep makes
-the change in Render. It is not needed for step 1 as long as only he uploads.
+this code with threads. Tested on 2026-12-29 with three uploads of 10 seconds each: another page took
+9 seconds with the sync worker, and no measurable time with threads. 400 mixed page and MCP
+requests, 16 at a time, all succeeded with both. Sundeep makes the change in Render, before students
+upload.
 
 ## Private GitHub (step 3)
 
