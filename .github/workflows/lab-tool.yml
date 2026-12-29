@@ -4,7 +4,7 @@ name: Lab tool
 # their own computers. Windows and Macs ignore capitals in file names and GitHub
 # does not, so its tests run on all three systems.
 #
-# Pushing a tag such as lab-tool-v0.1.0 also uploads it to PyPI, by trusted
+# A push to main also uploads it to PyPI if its version is not there yet, by trusted
 # publishing: PyPI checks that the upload comes from this file and the `pypi`
 # environment, so there is no token. See docs/developer/labtool.md.
 
@@ -12,7 +12,6 @@ on:
   push:
     branches: [main]
     paths: ["lab_tool/**", ".github/workflows/lab-tool.yml"]
-    tags: ["lab-tool-v*"]
   pull_request:
     paths: ["lab_tool/**", ".github/workflows/lab-tool.yml"]
 
@@ -46,6 +45,8 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -56,16 +57,23 @@ jobs:
           pip install build twine
           python -m build lab_tool --outdir dist
           twine check --strict dist/*
-      - name: The tag and the version agree
-        if: github.ref_type == 'tag'
-        run: test -f "dist/llmgrader_lab-${GITHUB_REF_NAME#lab-tool-v}-py3-none-any.whl"
+      - name: Is this version on PyPI already?
+        id: version
+        run: |
+          version=$(basename dist/*.whl | cut -d- -f2)
+          code=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/llmgrader-lab/$version/json")
+          case "$code" in
+            200) echo "new=false" >> "$GITHUB_OUTPUT"; echo "$version is on PyPI" ;;
+            404) echo "new=true" >> "$GITHUB_OUTPUT"; echo "$version is new" ;;
+            *) echo "PyPI answered $code"; exit 1 ;;
+          esac
       - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist
 
   publish:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.new == 'true'
     needs: build
     runs-on: ubuntu-latest
     environment: pypi

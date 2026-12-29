@@ -20,3 +20,4 @@ Use the links below to jump into the current developer topics:
 * [The model registry](./models.md) — adding or retiring a model
 * [How the course MCP works](./mcp.md) — the request path, the tools, the package build, and why it is not RAG
 * [The student's lab tool](./labtool.md) — testing `llmgrader-lab`, and releasing it to PyPI
+* [Shipping a change](./shipping.md) — what a push to `main` does
