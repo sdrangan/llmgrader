@@ -114,7 +114,13 @@
     <xs:sequence>
       <xs:element name="file" type="submissionFileType" maxOccurs="unbounded"/>
     </xs:sequence>
-    <xs:attribute name="type" use="required">
+    <!-- Where the files may come from, with commas between them, and the one to
+         recommend first: folder, zip, github.  Omitted means github.  The names
+         are checked in lab_documents.py, which can say what is wrong
+         (plans/file_submissions.md). -->
+    <xs:attribute name="sources" type="xs:string" use="optional"/>
+    <!-- The older way to say sources="github".  sources wins. -->
+    <xs:attribute name="type" use="optional">
       <xs:simpleType>
         <xs:restriction base="xs:string">
           <xs:enumeration value="github"/>
@@ -216,7 +222,7 @@
     <xs:all>
       <xs:element name="question_text" type="richTextType" minOccurs="0"/>
       <xs:element name="solution" type="solutionType" minOccurs="0"/>
-      <!-- The answer is a link to a folder with these files, not typed text. -->
+      <!-- The answer is these files, and not typed text. -->
       <xs:element name="submission" type="submissionType" minOccurs="0">
         <xs:unique name="uniqueFileId">
           <xs:selector xpath="file"/>

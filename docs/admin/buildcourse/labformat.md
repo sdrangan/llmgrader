@@ -24,7 +24,19 @@ finish, read [Writing a Lab](./labs.md) first. The examples are from
 </submission>
 ```
 
-| Attribute | Meaning |
+`type="github"` means that students paste a link to a public GitHub repository. To let them upload
+the files instead, use `sources`, with the one that you recommend first:
+
+```xml
+<submission sources="folder, zip, github">
+```
+
+`folder` and `zip` come from the student's computer, and only the listed files are sent. The
+portal doesn't keep them: it records their names, sizes and hashes. Students need
+`llmgrader-lab` 0.4 or later. The questions of one lab must all have the same `sources`. As an
+admin you can use any source on any question, to try it, and those grades are marked as tests.
+
+| Attribute of a `<file>` | Meaning |
 |---|---|
 | `id` | A name for the rubric to use: lower case, digits and hyphens |
 | `path` | Where the file must be in the student's folder, capitals included |
@@ -44,7 +56,7 @@ that were graded.
   notebooks. Each can be up to 5 MB, and all together up to 20 MB. A text file,
   or a notebook without its outputs, can have up to 100,000 characters.
 - **A notebook is read without its saved outputs.** Ask for its plots as files.
-- **The repository must be public.** The portal has no GitHub account.
+- **A GitHub repository must be public.** The portal has no GitHub account.
 - For a project too open for a fixed list, use
   [`<tool>web_search</tool>`](./unitxml.md#-tool-element-optional) instead. It
   cannot see plots.

@@ -167,7 +167,8 @@ def _block(text: str) -> str:
     return inspect.cleandoc(text.replace("\r\n", "\n")).strip()
 
 
-def _lab_json(name: str, title: str, questions: list[ET.Element], portal_url: str, parts: list[dict]) -> str:
+def _lab_json(name: str, title: str, questions: list[ET.Element], portal_url: str, parts: list[dict],
+              sources: list[str]) -> str:
     files: dict[str, dict] = {}
     for question in questions:
         for f in lab_documents.read_submission(question)["files"]:
@@ -185,6 +186,7 @@ def _lab_json(name: str, title: str, questions: list[ET.Element], portal_url: st
             files[f["id"]] |= {"parts": f["parts"]} if "parts" in f else {}
     lab = {"format": lab_rules.PARTS_FORMAT if parts else lab_rules.FORMAT, "lab": name, "title": title,
            **({"portal_url": portal_url} if portal_url else {}),
+           **({"sources": sources} if sources != [lab_rules.GITHUB] else {}),
            **({"parts": parts} if parts else {**({"labels": labels} if labels else {}), "files": list(files.values())})}
     text = json.dumps(lab, indent=2, ensure_ascii=False) + "\n"
     lab_rules.parse_lab(text)       # what the student's tool will do with it
@@ -203,8 +205,10 @@ def _of_parts(names: list[str]) -> str:
 
 
 def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts: list[dict],
-            labels: list[str]) -> str:
+            labels: list[str], sources: list[str]) -> str:
     """*labels* are the parts of a lab that is one question."""
+    if any(s in lab_rules.UPLOADS for s in sources):
+        return _how_to_upload(portal_url, files, commands, parts, labels, sources)
     where = f"[the portal]({portal_url})" if portal_url else "the course portal"
     by_label = [
         f"**You can check one part at a time.** Add `{lab_documents.part_option(labels[0])}` to a command. The parts are {', '.join(labels)}. On "
@@ -244,6 +248,44 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts:
         "A notebook is graded without its saved outputs, so save its plots as the files listed."])
 
 
+def _how_to_upload(portal_url: str, files: list[dict], commands: dict[str, str], parts: list[dict],
+                   labels: list[str], sources: list[str]) -> str:
+    """The same, for a lab whose files can be uploaded."""
+    where = f"[the portal]({portal_url})" if portal_url else "the course portal"
+    ways = {"folder": "**Folder:** choose this folder. Only the files that the portal needs are sent.",
+            "zip": "**Zip file:** make a zip of this folder, and choose it.",
+            "github": "**GitHub link:** commit and push to a **public GitHub repository of your own**, and paste the link "
+                      "to the folder there."}
+    steps = [f"`{commands['start']}` copies this folder into yours. Copying it by hand is fine too.",
+             "Do the work there. These files must be at these paths, capitals included:"]
+    if parts:
+        steps += [f"Your code writes its files to `{lab_rules.RESULTS}/`. `{commands['check']}` runs the lab's checks on "
+                  "your code, and says what to fix.",
+                  f"`{commands['copy_results']}` copies that run to `{lab_rules.FINAL}/`, which is graded. Do it again "
+                  "after any change to your code."]
+    steps += [f"`{commands['submit'] if parts else commands['check']}` says whether all is there, and how to submit it.",
+              f"Submit it on {where}, " + ("in the way that you choose there:" if len(sources) > 1 else "like this:")]
+    out = ["## How to do this lab, and submit it", ""]
+    for n, step in enumerate(steps, start=1):
+        out.append(f"{n}. {step}")
+        if n == 2:
+            out += [f"   - `{f['path']}`{' or `' + f['alt'] + '`' if f['alt'] else ''} (`{f['id']}`): {f['description']}"
+                    f"{_of_parts(f.get('parts', []))}" for f in files]
+    out += [f"   - {ways[s]}" for s in sources]
+    out += ["", "Then press Grade. **After any change, submit it again:** choose the folder or the zip again"
+            + (", or push." if "github" in sources else "."), ""]
+    if len(parts) > 1:
+        out += ["**You can do one part at a time.** Add its number or name to a command:", "",
+                *(f"- `--part {n}`, or `--part {p['id']}`: {p['title']}" for n, p in enumerate(parts, start=1)), ""]
+    elif labels:
+        out += [f"**You can check one part at a time.** Add `{lab_documents.part_option(labels[0])}` to a command. The parts "
+                f"are {', '.join(labels)}. On the portal, choose one part in the Part menu for early feedback, and All for "
+                "the final grade.", ""]
+    return "\n".join(out + [
+        f"Get the commands with `{commands['install']}`. They expect the course repository to be beside your folder.", "",
+        "A notebook is graded without its saved outputs, so save its plots as the files listed."])
+
+
 def _document_note(d: Document, public_paths: dict[str, list[str]], repo: str) -> str:
     if d.id in public_paths:
         links = [f"[{path}]({repo}/blob/HEAD/{path})" if repo else f"`{path}`" for path in public_paths[d.id]]
@@ -260,7 +302,8 @@ def _fence(text: str) -> str:
 
 
 def _rubric(title: str, questions: list[ET.Element], documents: list[Document], public_paths: dict[str, list[str]],
-            texts: dict[str, str], portal_url: str, repo: str, commands: dict[str, str], parts: list[dict]) -> str:
+            texts: dict[str, str], portal_url: str, repo: str, commands: dict[str, str], parts: list[dict],
+            sources: list[str]) -> str:
     """The question, the rubric and the points.  The solution, the grading notes
     and the items' own notes to the grader are left out."""
     files = {f["id"]: f for q in questions for f in lab_documents.read_submission(q)["files"]}
@@ -268,7 +311,7 @@ def _rubric(title: str, questions: list[ET.Element], documents: list[Document], 
     if len(questions) > 1:          # "part 1" would not say of which question
         files = {i: {k: v for k, v in f.items() if k != "parts"} for i, f in files.items()}
     out = [f"# {title}", "", ESTIMATE, "",
-           _how_to(portal_url, list(files.values()), commands, parts, labels)]
+           _how_to(portal_url, list(files.values()), commands, parts, labels, sources)]
     refs = set()
     for question in questions:
         text = _IMG_RE.sub("(A figure: see the lab's page on the portal.)", element_text(question.find("question_text")))
@@ -502,11 +545,15 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
     plan.withheld += ["the solution and the grading notes"]
 
     try:
-        lab_json = _lab_json(name, title, questions, portal_url, parts)
+        lab_sources = lab_documents.lab_sources(root)
+        lab_json = _lab_json(name, title, questions, portal_url, parts, lab_sources)
+    except DocumentError as exc:
+        raise PublishError(str(exc)) from exc
     except lab_rules.RuleError as exc:
         raise PublishError(str(exc)) from exc
     rubric = _rubric(title, questions, documents, public_paths, open_texts, portal_url, repo,
-                     lab_documents.student_commands(lab_folder, repo or public.name, results=bool(parts)), parts)
+                     lab_documents.student_commands(lab_folder, repo or public.name, results=bool(parts)), parts,
+                     lab_sources)
     for src in sorted({c["src"] for q in questions if (c := lab_documents.read_checks(q))}):
         text = (unit.parent / src).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
         add(f"{lab_folder}/{src}", text.encode("utf-8"), "the lab's checks, as they are")

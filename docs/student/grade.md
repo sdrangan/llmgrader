@@ -48,7 +48,7 @@ No mystery, no hidden steps — just a clean loop of *try → grade → improve*
   Required means that, if you are an NYU student in the class, you will have to submit a solution for that problem — see the [dashboard](./dashboard.md) for submitting solutions on Gradescope.  Every student, though — in the NYU class or just trying out the portal — is free and encouraged to try any problem for practice.  On desktop, once you open a question, the badge above the **Feedback** panel also shows whether it is `required` or `optional`.
 - In the **Question** panel (left side on desktop, or the **Question** tab on mobile), you will see the problem and any diagrams or code snippets.
 - Below the question, the **Your Solution** panel contains a composer where you enter your answer.  You can write in plain English, math, or short code fragments — whatever the question calls for.  The grader is flexible, but clearer answers usually get clearer feedback.
-- A **lab** is answered with a link to a folder in your GitHub repository.  See [Doing a Lab](./lab.md).
+- Some questions, such as a **lab**, are answered with files: a folder, a zip file or a link to GitHub.  See [Submitting Files](./files.md) and [Doing a Lab](./lab.md).
 
 ## The Solution Composer
 

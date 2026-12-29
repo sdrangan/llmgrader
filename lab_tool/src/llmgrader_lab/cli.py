@@ -55,6 +55,21 @@ def is_public(repo_url: str) -> bool | None:
         return None
 
 
+def by_git(folder: Path, lab: Lab) -> bool:
+    """Whether the work is submitted as a link to GitHub, and not uploaded.
+
+    Where a lab takes both, a folder in a repository on GitHub means a link."""
+    if rules.GITHUB not in lab.sources:
+        return False
+    if not lab.uploads:
+        return True
+    try:
+        rules.parse_remote(git("config", "--get", "remote.origin.url", cwd=nearest(folder)) or "")
+        return True
+    except (Stop, RuleError):       # a student who uploads needs no Git
+        return False
+
+
 # ------------------------------------------------------------------------- start
 
 def nearest(folder: Path) -> Path:
@@ -70,8 +85,13 @@ def start(source: Path, dest: Path | None) -> int:
                    "course repository, such as ../course/labs/kde")
     lab = rules.parse_lab((source / LAB_FILE).read_text(encoding="utf-8"))
     dest = (dest or Path("labs") / source.name).expanduser().resolve()
-    here = top(nearest(dest))
-    if here is not None and here == top(source):
+    try:
+        here, course = top(nearest(dest)), top(source)
+    except Stop:
+        if not lab.uploads:
+            raise
+        here = course = None        # no Git, and no need of it
+    if here is not None and here == course:
         raise Stop("This is the course repository. Go to your own repository first, then run the command again.")
     if source == dest or source in dest.parents:
         raise Stop("The lab cannot be copied into itself.")
@@ -102,12 +122,13 @@ def start(source: Path, dest: Path | None) -> int:
         print("\nAlready there, and left alone:")
         for k in kept:
             print(f"  {k}")
-    if here is None:
+    if here is None and not lab.uploads:
         print("\nNote: this folder is not in a git repository yet. It has to be in one, on GitHub, to submit.")
     if any(runs(p) for p in lab.parts):
         print(f"\nAs you work, run:\n  llmgrader_lab check {shown(dest)}{first_part(lab)}")
     else:
-        print(f"\nWhen you are done, commit, push, and run:\n  llmgrader_lab check {shown(dest)}")
+        print(f"\nWhen you are done, {'commit, push, and run' if by_git(dest, lab) else 'run'}:\n"
+              f"  llmgrader_lab check {shown(dest)}")
     return 0
 
 
@@ -177,7 +198,7 @@ def key(path: str) -> str:
     return unicodedata.normalize("NFC", path).casefold()
 
 
-def check_git(folder: Path, found: list[str]) -> tuple[list[tuple[bool | None, str]], str | None]:
+def check_git(folder: Path, found: list[str], uploads: bool = False) -> tuple[list[tuple[bool | None, str]], str | None]:
     """What to print for the repository, and the link to paste if there is one."""
     root = top(folder)
     if root is None:
@@ -242,7 +263,7 @@ def check_git(folder: Path, found: list[str]) -> tuple[list[tuple[bool | None, s
     out.append((public, {
         True: "The repository is public",
         False: f"{link.repo_url} is private, or does not exist. The portal cannot read it. Make it public in "
-               "Settings, under Danger Zone",
+               "Settings, under Danger Zone" + (". Or upload your folder: run this again with --upload" if uploads else ""),
         None: "Could not tell whether the repository is public"}[public]))
     return out, rules.folder_link(link, branch, rel_folder)
 
@@ -356,11 +377,13 @@ def check_part(folder: Path, lab: Lab, number: int, whole: Part, label: str = ""
     return all(ok for _, (ok, _) in rows)
 
 
-def check(folder: Path, name: str | None = None, submit: bool = False) -> int:
+def check(folder: Path, name: str | None = None, submit: bool = False, upload: bool = False) -> int:
     folder, lab = read_lab(folder)
+    if upload and not lab.uploads:
+        raise Stop("This lab takes a link to GitHub, and not an upload. Run the command again without --upload")
     chosen, label = choose(lab, name)
-    if submit or not any(runs(p.only(label) if label else p) for _, p in chosen):
-        return check_submission(folder, lab, chosen, whole=name is None, label=label)
+    if submit or upload or not any(runs(p.only(label) if label else p) for _, p in chosen):
+        return check_submission(folder, lab, chosen, whole=name is None, label=label, upload=upload)
 
     print(lab.title)
     # A list, so that every part runs
@@ -368,7 +391,7 @@ def check(folder: Path, name: str | None = None, submit: bool = False) -> int:
     n = chosen[0][0]
     ready = " --submit" if name else ""
     print("\n" + ((f"Every check of part {label} passed." if label else "Every check passed.") if all(passed) else "Fix these, and run this again. You can also submit what you have."))
-    print("After you commit and push, run:\n  " + (command("check", folder, lab, n, ready, label) if name
+    print(("After you commit and push, run:" if by_git(folder, lab) else "When you are ready to submit, run:") + "\n  " + (command("check", folder, lab, n, ready, label) if name
                                                    else f"llmgrader_lab check {shown(folder)} --submit"))
     print("These checks are a first look. The grader reads your work itself.")
     return 0 if all(passed) else 1
@@ -392,8 +415,8 @@ def check_results(folder: Path, lab: Lab, number: int, part: Part, label: str = 
 
 
 def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], whole: bool,
-                     label: str = "") -> int:
-    """Look at the files and at git, and run nothing."""
+                     label: str = "", upload: bool = False) -> int:
+    """Look at the files, and at git unless they are uploaded, and run nothing."""
     if label:
         chosen = [(n, p.only(label)) for n, p in chosen]
     wanted = lab.files if whole else chosen[0][1].files
@@ -401,7 +424,8 @@ def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], who
     checked = [(n, p) for n, p in chosen if p.checks]
     results = [check_results(folder, lab, n, p, label) for n, p in checked]
     found += [p.record for _, p in checked if exact(folder, p.record)]
-    repo, link = check_git(folder, found)
+    upload = upload or not by_git(folder, lab)
+    repo, link = ([], None) if upload else check_git(folder, found, lab.uploads)
     print(lab.title)
     for heading, rows in (("Files", files), ("Results", results), ("Repository", repo)):
         if rows:
@@ -416,7 +440,14 @@ def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], who
         print(f"\n{bad} thing{'s' * (bad > 1)} to fix. Then run this again.")
         return 1
     print("\nReady to submit." if None not in rows else "\nNothing to fix, but not everything could be checked.")
-    print(f"Paste this link into the portal:\n\n  {link}\n")
+    if upload:
+        folders, zips = (s in lab.sources for s in rules.UPLOADS)
+        print(f"On the portal, {'choose this folder' if folders else 'choose a zip of this folder'}:\n\n  {folder}\n")
+        if folders and zips:
+            print("You can also make a zip of it, and choose that.")
+        print("The portal takes only the files that it needs. After any change, choose it again there.")
+    else:
+        print(f"Paste this link into the portal:\n\n  {link}\n")
     if len(lab.parts) == 1 and lab.parts[0].labels:
         print(f"There, choose Part = {label} for feedback on this part, or All for the final grade." if label
               else "There, choose Part = All for the final grade.")
@@ -454,8 +485,9 @@ def copy_results(folder: Path, name: str | None = None) -> int:
         if failed:
             print(f"  Some checks failed in this run: {', '.join(failed)}. You can still submit it.")
     if copied:
-        print(f"\nNow commit and push:\n  git add {shown(folder)}\n  git commit -m \"{lab.name}\"\n  git push\n"
-              f"\nThen get the link to submit:\n  "
+        print((f"\nNow commit and push:\n  git add {shown(folder)}\n  git commit -m \"{lab.name}\"\n  git push\n"
+               "\nThen get the link to submit:\n  " if by_git(folder, lab)
+               else "\nThen see whether all is ready to submit:\n  ")
               + (command("check", folder, lab, chosen[0][0], " --submit", label) if name
                  else f"llmgrader_lab check {shown(folder)} --submit"))
     return 1 if problems else 0
@@ -475,7 +507,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="your lab's folder (default: this one)")
     p.add_argument("--part", help="one part of the lab, by its number or name (default: all)")
     p.add_argument("--submit", action="store_true",
-                   help="run nothing: check that the files are there, committed and pushed, and print the link")
+                   help="run nothing: check that the files are there, and say how to submit them. For a link to "
+                        "GitHub, also check that they are committed and pushed, and print the link")
+    p.add_argument("--upload", action="store_true",
+                   help="like --submit, for a folder that you will upload: leave out Git and GitHub")
     p = sub.add_parser("copy_results", help=f"copy your last results to {FINAL}, to be submitted")
     p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="your lab's folder (default: this one)")
     p.add_argument("--part", help="one part of the lab, by its number or name (default: all)")
@@ -489,7 +524,7 @@ def main(argv: list[str] | None = None) -> int:
             return start(a.lab, a.folder)
         if a.command == "copy_results":
             return copy_results(a.folder, a.part)
-        return check(a.folder, a.part, a.submit)
+        return check(a.folder, a.part, a.submit, a.upload)
     except (Stop, RuleError) as e:
         print(e, file=sys.stderr)
         return 2

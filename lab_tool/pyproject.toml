@@ -1,6 +1,6 @@
 [project]
 name = "llmgrader-lab"
-version = "0.3.0"
+version = "0.4.0"
 description = "Start a course lab, and check that it is ready to submit to LLM Grader"
 readme = "README.md"
 requires-python = ">=3.10"

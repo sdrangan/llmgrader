@@ -16,6 +16,7 @@ import csv
 import io
 from datetime import datetime, timezone
 import requests
+from werkzeug.exceptions import RequestEntityTooLarge
 
 import shutil
 from pathlib import Path
@@ -24,7 +25,7 @@ from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FAL
 from llmgrader.services.grader import GRADE_STAGES, preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
 from llmgrader.services.lab_documents import for_part
-from llmgrader.services.lab_rules import RuleError, parse_link
+from llmgrader.services.lab_rules import GITHUB, MAX_TOTAL_BYTES, SOURCES, UPLOADS, RuleError, parse_link
 from llmgrader.services import lab_submission
 from llmgrader.services.pkg_assets import is_servable
 from llmgrader.services.question_refs import QuestionRefError, QuestionRefs
@@ -94,6 +95,34 @@ def portal_origin() -> str:
 # would hand one visitor's session to the next.
 SESSIONLESS_ENDPOINTS = {"course.public_question"}
 PUBLIC_QUESTION_MAX_AGE_S = 300
+
+
+#: An upload's files, and room for the form around them and what the checks found.
+MAX_UPLOAD_BYTES = MAX_TOTAL_BYTES + 2_000_000
+
+
+def read_grade_request() -> tuple[dict, dict[str, bytes] | None]:
+    """``(fields, files)`` of a request to grade.  *files* is None unless it is an upload.
+
+    An upload is a form: ``payload`` has the fields as JSON, with the ``paths`` of
+    the files in the order that they are sent.  A path is not taken from a file's
+    own name, which browsers and servers clean up in different ways.
+    """
+    if request.mimetype != "multipart/form-data":
+        data = request.get_json(silent=True)
+        return data if isinstance(data, dict) else {}, None
+    request.max_content_length = MAX_UPLOAD_BYTES
+    try:
+        data = json.loads(request.form.get("payload", ""))
+        paths, files = data["paths"], request.files.getlist("file")
+        if not isinstance(paths, list) or len(paths) != len(files):
+            raise ValueError("a path for each file")
+    except (ValueError, KeyError, TypeError) as exc:
+        raise lab_submission.SubmissionError("The upload cannot be read. Nothing was graded.") from exc
+    # Checked before anything is read, so that a path is always a string.
+    if not all(isinstance(path, str) for path in paths) or len(set(paths)) != len(paths):
+        raise lab_submission.SubmissionError("The upload has the same file twice. Nothing was graded.")
+    return data, {path: file.read() for path, file in zip(paths, files)}
 
 
 class APIController:
@@ -582,7 +611,17 @@ class APIController:
                        finished_at_ts=time.time(), **fields)
             self.release_active_job_locked(job)
 
-    def fetch_lab_files(self, job_id: str, job: dict):
+    def source_problem(self, question: dict, source, uploaded: bool) -> str | None:
+        """Why *source* cannot be used for a file submission, or None.  An admin may use any, to try it."""
+        if source not in SOURCES or uploaded != (source in UPLOADS):
+            return "The request does not say where the files come from."
+        allowed = question["submission"]["sources"]
+        if source in allowed or self.is_admin_request():
+            return None
+        names = {"github": "a link to GitHub", "folder": "a folder", "zip": "a zip file"}
+        return f"This question does not take {names[source]}. It takes {' or '.join(names[s] for s in allowed)}."
+
+    def fetch_lab_files(self, job_id: str, job: dict, uploaded: dict[str, bytes] | None = None):
         """A lab's files, or None if the job was stopped here, before any paid call.
 
         On the job's own thread: the portal has one worker, and a request that
@@ -591,7 +630,11 @@ class APIController:
         try:
             # Only what the part being graded needs, so that nobody is asked for a later part's files.
             files, checks = for_part(job["question_dict"], job["part_label"])
-            submission = lab_submission.fetch(job["student_soln"], files, checks)
+            if uploaded is not None:
+                submission = lab_submission.read_upload(uploaded, files, checks, job["source"])
+                job["student_soln"] = submission.answer()
+            else:
+                submission = lab_submission.fetch(job["student_soln"], files, checks)
         except lab_submission.SubmissionError as exc:
             self.stop_grade_job(job_id, "error", str(exc), error=str(exc))
             return None
@@ -607,6 +650,8 @@ class APIController:
     def run_grade_job(self, job_id: str) -> None:
         with self.grade_job_lock:
             job = self.grade_jobs.get(job_id)
+            # The job is kept for an hour after it ends, and an upload is not.
+            uploaded = job.pop("uploaded", None) if job else None
             if not job or job["status"] != "queued":
                 return
             job["status"] = "running"
@@ -625,7 +670,9 @@ class APIController:
         try:
             if job["question_dict"].get("submission"):
                 self.note_grade_progress(job_id, progress=("files", 0))
-                lab["submission"] = self.fetch_lab_files(job_id, job)
+                lab["submission"] = self.fetch_lab_files(job_id, job, uploaded)
+                uploaded = None
+                lab["is_test"] = job["is_test"]
                 self.note_grade_progress(job_id, progress=None)
                 with self.grade_job_lock:
                     expired = self.grade_jobs.get(job_id, {}).get("status") != "running"
@@ -673,6 +720,9 @@ class APIController:
             current["status"] = "done"
             current["message"] = "Grading complete."
             current["result"] = grade_result
+            if job["source"] in UPLOADS:
+                # The answer to save and to submit: what was graded, in place of a link.
+                current["result"] = {**grade_result, "submitted": job["student_soln"]}
             current["finished_at"] = self.utc_now()
             current["finished_at_ts"] = time.time()
             self.release_active_job_locked(current)
@@ -995,6 +1045,10 @@ class APIController:
             # A tier also goes out as one: it follows the student's provider.
             payload["preferred_model_resolved"] = preferred_model_for(question, qtag)
             payload["preferred_tier"] = preferred_tier(question.get("preferred_model"))
+            if question.get("submission") and self.is_admin_request():
+                # What an admin may use as well, to try the question.
+                payload["submission"] = {**question["submission"], "admin_sources": [
+                    s for s in SOURCES if s not in question["submission"]["sources"]]}
             return payload
 
         @course_bp.get("/unit/<unit_name>")
@@ -1071,7 +1125,13 @@ class APIController:
         @course_bp.post("/grade")
         @course_bp.post("/grade/jobs")
         def start_grade_job():
-            data = request.get_json(silent=True) or {}
+            try:
+                data, uploaded = read_grade_request()
+            except lab_submission.SubmissionError as exc:
+                return jsonify({"error": str(exc)}), 400
+            except RequestEntityTooLarge:
+                return jsonify({"error": f"The files add up to more than {MAX_TOTAL_BYTES/1e6:.0f} MB. "
+                                         "Nothing was graded."}), 413
             session_id = session.get("session_id")
 
             unit = data.get("unit")
@@ -1103,13 +1163,29 @@ class APIController:
             qdata = u[qtag]
             tools = qdata.get("tools", [])
             fetch_seconds = 0.0
+            source, is_test = None, False
             if qdata.get("submission"):
+                source = data.get("source", GITHUB)
+                problem = self.source_problem(qdata, source, uploaded is not None)
+                if problem:
+                    return jsonify({"error": problem}), 403
                 try:
-                    parse_link(str(student_soln))
+                    if uploaded is None:
+                        parse_link(str(student_soln))
+                        fetch_seconds = lab_submission.FETCH_SECONDS
+                    else:
+                        lab_submission.check_paths(list(uploaded), qdata)
+                        student_soln = ""
                 except RuleError as exc:
                     return jsonify({"error": f"{exc}."}), 400
+                except lab_submission.SubmissionError as exc:
+                    return jsonify({"error": str(exc)}), 400
                 solution_images = []
-                fetch_seconds = lab_submission.FETCH_SECONDS
+                # Signed in as an admin: in dev-open everyone is one, and nobody is a student.
+                user = self.current_user()
+                is_test = bool(user and user["is_admin"])
+            elif uploaded is not None:
+                return jsonify({"error": "This question does not take files."}), 400
 
             # An explicitly chosen model always wins; preferred_model only sets
             # the default for a client that sent none.
@@ -1151,6 +1227,9 @@ class APIController:
                     "qtag": qtag,
                     "part_label": part_label,
                     "student_soln": student_soln,
+                    "source": source,
+                    "uploaded": uploaded,
+                    "is_test": is_test,
                     "question_dict": qdata,
                     "model": model,
                     "api_key": api_key,

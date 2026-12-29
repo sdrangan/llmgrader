@@ -14,5 +14,6 @@ Use the links below to jump into the parts you need:
 
 * [How to answer and grade questions](./grade.md)
 * [View the dashboard and submitting answers to Gradescope](./dashboard.md)
-* [Do a lab on your own computer, and submit it from GitHub](./lab.md)
+* [Submit files: a folder, a zip or a link](./files.md)
+* [Do a lab on your own computer, and submit it](./lab.md)
 * [Study with your own AI assistant](./mcp.md) (new, early)

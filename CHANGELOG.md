@@ -4,6 +4,32 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
+## Unreleased
+
+- **Students can upload their files.** `<submission sources="folder, zip, github">` says where the
+  files may come from: a folder or a zip on the student's computer, or a public GitHub repository.
+  The first is the one that the page recommends. The browser sends only the files that the
+  question needs, and shows them first. All sources are read, limited, graded and scored alike.
+  `type="github"`, or no attribute, means what it always did.
+- **An upload is not kept.** The database has each file's name, size and SHA-256, and not its
+  text. The feedback says "uploaded" where it names the commit of a GitHub submission.
+- An admin can use any source on any file submission. A signed-in admin's try is marked `is_test`,
+  and the ready-made Analytics queries leave it out. One of them lists only these.
+- `llmgrader-lab` 0.4.0: `check` needs no Git for a lab that can be uploaded, and says which folder
+  to choose. `--upload` leaves out the Git checks for a folder that is on GitHub.
+- `RUBRIC.md` and the MCP's `get_question` say how each lab can be submitted.
+
+### Upgrading
+
+- Nothing to change for an existing course.
+- Upgrade the portal before you load a package that uses `sources`: an older portal cannot load a
+  unit that has it.
+- The `submissions` table gets three columns by itself: `submission_source`, `submission_files`
+  and `is_test`. In a query of your own, leave out tests with `is_test IS NOT 1`.
+- For a lab that can be uploaded, list `llmgrader-lab>=0.4` in the course's `requirements.txt`, and
+  run `llmgrader_publish_lab` again. An older tool still asks for GitHub.
+- The portal now needs Flask 3.1 or later.
+
 ## 0.9.0
 
 - The guide explains what a lab is, follows the KDE lab from the question to the grade, and

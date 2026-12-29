@@ -4,7 +4,7 @@ For students in a course that grades labs with
 [LLM Grader](https://github.com/sdrangan/llmgrader). It copies a lab's starting files into
 your repository, runs the lab's own checks on your code, and tells you whether your work is ready to submit.
 
-It needs Python 3.10 or later and [Git](https://git-scm.com/). Your course may install it for you.
+It needs Python 3.10 or later, and [Git](https://git-scm.com/) for a lab that you submit from GitHub. Your course may install it for you.
 
 ```bash
 pip install llmgrader-lab
@@ -36,6 +36,12 @@ the link to paste into the portal. It does not check that your answers are right
 The names have to match exactly, capitals included. Windows and Macs ignore capitals, but GitHub does not, so
 `check` compares with the names that Git has.
 
+## A lab that you upload
+
+Some labs let you upload your folder, or a zip of it, instead of a link. Then you need no Git and no GitHub:
+`check` looks only at the files, and says what to choose on the portal. If your folder is on GitHub, it gives you
+the link. Add `--upload` to upload the folder anyway.
+
 ## A lab with checks
 
 Some labs come in parts, with checks that run your code. Your code writes its plots to `results/`. Run the
@@ -63,6 +69,9 @@ If `llmgrader_lab` is not found, use `python -m llmgrader_lab`. A longer guide i
 [Doing a Lab](https://sdrangan.github.io/llmgrader/docs/student/lab.html).
 
 ## For instructors
+
+`"sources": ["folder", "zip", "github"]` in `lab.json` says how a lab can be submitted. Without it, only by a link
+to GitHub. This needs version 0.4; an older one asks for GitHub.
 
 A lab is a folder with a `lab.json`:
 

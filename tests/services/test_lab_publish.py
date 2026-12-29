@@ -455,3 +455,33 @@ def test_the_example_lab_publishes(public):
     assert len(blocks) == 6
     for line in "\n".join(blocks).splitlines():
         assert line.strip() not in student
+
+
+# ------------------------------------------------------- where the files come from
+
+def test_a_lab_that_is_uploaded(lab, public):
+    write_plan(make_plan(lab / "a.xml", public))
+    before = published(public)
+    assert "sources" not in json.loads(before["labs/a/lab.json"]), "a lab for GitHub is as it was"
+
+    change(lab, 'type="github"', 'sources="folder,zip"')
+    write_plan(make_plan(lab / "a.xml", public))
+    after = published(public)
+    assert json.loads(after["labs/a/lab.json"])["sources"] == ["folder", "zip"]
+    rubric = after["labs/a/RUBRIC.md"].decode()
+    assert "choose this folder" in rubric and "make a zip" in rubric and "GitHub" not in rubric.partition("## Lab one")[0]
+    assert "`lab.py` or `more.ipynb` (`code`): The code" in rubric
+    assert {k for k in before if before[k] != after[k]} == {"labs/a/lab.json", "labs/a/RUBRIC.md"}
+
+    change(lab, 'sources="folder,zip"', 'sources="folder,github"')
+    write_plan(make_plan(lab / "a.xml", public))
+    assert "public GitHub repository" in published(public)["labs/a/RUBRIC.md"].decode()
+
+
+def test_the_questions_of_a_lab_have_one_folder(lab, public):
+    text = (lab / "a.xml").read_text(encoding="utf-8")
+    question = text[text.index("<question "):text.index("</question>") + 11]
+    second = question.replace("Lab one", "Lab two").replace('type="github"', 'sources="zip"')
+    (lab / "a.xml").write_text(text.replace(question, question + second), encoding="utf-8")
+    with pytest.raises(PublishError, match="allow different sources"):
+        make_plan(lab / "a.xml", public)

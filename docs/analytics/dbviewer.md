@@ -35,6 +35,11 @@ package it was graded against, so a grade can be traced to the rubric that
 produced it. The **Submissions by package version** preset shows when each
 version was in use.
 
+For a question answered with files, `submission_source` says where they came from, and
+`submission_files` has their names, sizes and hashes. The text of an uploaded file is not kept.
+`is_test` is 1 when a signed-in admin tried such a question. The ready-made queries leave those rows
+out, and **Admins' tests of file submissions** lists them.
+
 ---
 
 ## Default Table Columns

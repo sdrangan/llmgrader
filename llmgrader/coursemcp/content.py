@@ -26,7 +26,7 @@ from llmgrader.coursemcp.materials import UnitResolver, load_materials
 from llmgrader.coursemcp.questions import CourseQuestions
 from llmgrader.services.grader import GraderRawResult, _build_message_content
 from llmgrader.services.lab_documents import part_option, student_commands
-from llmgrader.services.lab_rules import is_result
+from llmgrader.services.lab_rules import UPLOADS, is_result
 from llmgrader.services.prompt import document_label
 from llmgrader.services.question_refs import QuestionRefs
 from llmgrader.services.unit_parser import DEFAULT_UNIT_TYPE
@@ -392,6 +392,31 @@ HOW_TO_SUBMIT = (
     "outputs, so its plots must be saved as the files listed."
 )
 
+HOW_TO_SUBMIT_FILES = (
+    "The student puts these files at these paths, in one folder, and submits "
+    "it on the portal (portal_url), in one of these ways: {ways}. After any "
+    "change, they submit it again. A notebook is read without its saved "
+    "outputs, so its plots must be saved as the files listed."
+)
+
+WAYS_TO_SUBMIT = {
+    "folder": "choose the folder, from which only the files needed are sent",
+    "zip": "choose a zip of the folder",
+    "github": (
+        "push it to a public GitHub repository of their own, and paste the "
+        "link to the folder"
+    ),
+}
+
+HOW_TO_USE_COMMANDS_FILES = (
+    "Run these in the student's own folder for the course, with the course "
+    "repository beside it. start copies the lab's starting files and its "
+    "rubric, and never overwrites the student's work. The last command says "
+    "what is missing, and how to submit. They save time and are not required. "
+    "RUBRIC.md in the lab's folder has the rubric, for an assistant that reads "
+    "the student's files."
+)
+
 HOW_TO_USE_COMMANDS = (
     "Run these in the student's own repository, with the course repository "
     "cloned beside it. start copies the lab's starting files and its rubric, "
@@ -405,10 +430,19 @@ HOW_TO_USE_COMMANDS = (
 ONE_OF_THE_PARTS = "This question is one part of the lab, and the commands name it. "
 
 HOW_TO_USE_PARTS = (
-    "The lab is one question with the parts {parts}, and one link serves for "
+    "The lab is one question with the parts {parts}, and one folder serves for "
     "all of them. To check one part while working, add --part and its label "
     "to a command, such as {first}. On the portal, the student chooses "
     "one part for early feedback, and All for the final grade."
+)
+
+HOW_TO_USE_RESULTS_FILES = (
+    "The code "
+    "writes its files in results/. check runs the "
+    "lab's checks and says what to fix. copy_results copies that run to "
+    "results_final/, which is graded, and submit says whether "
+    "all is ready. After any change to the code, run check and copy_results "
+    "again, or the portal calls the results out of date."
 )
 
 HOW_TO_USE_RESULTS = (
@@ -428,7 +462,10 @@ def check_entries(question: dict) -> list[dict]:
 
 def lab_submission(grader, unit_name: str, question: dict) -> dict:
     """What to submit for a lab, how, and the commands that help."""
-    submission = {**question["submission"], "how_to_submit": HOW_TO_SUBMIT}
+    sources = question["submission"]["sources"]
+    uploads = any(s in UPLOADS for s in sources)
+    submission = {**question["submission"], "how_to_submit": HOW_TO_SUBMIT_FILES.format(
+        ways="; or ".join(WAYS_TO_SUBMIT[s] for s in sources)) if uploads else HOW_TO_SUBMIT}
     part = submission.get("part")       # None for a lab that is one question
     results = bool(part or question.get("checks") or any(is_result(f["path"]) for f in submission["files"]))
     folder = (grader.unit_metadata.get(unit_name) or {}).get("lab_folder")
@@ -438,9 +475,10 @@ def lab_submission(grader, unit_name: str, question: dict) -> dict:
         if repo:
             submission["course_repository"] = repo
         submission["commands"] = {**student_commands(folder, repo, part, results=results),
-                                  "how_to_use": HOW_TO_USE_COMMANDS}
+                                  "how_to_use": HOW_TO_USE_COMMANDS_FILES if uploads else HOW_TO_USE_COMMANDS}
     if results:
-        submission["how_to_use_results"] = (ONE_OF_THE_PARTS if part else "") + HOW_TO_USE_RESULTS
+        submission["how_to_use_results"] = (ONE_OF_THE_PARTS if part else "") + (
+            HOW_TO_USE_RESULTS_FILES if uploads else HOW_TO_USE_RESULTS)
     named = question.get("checks", {}).get("items", []) + submission["files"]
     if not part and any(entry.get("part") or entry.get("parts") for entry in named):
         labels = part_labels(question)

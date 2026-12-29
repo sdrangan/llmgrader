@@ -1926,6 +1926,7 @@ class Grader:
             solution_images: list[str] | None = None,
             session_id: str | None = None,
             submission=None,
+            is_test: bool = False,
             on_progress=None,
             on_thinking=None) -> GradeResult:
         """
@@ -1960,7 +1961,10 @@ class Grader:
             Optional 8-character hex session UUID for analytics (no PII).
         submission: Submission | None
             The files of a lab (services/lab_submission.py), which a question
-            with a <submission> needs; student_soln is then their link.
+            with a <submission> needs; student_soln is then their link, or
+            for an upload their names and hashes.
+        is_test: bool
+            An admin trying a question: stored, and kept out of the statistics.
         on_progress: callable | None
             Called on a worker thread as ``on_progress(stage, item)`` while
             Claude replies, with a stage of GRADE_STAGES.  Safe
@@ -2170,6 +2174,12 @@ class Grader:
         # ---------------------------------------------------------
         saved_image_paths = self.save_solution_images(solution_images or [])
 
+        # An upload is not kept: the student chose not to publish it.
+        stored_prompt = task
+        if submission is not None and submission.uploaded:
+            stored_prompt, _ = self.build_task_prompt(
+                question_dict, student_soln, part_label=part_label, submission=submission.without_contents())
+
         # ---------------------------------------------------------
         # 6. Log submission to database (ALWAYS happens)
         # ---------------------------------------------------------
@@ -2190,6 +2200,9 @@ class Grader:
             grading_notes=grading_notes,
             student_soln=student_soln,
             submission_commit=submission.commit if submission is not None else None,
+            submission_source=(submission.source or None) if submission is not None else None,
+            submission_files=json.dumps(submission.record()) if submission is not None else None,
+            is_test=1 if is_test else None,
             part_label=part_label,
             unit_name=unit_name,
             qtag=qtag,
@@ -2199,7 +2212,7 @@ class Grader:
             model=model,
             timeout=timeout,
             latency_ms=latency_ms,
-            raw_prompt=task,
+            raw_prompt=stored_prompt,
             result=grade.get("result", "error"),
             full_explanation=grade.get("full_explanation", ""),
             feedback=grade.get("feedback", ""),

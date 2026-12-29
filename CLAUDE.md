@@ -615,8 +615,8 @@ first, 30% relative cutoff) and merges literal line hits from text files
 
 ### Labs
 
-`plans/lab_documents.md`. A question with a `<submission>` is answered with a
-link to a folder in a public GitHub repository. `services/lab_submission.py` reads
+`plans/lab_documents.md`. A question with a `<submission>` is answered with
+files, by default from a link to a folder in a public GitHub repository. `services/lab_submission.py` reads
 only the listed files, on the grade job's thread (never in a request: one worker),
 at the commit it gets from git's own ref listing, since the API's rate limit is
 shared by a class. It follows no redirect. Missing files end the job as
@@ -641,6 +641,17 @@ holds them equal. The tool goes to PyPI as `llmgrader-lab` from
 its tests run on three systems, since only GitHub tells capitals apart. `check` compares
 names with git's index, and not only the disk. Its commands for a lab are written once, in
 `lab_documents.student_commands`, for `RUBRIC.md` and `get_question`.
+
+**Uploads** (`plans/file_submissions.md`). `<submission sources="folder, zip, github">`; without
+it, `github`. `static/js/file-submission.js` takes the files out of a folder or a zip, so the
+portal never opens a zip, and posts a multipart form to the same `/grade/jobs`. `start_grade_job`
+checks the source (the question's, or any for an admin) and every path (`check_paths`) before a job
+exists. `read_upload` then goes through `read_files` and `read_results` like every source, so a
+prompt is the same whichever was used; a new source is one more `read(path)`. **An upload's bytes
+and text are never kept:** not in a file, not in the job after it starts, and not in `raw_prompt`,
+which is built again from `Submission.without_contents()`. A signed-in admin's file submission has
+`is_test = 1`, which Analytics leaves out (`NOT_A_TEST`). A message that says what to do next takes
+its ending from `_then(source)`: never write "push" into one.
 
 **Parts and checks** (`plans/lab_checks.md`) are in the tool: `runner.py` runs the author's
 checks and the student's code in one new process, and imports nothing but the standard library,

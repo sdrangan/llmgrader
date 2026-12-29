@@ -296,7 +296,7 @@ def test_the_question_has_the_students_commands(client, monkeypatch):
     monkeypatch.setattr(content, "load_materials",
                         lambda _: SimpleNamespace(code={"repo": "https://github.com/ada/course"}))
     grader = SimpleNamespace(soln_pkg="", unit_metadata={"Lab": {"lab_folder": "labs/a"}, "Exam": {}})
-    question = {"submission": {"type": "github", "files": []}}
+    question = {"submission": {"sources": ["github"], "files": []}}
     got = content.lab_submission(grader, "Lab", question)
     assert got["course_repository"] == "https://github.com/ada/course"
     assert got["commands"]["start"] == "llmgrader_lab start ../course/labs/a"

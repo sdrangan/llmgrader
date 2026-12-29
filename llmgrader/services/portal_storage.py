@@ -66,6 +66,14 @@ class PortalStorage:
         "student_soln": "TEXT",
         # For a lab, student_soln is the link, and this the commit graded.
         "submission_commit": "TEXT",
+        # Where its files came from, one of lab_rules.SOURCES, and what they
+        # were: [{path, size, sha256}].  For an upload, the prompt is stored
+        # without their text (plans/file_submissions.md).
+        "submission_source": "TEXT",
+        "submission_files": "TEXT",
+        # 1 for an admin trying a file submission.  NULL for everyone else, and
+        # for rows that predate the column.
+        "is_test": "INTEGER",
         "model": "TEXT",
         "timeout": "REAL",
         "latency_ms": "INTEGER",
@@ -111,6 +119,9 @@ class PortalStorage:
         "tools_json": "text",
         "client_id": "text",
         "submission_commit": "text",
+        "submission_source": "text",
+        "submission_files": "text",
+        "is_test": "bool",
     }
 
     def __init__(self):
@@ -213,6 +224,9 @@ class PortalStorage:
             "course_id": "TEXT",
             "package_version": "TEXT",
             "submission_commit": "TEXT",
+            "submission_source": "TEXT",
+            "submission_files": "TEXT",
+            "is_test": "INTEGER",
         }
 
         # Add each column if missing

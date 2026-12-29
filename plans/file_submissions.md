@@ -1,6 +1,7 @@
 # Plan: file submissions from GitHub or the student's computer
 
-**Status: proposed (2026-12-29). Nothing is built.** It extends `lab_documents.md` and
+**Status: step 1 is built (2026-12-29); steps 2 to 4 are not.** Decision 1 was agreed with step 1.
+Decisions 2 to 4 are open. It extends `lab_documents.md` and
 `lab_checks.md`. The request it answers is at the end, word for word.
 
 None of the requests that this one replaces has started: no branch has unmerged work on

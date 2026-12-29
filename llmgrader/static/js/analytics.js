@@ -269,9 +269,14 @@ function currentCourseId() {
 // row written outside a course keeps course_id NULL, so neither hides here by
 // accident.  The clause is plain SQL in an editable box: widen it to all
 // courses by deleting the WHERE line.
+//
+// An admin trying a file submission is no student: is_test marks the row, and
+// "Admins' tests" below shows them.  IS NOT, since every other row has NULL.
+const NOT_A_TEST = "is_test IS NOT 1";
+
 function defaultAnalyticsQuery() {
     const courseId = currentCourseId();
-    const where = courseId ? `\nWHERE course_id = '${courseId}'` : "";
+    const where = courseId ? `\nWHERE course_id = '${courseId}' AND ${NOT_A_TEST}` : `\nWHERE ${NOT_A_TEST}`;
     return `
 SELECT id, timestamp, course_id, unit_name, qtag, result, model
 FROM submissions${where}
@@ -310,7 +315,8 @@ function gradePresets() {
             sql: `
 SELECT substr(timestamp, 1, 10) AS day, unit_name, COUNT(*) AS submissions,
        ROUND(AVG(points), 2) AS avg_points
-FROM submissions${courseClause("course_id", "WHERE")}
+FROM submissions
+WHERE ${NOT_A_TEST}${courseClause("course_id", "AND")}
 GROUP BY day, unit_name
 ORDER BY day DESC, submissions DESC
 `.trim()
@@ -320,7 +326,8 @@ ORDER BY day DESC, submissions DESC
             sql: `
 SELECT COALESCE(package_version, '(none)') AS package_version, COUNT(*) AS submissions,
        MIN(timestamp) AS first, MAX(timestamp) AS last
-FROM submissions${courseClause("course_id", "WHERE")}
+FROM submissions
+WHERE ${NOT_A_TEST}${courseClause("course_id", "AND")}
 GROUP BY package_version
 ORDER BY last DESC
 `.trim()
@@ -330,7 +337,16 @@ ORDER BY last DESC
             sql: `
 SELECT id, timestamp, unit_name, qtag, model, timed_out, result, latency_ms
 FROM submissions
-WHERE (timed_out = 1 OR result = 'error')${courseClause("course_id", "AND")}
+WHERE (timed_out = 1 OR result = 'error') AND ${NOT_A_TEST}${courseClause("course_id", "AND")}
+ORDER BY id DESC
+`.trim()
+        },
+        {
+            label: "Admins' tests of file submissions",
+            sql: `
+SELECT id, timestamp, unit_name, qtag, part_label, submission_source, points, max_points, model
+FROM submissions
+WHERE is_test = 1${courseClause("course_id", "AND")}
 ORDER BY id DESC
 `.trim()
         }

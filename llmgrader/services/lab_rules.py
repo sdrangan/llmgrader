@@ -27,6 +27,11 @@ MAX_TOTAL_BYTES = 20_000_000
 #: What a file may add to the prompt, after a notebook loses its outputs.
 MAX_TEXT_CHARS = 100_000
 
+#: Where the files may come from: a public repository, or the student's own computer.
+GITHUB = "github"
+UPLOADS = ("folder", "zip")
+SOURCES = (GITHUB, *UPLOADS)
+
 IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 TEXT_EXTENSIONS = frozenset("""
     .md .txt .rst .tex .csv .tsv .json .yaml .yml .toml .ini .cfg .xml .html .css
@@ -105,6 +110,12 @@ class Lab:
     files: tuple[LabFile, ...]
     portal_url: str = ""
     parts: tuple[Part, ...] = ()
+    sources: tuple[str, ...] = (GITHUB,)    # those that this version knows
+
+    @property
+    def uploads(self) -> bool:
+        """Whether a student may upload the files."""
+        return any(s in self.sources for s in UPLOADS)
 
 
 def used_by(label: str, *labels: str) -> bool:
@@ -326,7 +337,9 @@ def parse_lab(text: str) -> Lab:
             raise RuleError(f"{LAB_FILE} lists no files")
         if not parts and d.get("labels"):       # one question, with nothing to run or to copy
             parts = (Part(d["lab"], d.get("title", d["lab"]), files, None, _labels(d["labels"])),)
-        return Lab(d["lab"], d.get("title", d["lab"]), files, d.get("portal_url", ""), parts)
+        # A source of a newer version is left out: the portal lists it, and the rest still work.
+        sources = tuple(s for s in d.get("sources", [GITHUB]) if s in SOURCES) or (GITHUB,)
+        return Lab(d["lab"], d.get("title", d["lab"]), files, d.get("portal_url", ""), parts, sources)
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         if isinstance(e, RuleError):
             raise
