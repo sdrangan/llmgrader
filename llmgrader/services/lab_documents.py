@@ -256,6 +256,13 @@ def _graded_documents(root: ET.Element) -> list[Document]:
 
 # ------------------------------------------------------------------ the checks
 
+#: A warning here, so that a portal still loads such a unit, and an error in ``llmgrader_validate``.
+FILES_AND_TOOL = (
+    "has both <submission> and <tool>web_search</tool>. A question is a file submission, where the model reads the "
+    "listed files, or an open project, where it browses a public link. Remove <tool> to have the files graded, or "
+    "remove <submission> if the files cannot be named in advance.")
+
+
 def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
     """``(errors, warnings)`` that the unit file shows by itself.
 
@@ -300,7 +307,7 @@ def unit_problems(root: ET.Element) -> tuple[list[str], list[str]]:
             errors += [f"{path}: <checks>: {e}" for e in _checks_problems(checks, question)]
         errors += [f"{path}: {e}" for e in _label_problems(question)]
         if submission and question.find("tool") is not None:
-            warnings.append(f"{path}: <tool> is not needed with <submission>: the portal fetches the files.")
+            warnings.append(f"{path}: {FILES_AND_TOOL}")
 
         for where, text in _ref_texts(question):
             for kind, ref in sorted(refs_in(text)):
@@ -468,9 +475,7 @@ def _source_problems(sources: list[str]) -> list[str]:
         return [f"<submission>: sources= is empty. {known}"]
     problems = []
     for name in dict.fromkeys(sources):
-        if name == "private-github":
-            problems.append(f"<submission>: this version cannot read a private repository yet. {known}")
-        elif name not in lab_rules.SOURCES:
+        if name not in lab_rules.SOURCES:
             problems.append(f"<submission>: '{name}' is not a source of files. {known}")
         elif sources.count(name) > 1:
             problems.append(f"<submission>: sources= lists '{name}' twice.")

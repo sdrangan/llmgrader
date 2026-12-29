@@ -42,6 +42,7 @@ from io import StringIO
 from pathlib import Path, PurePosixPath
 
 from llmgrader.services import lab_documents, lab_submission
+from llmgrader.services.lab_rules import UPLOADS
 from llmgrader.services.unit_parser import UnitParser, clean_cdata
 
 
@@ -1425,14 +1426,15 @@ def load_case_images(case: TestCase, test_file_path: str) -> list[str]:
     return data_uris
 
 
-def load_case_submission(case: TestCase, test_file_path: str, submission: dict, checks: dict | None = None):
+def load_case_submission(case: TestCase, test_file_path: str, submission: dict, checks: dict | None = None,
+                         used: dict[str, bytes] | None = None):
     """The files of a case's ``<submission_dir>``, read as a repository's would be."""
     folder = os.path.normpath(os.path.join(
         os.path.dirname(os.path.abspath(test_file_path)), case.submission_dir or ""))
     if not case.submission_dir or not os.path.isdir(folder):
         raise GradeTestError(f"<submission_dir> '{case.submission_dir or ''}' is not a folder.")
     try:
-        return lab_submission.read_folder(folder, submission["files"], checks)
+        return lab_submission.read_folder(folder, submission["files"], checks, used)
     except lab_submission.SubmissionError as exc:
         raise GradeTestError(f"<submission_dir> '{case.submission_dir}': {exc}") from exc
 
@@ -2254,6 +2256,8 @@ class SubmissionQuestion:
     feedback: str = ""
     explanation: str = ""
     images: list[str] = field(default_factory=list)
+    #: What a student would have uploaded, for a question that takes uploads.
+    files: dict[str, bytes] = field(default_factory=dict)
 
     @property
     def answered(self) -> bool:
@@ -2484,6 +2488,16 @@ def _submission_course_id(grader) -> str:
     return slugify_course_id(block.get("name", ""), block.get("semester", ""))
 
 
+def _uploaded_files(item, question_dict: dict) -> dict[str, bytes]:
+    """The files that the portal's page keeps with an upload.  A link has none."""
+    submission = question_dict.get("submission")
+    if not submission or not set(submission["sources"]) & set(UPLOADS):
+        return {}
+    used: dict[str, bytes] = {}
+    load_case_submission(item.case, item.file_path, submission, question_dict.get("checks"), used)
+    return used
+
+
 def _submission_questions(plan: SubmissionPlan) -> list[SubmissionQuestion]:
     """One entry per required qtag, in the unit's own question order."""
     questions: list[SubmissionQuestion] = []
@@ -2535,6 +2549,7 @@ def _submission_questions(plan: SubmissionPlan) -> list[SubmissionQuestion]:
                 feedback=attempt.feedback or "",
                 explanation=attempt.full_explanation or "",
                 images=load_case_images(item.case, item.file_path),
+                files=_uploaded_files(item, question_dict),
             )
         )
 
@@ -2610,6 +2625,15 @@ def _write_submission_images(directory: str, questions: list[SubmissionQuestion]
                 handle.write(base64.b64decode(encoded))
 
 
+def _write_submission_files(directory: str, questions: list[SubmissionQuestion]) -> None:
+    for question in questions:
+        for name, data in question.files.items():
+            path = os.path.join(directory, "files", _safe_component(question.qtag), *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as handle:
+                handle.write(data)
+
+
 def write_gradescope_submission(plan: SubmissionPlan) -> SubmissionResult:
     """Write the submission folder, and the zip of it beside it."""
     questions = _submission_questions(plan)
@@ -2632,6 +2656,7 @@ def write_gradescope_submission(plan: SubmissionPlan) -> SubmissionResult:
         _write_submission_text(os.path.join(plan.directory, "signature.txt"), signature)
 
     _write_submission_images(plan.directory, questions)
+    _write_submission_files(plan.directory, questions)
 
     if os.path.exists(plan.zip_path):
         os.remove(plan.zip_path)

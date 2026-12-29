@@ -2,8 +2,8 @@
 // ---------------------------
 //  FILE SUBMISSIONS
 // ---------------------------
-// Where the files of a <submission> come from: a link to GitHub, a folder or a
-// zip (plans/file_submissions.md).
+// Where the files of a <submission> come from: a link to GitHub, public or
+// private, a folder or a zip (plans/file_submissions.md).
 //
 // A folder and a zip are read here.  Only the files that the question can use
 // are sent, so the rest of a folder never leaves the computer, and the portal
@@ -12,7 +12,7 @@ const FileSubmission = (() => {
     const MAX_TOTAL_BYTES = 20_000_000;     // as lab_rules.py
     const MAX_ZIP_BYTES = 200_000_000;      // the zip itself, which may hold more than is asked for
     const MAX_MODULES = 10;                 // as lab_submission.py
-    const NAMES = { github: "GitHub link", folder: "Folder", zip: "Zip file" };
+    const NAMES = { github: "GitHub link", "private-github": "Private GitHub", folder: "Folder", zip: "Zip file" };
 
     // {unit: {folder | zip: {name, files: Map(path -> {size, read})}}}.  By unit,
     // since a lab's questions share one folder.  Only in memory: a browser's
@@ -172,10 +172,20 @@ const FileSubmission = (() => {
         }
     }
 
-    // What to send with a request to grade: {source}, and for an upload its {paths, blobs}.
-    async function collect(unit, qtag, question, part) {
+    // What to send with a request to grade: {source}, with {github_token} for a private
+    // repository, and {paths, blobs} for an upload.
+    async function collect(unit, qtag, question, part, link) {
         shown = { unit, qtag, question };
         const source = currentSource();
+        if (source === "private-github") {
+            const repository = GithubTokens.repositoryOf(link);
+            if (!repository) throw new Error("Paste the link to your folder on GitHub first.");
+            const github_token = GithubTokens.find(repository);
+            if (!github_token) {
+                throw new Error(`There is no token for ${repository}. Add one in File > Preferences, under Private repositories.`);
+            }
+            return { source, github_token };
+        }
         if (!isUpload(source)) return { source };
         const choice = chosen[unit]?.[source];
         if (!choice) {
@@ -231,10 +241,24 @@ const FileSubmission = (() => {
         const all = sourcesOf(question.submission);
         if (all.length > 1) panel.append(sourceMenu(all, source));
         if (isUpload(source)) panel.append(...picker(source));
+        if (source === "private-github") panel.append(privateNote());
     }
 
     function redraw() {
         if (shown) show(shown.unit, shown.qtag, shown.question);
+    }
+
+    function privateNote() {
+        const note = element("p", "Paste the link to the folder in your private repository. The portal reads it with "
+            + "the token that you saved for that repository. ", "submission-list");
+        const button = element("button", "Private repositories…", "submission-choose");
+        button.type = "button";
+        button.addEventListener("click", () => {
+            document.getElementById("preferences-menu-item").click();
+            document.getElementById("github-tokens").open = true;
+        });
+        note.append(button);
+        return note;
     }
 
     function sourceMenu(all, source) {

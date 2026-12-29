@@ -2174,9 +2174,9 @@ class Grader:
         # ---------------------------------------------------------
         saved_image_paths = self.save_solution_images(solution_images or [])
 
-        # An upload is not kept: the student chose not to publish it.
+        # Files that the student has not published are not kept.
         stored_prompt = task
-        if submission is not None and submission.uploaded:
+        if submission is not None and submission.private:
             stored_prompt, _ = self.build_task_prompt(
                 question_dict, student_soln, part_label=part_label, submission=submission.without_contents())
 

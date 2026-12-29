@@ -70,22 +70,34 @@ def problems(course, sources):  # noqa: F811
 
 @pytest.mark.parametrize("sources, says", [
     ('sources="folder,dropbox"', "'dropbox' is not a source of files"), ('sources=""', "sources= is empty"),
-    ('sources="zip, zip"', "lists 'zip' twice"), ('sources="private-github"', "cannot read a private repository yet")])
+    ('sources="zip, zip"', "lists 'zip' twice")])
 def test_bad_sources(course, sources, says):  # noqa: F811
     assert says in problems(course, sources)
 
 
 def test_good_sources(course):  # noqa: F811
-    for sources in ("", 'type="github"', 'sources="zip"', 'sources=" folder ,zip,github "', 'type="github" sources="zip"'):
+    for sources in ("", 'type="github"', 'sources="zip"', 'sources="private-github"', 'sources=" folder ,zip,github "', 'type="github" sources="zip"'):
         assert not problems(course, sources), sources
+
+
+def test_files_with_web_search_is_an_error_for_the_author_only(course, grader, package):  # noqa: F811
+    unit = course / "labs/a/a.xml"
+    both = UNIT.replace("</submission>", "</submission><tool>web_search</tool>", 1)
+    assert both != UNIT
+    unit.write_text(both, encoding="utf-8")
+    report = check_unit(unit)
+    assert [e for e in report.errors if "a file submission" in e and "open project" in e], report.errors
+    assert "open project" not in "".join(report.warnings)
+    result = grader.unit_parser.validate_unit_text(both) if hasattr(grader, "unit_parser") else None
+    assert not result or not result["errors"], "a portal still loads it"
 
 
 def test_the_page_gets_the_sources_in_order_and_an_admin_the_others(client, grader):  # noqa: F811
     got = client.get("/c/alpha/unit/Lab").get_json()["items"]["Lab one"]["submission"]
-    assert got["sources"] == ["folder", "zip", "github"] and got["admin_sources"] == []
+    assert got["sources"] == ["folder", "zip", "github"] and got["admin_sources"] == ["private-github"]
     grader.units["Lab"]["Lab one"]["submission"]["sources"] = ["zip"]
     got = client.get("/c/alpha/unit/Lab").get_json()["items"]["Lab one"]["submission"]
-    assert got["admin_sources"] == ["github", "folder"]
+    assert got["admin_sources"] == ["github", "private-github", "folder"]
 
 
 # ------------------------------------------------------------------ one path
@@ -279,6 +291,25 @@ class TestWithChecks:
             check_paths(listed + [f"m{n}.py" for n in range(11)], question)
         with pytest.raises(SubmissionError, match="does not ask for"):
             check_paths(["secrets.txt"], question)
+
+
+# ------------------------------------------------------- the Gradescope folder
+
+@pytest.mark.parametrize("sources, there", [(["folder"], True), (["github", "private-github"], False)])
+def test_a_test_submission_has_the_files_of_an_upload(tmp_path, grader, sources, there):  # noqa: F811
+    from types import SimpleNamespace
+    from llmgrader.services import gradetests
+    for path, data in {"lab.py": CODE, "plots/p.png": PLOT, "notes.txt": b"mine"}.items():
+        (tmp_path / "w" / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "w" / path).write_bytes(data)
+    question = {**grader.units["Lab"]["Lab one"]}
+    question["submission"] = {**question["submission"], "sources": sources}
+    item = SimpleNamespace(case=SimpleNamespace(submission_dir="w"), file_path=str(tmp_path / "cases.xml"))
+    files = gradetests._uploaded_files(item, question)
+    gradetests._write_submission_files(str(tmp_path / "out"), [
+        gradetests.SubmissionQuestion("Lab one", "c", 1, 1, files=files)])
+    found = sorted(p.relative_to(tmp_path / "out").as_posix() for p in (tmp_path / "out").rglob("*") if p.is_file())
+    assert found == (["files/Lab one/lab.py", "files/Lab one/plots/p.png"] if there else [])
 
 
 # ------------------------------------------------- what an assistant is told

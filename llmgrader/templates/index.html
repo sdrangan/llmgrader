@@ -241,6 +241,15 @@
             </div>
             <div id="anthropic-key-warning" class="key-warning" role="status"></div>
         </div>
+        <details class="modal-content" id="github-tokens">
+            <summary>Private repositories</summary>
+            <p>For a question that takes files from a private GitHub repository. Make a fine-grained token for
+                that one repository, with the permission Contents: Read-only
+                (<a href="https://sdrangan.github.io/llmgrader/docs/student/private.html" target="_blank" rel="noopener">how to</a>).
+                Tokens stay in this browser. One is sent only when you grade from its repository, or test it.</p>
+            <div id="github-token-list"></div>
+            <button id="github-token-add" type="button" class="key-toggle-btn">Add a repository</button>
+        </details>
         <div class="modal-content">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
                 <label for="preferred-provider-select" style="white-space:nowrap; margin:0;">Default models from:</label>
@@ -494,6 +503,8 @@
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
 <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+<script src="{{ url_for('static', filename='js/github-tokens.js') }}"></script>
+<script src="{{ url_for('static', filename='js/graded-files.js') }}"></script>
 <script src="{{ url_for('static', filename='js/file-submission.js') }}"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <!-- Menu JS moved to menu.js -->

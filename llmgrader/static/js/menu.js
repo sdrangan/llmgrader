@@ -420,6 +420,7 @@ function initializeMenuSystem() {
             showKey(name, getApiKey(name), false);
         });
         refreshPreferences();
+        GithubTokens.open();
         // Load saved timeout
         if (preferencesTimeoutInput) {
             var savedTimeout = localStorage.getItem('gradeTimeout');
@@ -443,6 +444,7 @@ function initializeMenuSystem() {
 
     if (preferencesSaveBtn) {
         preferencesSaveBtn.addEventListener('click', function () {
+            if (!GithubTokens.save()) return;
             providerNames.forEach(function (provider) {
                 localStorage.setItem(window.LLM_PROVIDERS[provider].storageKey, readKey(provider));
             });

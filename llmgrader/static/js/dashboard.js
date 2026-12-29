@@ -358,6 +358,21 @@ function buildResultsTxt(unitName, sessionState, unitItems) {
     return lines.join('\n');
 }
 
+// Add each uploaded answer's files to the zip, as files/<qtag>/<path>, for a person
+// to look at.  results.json has their hashes.  Returns the questions whose files are
+// no longer here, of those that are to be handed in.
+async function addGradedFiles(zip, unitName, unitData, items) {
+    const absent = [];
+    for (const [qtag, saved] of Object.entries(unitData)) {
+        const answer = saved?.student_solution || "";
+        if (!items[qtag]?.submission || !answer.startsWith("Uploaded from ")) continue;
+        const files = await GradedFiles.get(unitName, qtag, answer);
+        if (files) files.forEach(({ path, blob }) => zip.file(`files/${qtag}/${path}`, blob));
+        else if (items[qtag].required !== false) absent.push(qtag);
+    }
+    return absent;
+}
+
 async function downloadSubmission() {
     const unitName = document.getElementById('unit-select').value;
 
@@ -422,6 +437,8 @@ async function downloadSubmission() {
             });
         });
 
+        const absent = await addGradedFiles(zip, unitName, unitData, data.items);
+
         const zipBlob = await zip.generateAsync({ type: 'blob' });
         const url = URL.createObjectURL(zipBlob);
         const a = document.createElement('a');
@@ -435,6 +452,11 @@ async function downloadSubmission() {
         URL.revokeObjectURL(url);
 
         console.log(`Downloaded submission for unit: ${unitName}`);
+        if (absent.length) {
+            alert(`The download has your grades, but not the files that you uploaded for: ${absent.join(", ")}. `
+                + "They are not in this browser any more. To include them, choose them again, press Grade, "
+                + "and download again.");
+        }
     } catch (error) {
         console.error('Failed to generate submission:', error);
         alert('Failed to generate submission. Please try again.');

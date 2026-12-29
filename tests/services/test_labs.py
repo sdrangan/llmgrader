@@ -484,7 +484,8 @@ def github(monkeypatch):
     pages[raw + "lab.py"] = (200, b"x = 1\n")
     pages[raw + "plots/p.png"] = (200, png())
 
-    def get(session, url, limit, deadline):
+    def get(session, url, limit, deadline, token=None):
+        assert token is None, "a public repository is read without one"
         asked.append(url)
         return pages.get(url, (404, b""))
 

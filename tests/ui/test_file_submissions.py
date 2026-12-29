@@ -216,3 +216,148 @@ def test_a_link_can_still_be_typed_and_a_typed_question_has_no_choice(view, ques
     page.reload()
     expect(gp.student_solution).to_be_visible(timeout=WAIT)
     expect(page.locator("#file-submission")).to_be_hidden()
+
+
+# ------------------------------------------------------ private repositories
+
+TOKEN = "github_pat_0123456789abcdefghij"
+OTHER = "github_pat_ANOTHER0123456789abc"
+
+
+@pytest.fixture()
+def hub(questions, monkeypatch):
+    """GitHub with one private repository, ada/work, and what was asked of it."""
+    from llmgrader.services import lab_submission
+    asked = []
+
+    def get(session, url, limit, deadline, token=None):
+        asked.append((url, token))
+        if token != TOKEN:
+            return 401, b""
+        if "info/refs" in url:
+            line = b"a" * 40 + b" refs/heads/main\0symref=HEAD:refs/heads/main\n"
+            return 200, b"%04x" % (len(line) + 4) + line
+        return next(((200, data) for path, data in WORK.items() if url.endswith("/" + path)), (404, b""))
+
+    monkeypatch.setattr(lab_submission, "http_get", get)
+    for q in questions:
+        q["submission"] = {"sources": ["private-github", "github"], "files": FILES}
+    return asked
+
+
+def add_token(page, repository, token):
+    page.locator("#github-token-add").click()
+    row = page.locator(".github-token").last
+    row.locator(".github-token-repository").fill(repository)
+    row.locator(".github-token-value").fill(token)
+    return row
+
+
+def test_a_private_repository_from_preferences_to_the_feedback(hub, view):
+    gp, page = view
+    requests = sent(page)
+    said = []
+    page.on("dialog", lambda d: (said.append(d.message), d.accept()))
+    gp.student_solution.fill("https://github.com/Ada/work/tree/main/kde")
+    gp.grade_button.click()
+    expect(gp.grade_live_status).to_contain_text("There is no token for Ada/work", timeout=WAIT)
+    assert not requests
+
+    page.get_by_role("button", name="Private repositories…").click()
+    add_token(page, "ada/work-soln", OTHER)
+    row = add_token(page, "https://github.com/ada/work/tree/main/kde", OTHER)
+    row.get_by_role("button", name="Test").click()
+    expect(row.locator(".github-token-status")).to_contain_text("did not accept", timeout=WAIT)
+    row.locator(".github-token-value").fill(TOKEN)
+    row.get_by_role("button", name="Test").click()
+    expect(row.locator(".github-token-status")).to_contain_text("can read ada/work", timeout=WAIT)
+    page.locator("#preferences-save-btn").click()
+    expect(page.locator("#preferences-modal")).to_be_hidden()
+    assert json.loads(page.evaluate("localStorage.github_tokens")) == [
+        {"repository": "ada/work-soln", "token": OTHER}, {"repository": "ada/work", "token": TOKEN}]
+
+    hub.clear()
+    gp.grade_button.click()
+    expect(gp.feedback_box).to_contain_text("aaaaaaa", timeout=WAIT)
+    assert OTHER not in requests[0].post_data and TOKEN in requests[0].post_data
+    assert {token for _, token in hub} == {TOKEN}
+    assert TOKEN not in page.evaluate("JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== 'github_tokens'))")
+
+    # The other source sends no token, though there is one.
+    page.locator("input[name=submission-source][value=github]").check()
+    gp.grade_button.click()
+    expect(gp.grade_live_status).to_contain_text("is private, or does not exist", timeout=WAIT)
+    assert TOKEN not in requests[1].post_data
+
+
+@pytest.mark.parametrize("repository", ["ada/work-soln", "ada/wor", "eve/work"])
+def test_a_token_for_a_like_name_is_not_used(hub, view, repository):
+    gp, page = view
+    page.evaluate("list => localStorage.setItem('github_tokens', JSON.stringify(list))",
+                  [{"repository": repository, "token": TOKEN}])
+    requests = sent(page)
+    page.on("dialog", lambda d: d.accept())
+    gp.student_solution.fill("https://github.com/ada/work")
+    gp.grade_button.click()
+    expect(gp.grade_live_status).to_contain_text("There is no token for ada/work", timeout=WAIT)
+    assert not requests and not hub
+
+
+def test_tokens_that_are_not_ready_are_not_saved_and_one_can_be_removed(hub, view):
+    _, page = view
+    page.get_by_role("button", name="Private repositories…").click()
+    row = add_token(page, "nonsense", TOKEN)
+    page.locator("#preferences-save-btn").click()
+    expect(row.locator(".github-token-status")).to_contain_text("owner/name")
+    expect(page.locator("#preferences-modal")).to_be_visible()
+    row.locator(".github-token-repository").fill("ada/work")
+    row.locator(".github-token-value").fill("ghp_0123456789abcdefghij")
+    expect(row.locator(".github-token-status")).to_contain_text("all of your repositories")
+    page.locator("#preferences-save-btn").click()
+    expect(page.locator("#preferences-modal")).to_be_hidden()
+    page.get_by_role("button", name="Private repositories…").click()
+    expect(page.locator(".github-token")).to_have_count(1)
+    page.get_by_role("button", name="Remove").click()
+    page.locator("#preferences-cancel-btn").click()
+    assert page.evaluate("localStorage.github_tokens"), "Cancel changes nothing"
+    page.get_by_role("button", name="Private repositories…").click()
+    page.get_by_role("button", name="Remove").click()
+    page.locator("#preferences-save-btn").click()
+    assert page.evaluate("localStorage.getItem('github_tokens')") is None
+
+
+# ---------------------------------------------------------- the download
+
+def download(page):
+    if not page.locator("#download-submission-btn").is_visible():
+        page.evaluate("loadView('dashboard')")
+    expect(page.locator("#dashboard-table-body tr").first).to_be_visible(timeout=WAIT)
+    with page.expect_download() as got:
+        page.locator("#download-submission-btn").click()
+    with zipfile.ZipFile(got.value.path()) as z:
+        return {name: z.read(name) for name in z.namelist() if not name.endswith("/")}
+
+
+def test_the_download_has_the_uploaded_files(view, questions, tmp_path):
+    gp, page = view
+    for q in questions:
+        q["required"] = True
+    page.reload()
+    expect(page.locator("#file-submission")).to_be_visible(timeout=WAIT)
+    said = []
+    page.on("dialog", lambda d: (said.append(d.message), d.accept()))
+    choose(page, folder(tmp_path))
+    gp.grade_button.click()
+    expect(gp.feedback_box).to_contain_text("uploaded", timeout=WAIT)
+    page.reload()                   # they are in the browser's storage, and not only in memory
+    expect(gp.feedback_box).to_contain_text("uploaded", timeout=WAIT)
+    names = download(page)
+    files = {name.split("/", 2)[2]: data for name, data in names.items() if name.startswith("files/")}
+    assert files == {"lab.py": b"x = 1\n", "plots/p.png": PNG} and not said
+    assert list(json.loads(names["results.json"])) == ["score", "output", "course_id", "tests"]
+
+    page.evaluate("indexedDB.deleteDatabase('llmgrader_files')")
+    names = download(page)
+    assert "results.json" in names and not [n for n in names if n.startswith("files/")]
+    page.wait_for_timeout(200)      # the message comes after the download
+    assert len(said) == 1 and "not the files that you uploaded" in said[0], said

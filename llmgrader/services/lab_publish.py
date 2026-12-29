@@ -207,7 +207,7 @@ def _of_parts(names: list[str]) -> str:
 def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts: list[dict],
             labels: list[str], sources: list[str]) -> str:
     """*labels* are the parts of a lab that is one question."""
-    if any(s in lab_rules.UPLOADS for s in sources):
+    if sources != [lab_rules.GITHUB]:
         return _how_to_upload(portal_url, files, commands, parts, labels, sources)
     where = f"[the portal]({portal_url})" if portal_url else "the course portal"
     by_label = [
@@ -255,7 +255,12 @@ def _how_to_upload(portal_url: str, files: list[dict], commands: dict[str, str],
     ways = {"folder": "**Folder:** choose this folder. Only the files that the portal needs are sent.",
             "zip": "**Zip file:** make a zip of this folder, and choose it.",
             "github": "**GitHub link:** commit and push to a **public GitHub repository of your own**, and paste the link "
-                      "to the folder there."}
+                      "to the folder there.",
+            "private-github": "**Private GitHub:** commit and push to a **private GitHub repository of your own**, and paste "
+                              "the link to the folder there. The portal needs a token for that repository, which you save "
+                              "once in File > Preferences: see [Private Repositories]"
+                              "(https://sdrangan.github.io/llmgrader/docs/student/private.html). Never put the token in a "
+                              "file, or give it to an AI assistant."}
     steps = [f"`{commands['start']}` copies this folder into yours. Copying it by hand is fine too.",
              "Do the work there. These files must be at these paths, capitals included:"]
     if parts:
@@ -272,8 +277,9 @@ def _how_to_upload(portal_url: str, files: list[dict], commands: dict[str, str],
             out += [f"   - `{f['path']}`{' or `' + f['alt'] + '`' if f['alt'] else ''} (`{f['id']}`): {f['description']}"
                     f"{_of_parts(f.get('parts', []))}" for f in files]
     out += [f"   - {ways[s]}" for s in sources]
-    out += ["", "Then press Grade. **After any change, submit it again:** choose the folder or the zip again"
-            + (", or push." if "github" in sources else "."), ""]
+    out += ["", "Then press Grade. **After any change, submit it again:** "
+            + ", or ".join((["choose the folder or the zip again"] if any(s in lab_rules.UPLOADS for s in sources) else [])
+                           + (["push, and press Grade again"] if any(s in lab_rules.LINKS for s in sources) else [])) + ".", ""]
     if len(parts) > 1:
         out += ["**You can do one part at a time.** Add its number or name to a command:", "",
                 *(f"- `--part {n}`, or `--part {p['id']}`: {p['title']}" for n, p in enumerate(parts, start=1)), ""]

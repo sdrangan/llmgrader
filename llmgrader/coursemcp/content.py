@@ -26,7 +26,7 @@ from llmgrader.coursemcp.materials import UnitResolver, load_materials
 from llmgrader.coursemcp.questions import CourseQuestions
 from llmgrader.services.grader import GraderRawResult, _build_message_content
 from llmgrader.services.lab_documents import part_option, student_commands
-from llmgrader.services.lab_rules import UPLOADS, is_result
+from llmgrader.services.lab_rules import GITHUB, is_result
 from llmgrader.services.prompt import document_label
 from llmgrader.services.question_refs import QuestionRefs
 from llmgrader.services.unit_parser import DEFAULT_UNIT_TYPE
@@ -406,6 +406,12 @@ WAYS_TO_SUBMIT = {
         "push it to a public GitHub repository of their own, and paste the "
         "link to the folder"
     ),
+    "private-github": (
+        "push it to a private GitHub repository of their own, paste the link "
+        "to the folder, and let the portal read it with a fine-grained token "
+        "that they save once in File > Preferences. The token is for the "
+        "portal only: never ask for it, or let the student paste it here"
+    ),
 }
 
 HOW_TO_USE_COMMANDS_FILES = (
@@ -463,7 +469,7 @@ def check_entries(question: dict) -> list[dict]:
 def lab_submission(grader, unit_name: str, question: dict) -> dict:
     """What to submit for a lab, how, and the commands that help."""
     sources = question["submission"]["sources"]
-    uploads = any(s in UPLOADS for s in sources)
+    uploads = sources != [GITHUB]
     submission = {**question["submission"], "how_to_submit": HOW_TO_SUBMIT_FILES.format(
         ways="; or ".join(WAYS_TO_SUBMIT[s] for s in sources)) if uploads else HOW_TO_SUBMIT}
     part = submission.get("part")       # None for a lab that is one question

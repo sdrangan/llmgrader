@@ -115,7 +115,7 @@
       <xs:element name="file" type="submissionFileType" maxOccurs="unbounded"/>
     </xs:sequence>
     <!-- Where the files may come from, with commas between them, and the one to
-         recommend first: folder, zip, github.  Omitted means github.  The names
+         recommend first: folder, zip, github, private-github.  Omitted means github.  The names
          are checked in lab_documents.py, which can say what is wrong
          (plans/file_submissions.md). -->
     <xs:attribute name="sources" type="xs:string" use="optional"/>

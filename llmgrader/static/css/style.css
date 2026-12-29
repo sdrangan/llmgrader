@@ -767,6 +767,23 @@ textarea {
     color: #a12622;
 }
 
+.github-token {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.github-token input {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+.github-token-status {
+    flex: 1 0 100%;
+    font-size: 0.85em;
+}
+
 .grade-thinking {
     flex: 0 0 auto;
     font-size: 0.85rem;
