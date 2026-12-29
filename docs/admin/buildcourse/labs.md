@@ -94,6 +94,19 @@ and what the checks look at. The answer box takes a link.
 
 <img src="../../images/labs/question.png" alt="The Points question on the portal: draw 1000 points from two Gaussian clusters. Below it, the files to submit, lab.py and results_final/scatter.png, then the three checks" width="620" style="border: 1px solid #d0d7de;">
 
+**Longer instructions can go on your class website.** Put the background, the setup steps and
+the figures on a page there, and link to it from the question:
+
+```html
+<p>Do Part 1 of the <a href="https://you.github.io/mycourse/labs/kde.html">KDE lab</a>.
+Draw 1000 points: 60% from a cluster with mean (-1.5, 0) and covariance
+[[0.6, 0.4], [0.4, 0.5]], and the rest from ... Keep 500 of them in <code>Xtr</code>.</p>
+```
+
+The grader reads the question and the rubric, and **not your website**. So keep in the
+question whatever a student is graded on: what to do, the numbers to use, and the names of
+the variables that the checks look for.
+
 ### 2. They fill in the starting file
 
 `llmgrader_lab start` copies the lab into the student's repository. This is part of the
@@ -339,7 +352,8 @@ It writes into your clone of the public repository, and commits nothing:
 | `labs/kde/checks.py`, `.gitignore` | For a lab with checks: your checks as they are, and `results/` |
 | `docs/labs/kde/images/` | The `open` images, for the lab's page |
 
-The lab's page on the course site is yours to write. Point students to
+The lab's page on the course site is yours to write, and the question can
+[link to it](#1-the-student-reads-the-question). Point students to
 [Doing a Lab](../../student/lab.md), which explains the two repositories and the
 submission.
 

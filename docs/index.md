@@ -6,16 +6,22 @@ has_children: true
 
 # LLM Grader
 
-**Write a problem once. Students practice it with instant feedback, study it with
-their own AI, and sit a handwritten exam graded by the same rubric, with every
-grade in Gradescope.**
+**LLM Grader grades the work that ordinary autograders can't: derivations, sketches, code,
+plots, handwritten exams, and projects in a GitHub repository.**
 
-<img src="./images/home/term_flow.svg" alt="A term with LLM Grader: build the course with an agent, homework on the portal with instant feedback, students study with their own AI, a handwritten exam graded against the same rubric, and every grade in Gradescope; analytics loop back to the next term's rubrics" width="100%">
+- **Your rubric decides.** You say what earns each point. Every grade shows the points for
+  each rubric item, and why.
+- **Tested like software.** Write down sample answers and the scores they should get, and
+  rerun them whenever you change a rubric or a model.
+- **Built with an AI agent.** Describe the problem you want. The agent drafts the question,
+  solution, figures and rubric, and you approve them.
+- **Works with Gradescope.** Homework scores and exam feedback go into the gradebook you
+  already use.
 
-LLM Grader is for courses where the work matters more than the final number:
-derivations, sketches, designs, proofs, code. It grades against a rubric you write and
-can read, explains every point it takes off, and costs a few cents an answer on
-your own API key. It is open source.
+Students get feedback in seconds, and can study the course with their own AI. LLM Grader is
+open source, and costs a few cents an answer on your own API key.
+
+<img src="./images/home/term_flow.svg" alt="A term with LLM Grader: build the course with an agent, homework and labs on the portal with instant feedback, students study with their own AI, a handwritten exam graded against your rubric, and every grade in Gradescope; analytics loop back to the next term's rubrics" width="100%">
 
 ---
 
@@ -42,13 +48,14 @@ again, as many times as they need.
 
 ### Grade labs and coding projects, not only answers
 
-<img src="./images/labs/feedback.png" alt="The portal's feedback on a lab: Partial, 2 of 4. The code is right, but every panel of the plot shows the same density. The student's own run of the lab's checks passed 3 of 3" width="560">
+<img src="./images/labs/notebook_graded.png" alt="An excerpt of a student's notebook, lab.ipynb: a loop that calls gaussian_kde with bw_method set to each width, and the three density plots it makes, spiky, smooth and one wide blob. Below it, the grade: Partial, 3 of 4. The code gets 1 of 2, because bw_method is a data-dependent factor and not the kernel's standard deviation. The plots get 2 of 2" width="560">
 
-**New.** Students write programs, run them and make plots on their own computer, push them to
-GitHub, and give the portal one link. Tests that you write tell them at once when a number
-is wrong. Then the grader reads the code *and looks at the plots*. Above, every test passed,
-and the grader still saw that the three plots are the same, and named the line to fix. The
-portal never runs student code, so there is no sandbox to set up.
+**New.** Students write programs or notebooks, make plots on their own computer, push them
+to GitHub, and give the portal one link. Tests that you write tell them at once when a
+number is wrong. Then the grader reads the code *and looks at the plots*. Above, the plots
+look right and get full credit. But in SciPy, `bw_method` is not the width that the question
+asks for. The instructor's test flagged the number, and the grader found the reason in the
+code. The portal never runs student code, so there is no sandbox to set up.
 [An example lab](./overview/labs.md) · [write your own](./admin/buildcourse/labs.md)
 
 ### Let students study with their own AI
@@ -95,24 +102,19 @@ slides students' assistants open. Each term's rubrics come out sharper than they
 
 ---
 
-## Why it's different
-
-- **The rubric is yours, and it shows.** Every grade is a list of your rubric
-  items, each with the evidence for it. There is no opaque score.
-- **Rubrics are testable.** As with unit tests for code, you record answers with
-  the grades they should get, and rerun them after every rubric edit or model
-  change.
-- **No platform to buy.** It is open source, grading runs on your own API key,
-  and students' study help runs on their own AI.
-
 ## In use
 
-LLM Grader is piloted in
-[**Introduction to Hardware Design**](https://sdrangan.github.io/hwdesign/docs/),
-an MS course at NYU for students with no prior hardware background: homework on
-the portal all term, the course MCP for study, and a handwritten final of 26
-exams graded and reviewed this way (Fall 2026). It is also part of the course's
-[AI-driven project workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html).
+The [live portal](https://llmgrader-e6o7.onrender.com/) has graded **more than 10,000
+answers**.
+
+- [**Introduction to Hardware Design**](https://sdrangan.github.io/hwdesign/docs/), an MS
+  course at NYU for students with no prior hardware background, has used LLM Grader for two
+  semesters. In Fall 2026 that meant homework on the portal all term, the course MCP for
+  study, and a handwritten final of 26 exams graded and reviewed this way. It is also part
+  of the course's
+  [AI-driven project workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html).
+- [**Introduction to Wireless Communications**](https://sdrangan.github.io/introwireless/docs/),
+  a graduate course at NYU, will use it in Spring 2027.
 
 ## Start here
 
