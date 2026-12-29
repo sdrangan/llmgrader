@@ -6,16 +6,22 @@ has_children: true
 
 # LLM Grader
 
-**Write a problem once. Students practice it with instant feedback, study it with
-their own AI, and sit a handwritten exam graded by the same rubric, with every
-grade in Gradescope.**
+**LLM Grader grades the work that ordinary autograders can't: derivations, sketches, code,
+plots, handwritten exams, and projects in a GitHub repository.**
 
-<img src="./images/home/term_flow.svg" alt="A term with LLM Grader: build the course with an agent, homework on the portal with instant feedback, students study with their own AI, a handwritten exam graded against the same rubric, and every grade in Gradescope; analytics loop back to the next term's rubrics" width="100%">
+- **Your rubric decides.** You say what earns each point. Every grade shows the points for
+  each rubric item, and why.
+- **Tested like software.** Write down sample answers and the scores they should get, and
+  rerun them whenever you change a rubric or a model.
+- **Built with an AI agent.** Describe the problem you want. The agent drafts the question,
+  solution, figures and rubric, and you approve them.
+- **Works with Gradescope.** Homework scores and exam feedback go into the gradebook you
+  already use.
 
-LLM Grader is for courses where the work matters more than the final number:
-derivations, sketches, designs, proofs, code. It grades against a rubric you write and
-can read, explains every point it takes off, and costs a few cents an answer on
-your own API key. It is open source.
+Students get feedback in seconds, and can study the course with their own AI. LLM Grader is
+open source, and costs a few cents an answer on your own API key.
+
+<img src="./images/home/term_flow.svg" alt="A term with LLM Grader: build the course with an agent, homework and labs on the portal with instant feedback, students study with their own AI, a handwritten exam graded against your rubric, and every grade in Gradescope; analytics loop back to the next term's rubrics" width="100%">
 
 ---
 
@@ -95,16 +101,6 @@ slides students' assistants open. Each term's rubrics come out sharper than they
 [Analytics](./analytics/) · [under the hood](./overview/architecture.md)
 
 ---
-
-## Why it's different
-
-- **The rubric is yours, and it shows.** Every grade is a list of your rubric
-  items, each with the evidence for it. There is no opaque score.
-- **Rubrics are testable.** As with unit tests for code, you record answers with
-  the grades they should get, and rerun them after every rubric edit or model
-  change.
-- **No platform to buy.** It is open source, grading runs on your own API key,
-  and students' study help runs on their own AI.
 
 ## In use
 

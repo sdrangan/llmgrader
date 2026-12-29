@@ -3,10 +3,10 @@
      role="img" aria-labelledby="t d">
   <title id="t">A term with LLM Grader</title>
   <desc id="d">Five stages. Build: you and an agent write questions, solutions and rubrics, and an AI
-    tests them. Practice: homework on the portal with instant feedback and unlimited tries. Study:
+    tests them. Practice: homework and labs on the portal with instant feedback and unlimited tries. Study:
     students' own AI reads your problems, rubrics and slides. Exam: handwritten on paper, graded
     against the same rubric. Gradescope: homework scores and exam feedback land in your gradebook.
-    One rubric, written once, is used in the first four. Analytics loop back from the end to Build:
+    Your rubric is used in the first four. Analytics loop back from the end to Build:
     every homework attempt is kept anonymously, to find confusing problems and sharpen the rubrics.</desc>
 
   <defs>
@@ -32,7 +32,7 @@
   <!-- One rubric, across the first four stages -->
   <path d="M30,54 V44 H850 V54" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
   <rect x="300" y="30" width="290" height="26" fill="#ffffff"/>
-  <text class="rubric" x="445" y="49" text-anchor="middle">one rubric, written once, used everywhere</text>
+  <text class="rubric" x="445" y="49" text-anchor="middle">your rubric, used at every step</text>
 
   <!-- Stage template: box, tinted header, number, name, three lines -->
   <g filter="url(#shadow)">
@@ -62,7 +62,7 @@
 
     <text class="num" x="254" y="92" fill="#4f5bd5">2</text>
     <text class="name" x="335" y="92" text-anchor="middle" fill="#252e7a">PRACTICE</text>
-    <text class="line" x="335" y="128" text-anchor="middle">Homework on the portal,</text>
+    <text class="line" x="335" y="128" text-anchor="middle">Homework and labs,</text>
     <text class="line" x="335" y="148" text-anchor="middle">instant feedback,</text>
     <text class="line" x="335" y="168" text-anchor="middle">unlimited tries</text>
 
