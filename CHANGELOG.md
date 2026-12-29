@@ -4,7 +4,7 @@ Versions follow semver, where the public surface is the course file format
 and the portal's storage layout. Before 1.0, a change to either is a minor
 version. Read "Upgrading" for every version between yours and the new one.
 
-## Unreleased
+## 0.9.0
 
 - The guide explains what a lab is, follows the KDE lab from the question to the grade, and
   says what checks are for and what the grader decides. The format is on a page of its own,
@@ -28,6 +28,8 @@ version. Read "Upgrading" for every version between yours and the new one.
 - Nothing to change for a lab with a question for each part.
 - Upgrade the portal before you load a package that uses `part` on a `<file>` or `<check>`,
   or `repo="course"`: an older portal cannot load a unit that has them.
+- If a workflow releases your course, change the version that it installs, in
+  `.github/workflows/release-to-portal.yml`, to `v0.9.0`, after the portal has it.
 - For a lab that is one question with parts, list `llmgrader-lab>=0.3` in the course's
   `requirements.txt`, and tell students to run `pip install --upgrade llmgrader-lab`. An
   older one still works, and shows every check.
