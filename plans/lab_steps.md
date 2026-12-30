@@ -245,11 +245,11 @@ Today a record has one list of files, so an edit to part 2 puts part 1's results
 record also says which files each check and each plot came from:
 
 ```json
-"uses": {"n-points": ["points.py"], "scatter.png": ["points.py"], "sums-to-one": ["density.py", "points.py"]}
+"uses": {"n-points": ["points.py"], "results_final/scatter.png": ["points.py"], "sums-to-one": ["density.py", "points.py"]}
 ```
 
-These are the file of the step's method, the local modules that file imports, and the same for each step whose variables
-it read. A check or plot is out of date only if one of its own files changed. The tool and the portal both use this,
+These are the file of the step's method, the local modules that file imports, the files of the objects that it read, the
+files in `needs`, and the same for each step whose variables it read. A check or plot is out of date only if one of its own files changed. The tool and the portal both use this,
 for the question or part being graded.
 
 `uses` is an optional field, so the format number stays the same. The version of the lab's checks becomes a hash of
@@ -334,3 +334,21 @@ show that a lab without steps still works. Nothing from a course's private repos
 - A variable that no step has set gives `[wait]` if a step of the same object is not done, and `[FIX]` with the line if all
   are, since the name is then wrong.
 - Not seen: a change inside an object that is neither an array, a list, a dict nor a set, such as `self.data.x = 1`.
+
+**Step 2 is built:** `llmgrader_work check` and `copy_results` in the tool (`runner.run_steps`, `parts.run_steps`). The portal
+does not read `steps=` yet, so no unit can use it. What it settled:
+
+- **The build file ends with `lab.main()`,** which is how the runner finds the lab and its `params`.
+- **One run writes the record of every question** that is answered in the folder. Its time limit is the longest of theirs.
+- **A check that was never reached is matched to its step** by its id in the method's code. So it can say why: "not reached.
+  points_check: uses X, which is not set yet. See draw". An id put together at run time is not found, and gets "no step reported it".
+- A step that failed puts its error in the record of each question that uses it, and in no other. If no question uses it, all
+  records have it.
+- `ok=` texts are in the record too, so the grader sees the measured value.
+- The checks file and the build file are in no list of `uses`, since the version of the checks covers them. If the checks
+  file imports a student's file, every check depends on that file: it is better if it imports none.
+- **A student's file with a syntax error stops the whole lab,** as it does for `python lab_build.py`. The record has the file
+  and the line, and then any edit makes it out of date.
+- Not seen: a file that a method opens and no step names in `needs`, and the order of draws from one global random
+  generator. Give each part its own seed.
+- A record says when a step was skipped, so a second `check` can differ from the copy in `results_final/`. Both are current.

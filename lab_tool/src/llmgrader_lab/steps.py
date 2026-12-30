@@ -12,6 +12,7 @@ import nothing from it.
 from __future__ import annotations
 
 import argparse
+import ast
 import functools
 import hashlib
 import inspect
@@ -186,10 +187,16 @@ class Outcome:
     sets: tuple[str, ...] = ()          # the variables that it set
     uses: tuple[str, ...] = ()          # the earlier steps whose variables or files it used
     not_saved: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()       # the lab's files that this came from: code and needs, its own and those of `uses`
 
     @property
     def good(self) -> bool:
         return self.state in GOOD
+
+    @property
+    def why(self) -> str:
+        """The text without the lines of the checks."""
+        return self.text.removeprefix(str(self.checks or "")).strip()
 
     def __str__(self) -> str:
         head = f"{f'[{self.state}]':7} {self.name}"
@@ -210,13 +217,18 @@ class _Call:
         self.reads: dict[Key, str | None] = {}          # and a digest, to see a change in place
         self.sets: dict[Key, None] = {}                 # in order
         self.checks: list[Checks] = []
+        self.touched: set[int] = set()                  # the watched objects that it read anything of
         self.printed = False
         self.wait = ""                  # why it cannot go on. A bare ``except:`` in the code cannot hide it
         self.missing: tuple[AttributeError, object, str] | None = None
+        self.after: list[str] = []      # the steps that may set what is missing
 
 
 #: The step that runs now, last. Only a step that runs a lab itself makes it longer than one.
 _running: list[_Call] = []
+
+#: A list while runner.py loads a build file. `Lab.main` then adds its lab and params to it, and runs nothing.
+hosted: list[tuple[Lab, dict]] | None = None
 
 
 def _digest(value) -> str | None:
@@ -251,6 +263,7 @@ def _watching(cls: type) -> type:
             call = _running[-1] if _running else None
             if call is None or name[:2] == "__":
                 return super().__getattribute__(name)
+            call.touched.add(id(self))
             try:
                 value = super().__getattribute__(name)
             except AttributeError as e:
@@ -328,8 +341,8 @@ class Lab:
 
     # ------------------------------------------------------------------ all steps
 
-    def run(self, config: Config | None = None) -> list[Outcome]:
-        """Run the steps, and print what happened to each. Starts afresh if it is called again."""
+    def run(self, config: Config | None = None, report=functools.partial(print, flush=True)) -> list[Outcome]:
+        """Run the steps, and give *report* what happened to each. Starts afresh if it is called again."""
         config = config or Config()
         names = [s.name for s in self.steps]
         for name in (*config.redo, *([config.through] if config.through else [])):
@@ -345,12 +358,15 @@ class Lab:
         self._bad: dict[Key, str] = {}          # variables not to build on, and the step to fix
         self._fresh: set[Key] = set()           # set since the last check
         self._out: dict[str, Outcome] = {}
+        self._imports: dict[Path, set[Path]] = {}
         back = os.getcwd()
         os.chdir(self.folder)
         try:
             for step in self.steps:
+                self._touched: set[int] = set()
                 outcome = self._out[step.name] = self._step(step)
-                print(outcome, flush=True)
+                outcome.sources = self._sources(step, outcome)
+                report(outcome)
                 if step.name == config.through:
                     break
         finally:
@@ -378,12 +394,18 @@ class Lab:
         makers = {f: s.name for s in self.steps[:self.steps.index(step)] for f in s.files}
         needs = {n: results / n if n in makers else Path(n) for n in step.needs or ()}
         used = list(dict.fromkeys(makers[n] for n in needs if n in makers))
+
+        def cannot(state, text):
+            for f in files:             # they are not of this run
+                f.unlink(missing_ok=True)
+            return Outcome(step.name, state, text, uses=tuple(used))
+
         for n, path in needs.items():
             maker = self._out.get(makers.get(n, ""))
             if maker and not maker.good and not (self._config.keep_going and path.exists()):
-                return Outcome(step.name, WAIT, f"needs {n}, so fix {maker.name} first", uses=tuple(used))
+                return cannot(WAIT, f"needs {n}, so fix {maker.name} first")
             if not path.exists():
-                return Outcome(step.name, FIX, f"needs {n}, which is not in the lab's folder", uses=tuple(used))
+                return cannot(FIX, f"needs {n}, which is not in the lab's folder")
         if step.needs is not None and step.name not in self._config.redo and _current(files, [*needs.values(), step.source]):
             return Outcome(step.name, SAVED, f"{', '.join(step.files)} {'is' if len(files) == 1 else 'are'} up to date",
                            uses=tuple(used))
@@ -398,7 +420,8 @@ class Lab:
         try:
             state, text, checks = self._call(step, call, files)
             sets, reads = self._changes(call)
-            used += dict.fromkeys(self._maker[k] for k in reads if self._maker[k] not in used)
+            self._touched = call.touched
+            used += [n for n in dict.fromkeys([*(self._maker[k] for k in reads), *call.after]) if n not in used]
             if step.needs is not None and state == OK and (sets or reads):
                 # It would be skipped, though the variable changed, or without setting it.
                 state = FIX
@@ -457,13 +480,15 @@ class Lab:
         if (error or call.wait) and call.checks and call.checks[-1].results:
             checks = call.checks[-1]
         if not call.wait and call.missing and error is call.missing[0]:
-            call.wait = self._not_set(*call.missing[1:])
+            call.after = self._not_done(call.missing[1])
+            if call.after:
+                call.wait = f"uses {call.missing[2]}, which is not set yet. See {' and '.join(call.after)}"
         if call.wait:
             return WAIT, "\n".join(filter(None, [str(checks or ""), call.wait])), checks
         if isinstance(error, NotImplementedError):
             return TODO, str(error) or "it is not written yet", checks
         if error is not None:
-            text = self._describe(error)
+            text = describe(error, self.folder)
             if call.checks:             # a check that did not get to its end still says which variables it is about
                 checks = checks or call.checks[-1]
                 text = "\n".join(filter(None, [str(checks), f"this could not be checked: {text}"]))
@@ -496,23 +521,19 @@ class Lab:
                 sets.append(key)
         return sets, list(call.reads)
 
-    def _not_set(self, target: object, name: str) -> str:
-        """Why a step waits for a variable that is not there. "" if no earlier step can be the reason."""
-        for step in self.steps:
-            if step.target is target and step.name in self._out and not self._out[step.name].good:
-                return f"uses {name}, which is not set yet"
-        return ""
+    def _not_done(self, target: object) -> list[str]:
+        """The earlier steps of an object that failed, and so may be why one of its variables is not there."""
+        return [s.name for s in self.steps if s.target is target and s.name in self._out and not self._out[s.name].good]
 
-    def _describe(self, error: BaseException) -> str:
-        """An error, with its line in the lab's own files."""
-        where = ""
-        for frame in traceback.extract_tb(error.__traceback__):
-            path = Path(frame.filename)
-            if path.is_absolute() and path.resolve().is_relative_to(self.folder) and "site-packages" not in path.parts:
-                where = f" ({path.resolve().relative_to(self.folder).as_posix()}, line {frame.lineno})"
-        if isinstance(error, SystemExit):
-            return f"it ended Python, with exit code {error.code}{where}"
-        return f"{type(error).__name__}" + (f": {error}" if str(error) else "") + where
+    def _sources(self, step: LabStep, outcome: Outcome) -> tuple[str, ...]:
+        """The lab's own files that a step's outcome came from."""
+        makes = {f for s in self.steps for f in s.files}
+        files = [Path(self.folder, n) for n in step.needs or () if n not in makes]
+        # A variable that a constructor set has no step, so the classes of the objects count too.
+        code = [step.source] if step.source else []
+        code += [Path(f) for i in self._touched if i in self._objects and (f := _file_of(self._objects[i][1]))]
+        found = {*local_sources(code, self.folder, self._imports), *own_paths(files, self.folder)}
+        return tuple(sorted(found.union(*(self._out[name].sources for name in outcome.uses))))
 
     # ------------------------------------------------------------- saved variables
 
@@ -546,6 +567,9 @@ class Lab:
 
     def main(self, argv: list[str] | None = None, *, params: dict | None = None) -> None:
         """Run the lab from the command line. Ends Python with exit code 1 if a step is not done."""
+        if hosted is not None:
+            hosted.append((self, params or {}))
+            return
         for stream in (sys.stdout, sys.stderr):
             if hasattr(stream, "reconfigure"):
                 stream.reconfigure(errors="replace")
@@ -576,6 +600,70 @@ class Lab:
 def _exit(code: int) -> None:
     if "debugpy" not in sys.modules:    # there, it would look like one more error to stop at
         sys.exit(code)
+
+
+def _file_of(cls: type) -> str | None:
+    return getattr(sys.modules.get(cls.__module__), "__file__", None)
+
+
+def describe(error: BaseException, folder: Path) -> str:
+    """An error, with its line in the lab's own files."""
+    places = [(f.filename, f.lineno) for f in traceback.extract_tb(error.__traceback__)]
+    text = str(error)
+    if isinstance(error, SyntaxError) and error.filename:
+        places.append((error.filename, error.lineno))
+        text = error.msg
+    where = ""
+    for name, line in places:
+        found = own_paths([Path(name)], folder) if os.path.isabs(name) else ()
+        if found:
+            where = f" ({found[0]}, line {line})"
+    if isinstance(error, SystemExit):
+        return f"it ended Python, with exit code {error.code}{where}"
+    return f"{type(error).__name__}" + (f": {text}" if text else "") + where
+
+
+def own_paths(files, folder: Path) -> list[str]:
+    """Those files that are the lab's own, relative to its folder."""
+    found = [p.resolve() for p in files]
+    return [p.relative_to(folder).as_posix() for p in found if p.is_relative_to(folder) and "site-packages" not in p.parts]
+
+
+def local_sources(code, folder: Path, known: dict[Path, set[Path]] | None = None) -> list[str]:
+    """The lab's own files among *code*, and in all that they import. *known* keeps what each file imports."""
+    known, left, seen = {} if known is None else known, list(code), set()
+    while left:
+        path = left.pop().resolve()
+        if path not in seen:
+            seen.add(path)
+            if path not in known:
+                known[path] = _local_imports(path, folder)
+            left += known[path]
+    return own_paths(sorted(seen), folder)
+
+
+def _local_imports(path: Path, folder: Path) -> set[Path]:
+    """The modules in the lab's folder that a file imports, wherever in it."""
+    try:
+        tree = ast.parse(path.read_bytes())
+    except (OSError, SyntaxError, ValueError):
+        return set()
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            base, names = folder, [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = path.parents[node.level - 1] if node.level else folder
+            module = node.module or ""
+            names = [module, *(f"{module}.{a.name}".strip(".") for a in node.names)]
+        else:
+            continue
+        for name in filter(None, names):
+            parts = name.split(".")
+            for n in range(1, len(parts) + 1):
+                at = base.joinpath(*parts[:n])
+                found |= {p for p in (at.with_name(at.name + ".py"), at / "__init__.py") if p.is_file()}
+    return found
 
 
 def _current(files: list[Path], needs: list[Path | None]) -> bool:

@@ -118,7 +118,12 @@ def run_checks(work: Work, q: Question) -> bool:
     folder, whole, part, label = work.path(q.entry), q.part, q.needs, q.label
     rows, printed = [], ""          # a row is (the part it belongs to, (whether it is fine, the text))
     if whole.checks:
-        ran = parts.run(folder, work.lab_with(q), whole)
+        if whole.checks.steps:
+            if folder not in work.runs:
+                work.runs[folder] = parts.run_steps(folder, work.lab_with(q))
+            ran = work.runs[folder][whole.id]
+        else:
+            ran = parts.run(folder, work.lab_with(q), whole)
         if ran.problem:
             show([(False, ran.problem)])
             return False
@@ -142,7 +147,7 @@ def run_checks(work: Work, q: Question) -> bool:
             r = found[c.id]
             results.append(r)
             rows.append((c.label, (r.passed, f"{r.id}: " + (
-                c.description or "passed" if r.passed else r.note or c.description or "failed"))))
+                r.note or c.description or "passed" if r.passed else r.note or c.description or "failed"))))
     if label:
         show(row for _, row in rows)
     else:
@@ -170,9 +175,9 @@ def run_checks(work: Work, q: Question) -> bool:
 def check_results(work: Work, q: Question) -> tuple[bool, str]:
     """Whether the question's results in FINAL are those of the code as it is now."""
     folder, part = work.path(q.entry), q.needs
-    src, now = part.checks.src, (q.item.get("checks") or {}).get("hash")
-    if now and (folder / src).is_file() and parts.hash_of(folder, src) != now:
-        return False, f"{src} is not the course's current one. Update your copy of the course repository, and run start again"
+    sources, now = part.checks.sources, (q.item.get("checks") or {}).get("hash")
+    if now and parts.checks_hash(folder, part) not in (now, "missing"):
+        return False, f"{' or '.join(sources)} is not the course's current one. Update your copy of the course repository, and run start again"
     again = f"Run {command('check', work, q)}, and then copy_results"
     label = f"Part {q.label}: " if q.label else ""
     try:

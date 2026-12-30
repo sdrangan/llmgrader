@@ -9,7 +9,7 @@ import signal
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import rules
@@ -35,6 +35,13 @@ def hash_of(folder: Path, path: str, where: str | None = None) -> str:
     return rules.file_hash(path, (folder / (where or path)).read_bytes())
 
 
+def checks_hash(folder: Path, part: Part) -> str:
+    """The version of the author's checks in the folder, or "missing"."""
+    if not all((folder / f).is_file() for f in part.checks.sources):
+        return "missing"
+    return rules.checks_hash([hash_of(folder, f) for f in part.checks.sources])
+
+
 def clean(note: str, folder: Path) -> str:
     """A note with nothing in it that differs between two runs, or between computers."""
     for place, name in ((folder, ""), (Path.home(), "~/")):
@@ -56,14 +63,13 @@ def _stop(process: subprocess.Popen) -> None:
     process.wait()
 
 
-def _run_checks(folder: Path, lab: Lab, part: Part, python: str) -> tuple[list[dict], bool]:
+def _run_checks(folder: Path, lab: Lab, checks: rules.CheckSpec, ids: list[str], python: str) -> tuple[list[dict], bool]:
     """Start the runner. Returns the lines that it reported, and whether time ran out."""
     with tempfile.TemporaryDirectory() as tmp:
         report, spec = Path(tmp, "report"), Path(tmp, "spec.json")
         report.touch()
         spec.write_text(json.dumps({
-            "report": str(report), "src": part.checks.src, "function": part.checks.function,
-            "ids": [c.id for c in part.checks.items],
+            "report": str(report), "src": checks.src, "function": checks.function, "steps": checks.steps, "ids": ids,
             "files": {p: f.paths for q in lab.parts for f in q.files for p in f.paths}}), encoding="utf-8")
         env = {**os.environ, "MPLBACKEND": "Agg", "PYTHONDONTWRITEBYTECODE": "1"}
         # No input and no terminal: a call to input() fails at once, and does not wait.
@@ -72,7 +78,7 @@ def _run_checks(folder: Path, lab: Lab, part: Part, python: str) -> tuple[list[d
                                    stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
         late = False
         try:
-            process.wait(timeout=part.checks.time_limit)
+            process.wait(timeout=checks.time_limit)
         except subprocess.TimeoutExpired:
             late = True
         finally:
@@ -97,14 +103,16 @@ def _others(folder: Path, lab: Lab, part: Part) -> list[str]:
 
 def run(folder: Path, lab: Lab, part: Part, python: str = sys.executable) -> Run:
     """Run a part's checks with *python*, and save what they found in RESULTS."""
-    if not (folder / part.checks.src).is_file():
-        return Run(problem=f"{part.checks.src} is missing. Copy it again with 'llmgrader_work start'")
+    if part.checks.steps:
+        return run_steps(folder, lab, python)[part.id]
+    if checks_hash(folder, part) == "missing":
+        return _missing(folder, part)
     (folder / RESULTS).mkdir(exist_ok=True)
     # So that a plot the code no longer makes is missing, and not left over.
     for path in [part.record, *(p for f in part.result_files for p in f.paths)]:
         (folder / working_path(path)).unlink(missing_ok=True)
         (folder / working_path(path)).parent.mkdir(parents=True, exist_ok=True)
-    checks_hash = hash_of(folder, part.checks.src)
+    version = checks_hash(folder, part)
     began = _file_time(folder / RESULTS)
 
     with tempfile.TemporaryDirectory() as kept:
@@ -113,21 +121,14 @@ def run(folder: Path, lab: Lab, part: Part, python: str = sys.executable) -> Run
             Path(kept, path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(folder / path, Path(kept, path))
         try:
-            lines, late = _run_checks(folder, lab, part, python)
+            lines, late = _run_checks(folder, lab, part.checks, [c.id for c in part.checks.items], python)
         finally:
             for path in others:
                 shutil.copy2(Path(kept, path), folder / path)
 
-    out = Run(ran=[(x["ran"], x["seconds"]) for x in lines if "ran" in x])
-    mistake = next((x["lab_error"] for x in lines if "lab_error" in x), None)
-    if mistake:
-        return Run(problem=f"The lab's own checks have a mistake: {mistake}. Please tell your instructor")
-    end = next((x for x in lines if "done" in x), None)
-    stopped = next((x["stopped"] for x in lines if "stopped" in x), None)
-    out.printed = next((x["printed"] for x in lines if "stopped" in x), "")
-    if stopped is None and end is None:
-        stopped = (f"still running after {part.checks.time_limit} seconds, so it was stopped" if late
-                   else "Python itself crashed while running the code")
+    out, end, stopped = _outcome(lines, late, part.checks.time_limit)
+    if out.problem:
+        return out
     stopped = clean(stopped or "not reached, because of an earlier check", folder)
 
     found = {x["check"]: CheckResult(x["check"], x["passed"], clean(x["note"], folder)) for x in lines if "check" in x}
@@ -141,10 +142,103 @@ def run(folder: Path, lab: Lab, part: Part, python: str = sys.executable) -> Run
         for path in f.paths:
             if (folder / working_path(path)).is_file():
                 files[path] = hash_of(folder, path, working_path(path))
-    out.results = Results(lab.name, part.id, checks_hash, files,
+    out.results = Results(lab.name, part.id, version, files,
                           tuple(found.get(c.id) or CheckResult(c.id, False, stopped) for c in part.checks.items),
                           tuple(clean(x["note"], folder) for x in lines if "note" in x and "check" not in x)[:20])
     (folder / working_path(part.record)).write_bytes(out.results.text().encode("utf-8"))
+    return out
+
+
+def _missing(folder: Path, part: Part) -> Run:
+    name = next(f for f in part.checks.sources if not (folder / f).is_file())
+    return Run(problem=f"{name} is missing. Copy it again with 'llmgrader_work start'")
+
+
+def _outcome(lines: list[dict], late: bool, time_limit: int) -> tuple[Run, dict | None, str | None]:
+    """A run without its results, its last line if it got there, and why it stopped if it did."""
+    out = Run(ran=[(x["ran"], x["seconds"]) for x in lines if "ran" in x])
+    mistake = next((x["lab_error"] for x in lines if "lab_error" in x), None)
+    if mistake:
+        return Run(problem=f"The lab's own checks have a mistake: {mistake}. Please tell your instructor"), None, None
+    end = next((x for x in lines if "done" in x), None)
+    stopped = next((x["stopped"] for x in lines if "stopped" in x), None)
+    out.printed = next((x["printed"] for x in lines if "printed" in x), "")
+    if stopped is None and end is None:
+        stopped = (f"still running after {time_limit} seconds, so it was stopped" if late
+                   else "Python itself crashed while running the code")
+    return out, end, stopped
+
+
+def run_steps(folder: Path, lab: Lab, python: str = sys.executable) -> dict[str, Run]:
+    """Run a lab in steps once, and save the record of each of its questions (plans/lab_steps.md)."""
+    asked = [p for p in lab.parts if p.checks and p.checks.steps]
+    first = asked[0]
+    if checks_hash(folder, first) == "missing":
+        return dict.fromkeys((p.id for p in asked), _missing(folder, first))
+    (folder / RESULTS).mkdir(exist_ok=True)
+    # The plots stay for now: a step with `needs` is skipped if its file is there and not old.
+    for p in asked:
+        (folder / working_path(p.record)).unlink(missing_ok=True)
+    version, began = checks_hash(folder, first), _file_time(folder / RESULTS)
+    limit = max(p.checks.time_limit for p in asked)
+    ids = list(dict.fromkeys([*(c.id for p in asked for c in p.checks.items), *sorted(lab.elsewhere)]))
+    lines, late = _run_checks(folder, lab, replace(first.checks, time_limit=limit), ids, python)
+
+    base, end, stopped = _outcome(lines, late, limit)
+    if base.problem:
+        return dict.fromkeys((p.id for p in asked), base)
+    ran = {x["step"]: x for x in lines if "step" in x and "check" not in x}
+    if end is None:
+        now = next((s for x in lines for s in x.get("order", ()) if s not in ran), None)
+        stopped += f", in the step {now}" if now else ""
+    made = {f"{FINAL}/{f}": x for x in ran.values() for f in x["files"]}
+    sources = next((x["sources"] for x in reversed(lines) if "sources" in x and "step" not in x), [])
+    sources = [s for s in sources if (folder / s).is_file()]
+    if any((folder / s).stat().st_mtime_ns > began for s in sources):
+        problem = Run(problem="The code was saved while it was running. Run this again")
+        return dict.fromkeys((p.id for p in asked), problem)
+    hashes = {s: hash_of(folder, s) for s in sources}
+    found = {x["check"]: x for x in lines if "check" in x}
+
+    def behind(names) -> set[str]:
+        """Steps, and all those whose results they used."""
+        seen, left = set(), list(names)
+        while left:
+            name = left.pop()
+            if name not in seen:
+                seen.add(name)
+                left += ran[name]["uses"]
+        return seen
+
+    def steps_of(p: Part) -> set[str]:
+        return behind([x["step"] for c in p.checks.items if (x := found.get(c.id)) and x.get("step") in ran]
+                      + [made[path]["step"] for f in p.result_files for path in f.paths if path in made])
+
+    # A failed step that no question uses is told to all of them.
+    unclaimed = set(ran) - set().union(*map(steps_of, asked))
+    out = {}
+    for p in asked:
+        uses, results = {}, []
+        for c in p.checks.items:
+            x = found.get(c.id)
+            results.append(CheckResult(c.id, x["passed"], clean(x["note"], folder)) if x else
+                           CheckResult(c.id, False, clean(stopped or "not reached", folder)))
+            if x and x.get("step") in ran:
+                uses[c.id] = tuple(ran[x["step"]]["sources"])
+        files = {}
+        for path in (path for f in p.result_files for path in f.paths):
+            where = folder / working_path(path)
+            if path not in made:
+                where.unlink(missing_ok=True)       # left over: no step of this run makes it
+            elif where.is_file():
+                files[path] = hash_of(folder, path, working_path(path))
+                uses[path] = tuple(made[path]["sources"])
+        whole = all(c.id in uses for c in p.checks.items)
+        code = {s: h for s, h in hashes.items() if not whole or any(s in u for u in uses.values())}
+        mine = steps_of(p) | unclaimed
+        notes = tuple(clean(n, folder) for name, x in ran.items() if name in mine for n in x["notes"])[:20]
+        run = out[p.id] = replace(base, results=Results(lab.name, p.id, version, {**code, **files}, tuple(results), notes, uses))
+        (folder / working_path(p.record)).write_bytes(run.results.text().encode("utf-8"))
     return out
 
 
@@ -178,8 +272,7 @@ def out_of_date(folder: Path, part: Part, results: Results, final: bool) -> list
                 hashes[path] = hash_of(folder, path, where)
             elif path in results.files:
                 hashes[path] = "missing"
-    checks = folder / part.checks.src
-    return results.out_of_date(hash_of(folder, part.checks.src) if checks.is_file() else "missing", hashes)
+    return results.out_of_date(checks_hash(folder, part), hashes)
 
 
 def _inside(folder: Path, path: str) -> bool:

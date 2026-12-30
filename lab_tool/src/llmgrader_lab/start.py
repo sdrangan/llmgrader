@@ -62,7 +62,7 @@ def start(source: Path, dest: Path | None) -> int:
 
     owned = {RUBRIC}
     parts = [lab_part(qtag, item) for qtag, item in items.items() if kind_of(item) == LAB]
-    owned |= {p.checks.src for p in parts if p.checks}
+    owned |= {f for p in parts if p.checks for f in p.checks.sources}
     copied, kept = [], []
     ignore = dest / ".gitignore"
     was_ignoring = ignore.exists()

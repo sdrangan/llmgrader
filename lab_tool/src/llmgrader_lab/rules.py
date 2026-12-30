@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from urllib.parse import quote, unquote, urlsplit
 
@@ -70,11 +70,18 @@ class Check:
 
 @dataclass(frozen=True)
 class CheckSpec:
-    """The author's checks for one part: a function in a file, and what it reports."""
+    """The author's checks for one part, and what they report: a function in a file, or the steps of a build
+    file (plans/lab_steps.md), whose check methods are in *src*."""
     src: str
-    function: str
+    function: str                           # "" for a lab in steps
     items: tuple[Check, ...]
     time_limit: int = 120                   # seconds
+    steps: str = ""                         # the build file
+
+    @property
+    def sources(self) -> tuple[str, ...]:
+        """The author's files. Together they are the version of the checks."""
+        return (self.src, self.steps) if self.steps else (self.src,)
 
 
 @dataclass(frozen=True)
@@ -109,6 +116,7 @@ class Lab:
     """The questions of a unit that are answered from one folder."""
     name: str
     parts: tuple[Part, ...]
+    elsewhere: frozenset[str] = frozenset()     # the ids of the checks of the unit's other questions
 
 
 def used_by(label: str, *labels: str) -> bool:
@@ -216,6 +224,11 @@ def file_hash(path: str, data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
+def checks_hash(hashes: list[str]) -> str:
+    """The version of a lab's checks, from the hash of each of `CheckSpec.sources`."""
+    return hashes[0] if len(hashes) == 1 else "sha256:" + hashlib.sha256("\n".join(hashes).encode()).hexdigest()
+
+
 @dataclass(frozen=True)
 class CheckResult:
     id: str
@@ -228,10 +241,12 @@ class Results:
     """What a run of a part's checks found, and the files that it was made from."""
     lab: str
     part: str
-    checks: str                             # the hash of the author's file
+    checks: str                             # the version of the author's checks: see checks_hash
     files: dict[str, str]                   # path as submitted: hash
     results: tuple[CheckResult, ...]
     notes: tuple[str, ...] = ()
+    #: In a lab in steps: the files that each check, by id, and each result file, by path, was made from.
+    uses: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def text(self) -> str:
         """As it is saved. The same outcome gives the same text: it has no time, user or folder."""
@@ -240,12 +255,22 @@ class Results:
              "results": [{"id": r.id, "passed": r.passed, **({"note": r.note} if r.note else {})} for r in self.results]}
         if self.notes:
             d["notes"] = list(self.notes)
+        if self.uses:
+            d["uses"] = {k: sorted(v) for k, v in sorted(self.uses.items())}
         return json.dumps(d, indent=2, ensure_ascii=False) + "\n"
 
     def out_of_date(self, checks: str, hashes: dict[str, str]) -> list[str]:
-        """The files that are not those of the run. *hashes* has each file to compare, as it is now."""
+        """The files that are not those of the run. *hashes* has each file to compare, as it is now.
+
+        With `uses`, code counts only if one of these checks, or one of the result files in *hashes*, was made from it."""
         changed = sorted(p for p, h in hashes.items()
                          if self.files.get(p, None if is_result(p) else h) != h)
+        if self.uses:
+            about = [r.id for r in self.results] + [p for p in hashes if is_result(p)]
+            # What has no entry, such as a check that was never reached, may depend on anything.
+            if all(a in self.uses for a in about):
+                code = {f for a in about for f in self.uses[a]}
+                changed = [p for p in changed if is_result(p) or p in code]
         return changed + (["the lab's checks"] if checks != self.checks else [])
 
 
@@ -264,7 +289,8 @@ def parse_results(text: str, part: Part) -> Results:
         items = part.checks.items if part.checks else ()
         return Results(str(d["lab"]), part.id, d["checks"], files,
                        tuple(found.get(c.id) or CheckResult(c.id, False, "not in the results") for c in items),
-                       tuple(one_line(n) for n in d.get("notes", [])[:20]))
+                       tuple(one_line(n) for n in d.get("notes", [])[:20]),
+                       {str(k): tuple(map(str, v)) for k, v in d.get("uses", {}).items()})
     except (KeyError, TypeError, AttributeError, ValueError, RecursionError) as e:
         raise RuleError("cannot be read. Run check and copy_results again") from e
 
@@ -294,9 +320,11 @@ def _part(d: dict) -> Part:
     if d.get("checks"):
         c = d["checks"]
         items = tuple(Check(i["id"], i.get("description", ""), i.get("part", "")) for i in c["items"])
-        if not items or len({i.id for i in items}) != len(items) or not c["function"].isidentifier():
+        function, steps = c.get("function") or "", c.get("steps") or ""
+        if (not items or len({i.id for i in items}) != len(items) or bool(function) == bool(steps)
+                or function and not function.isidentifier()):
             raise RuleError(f"The lab has checks for '{d['id']}' that cannot be run")
-        checks = CheckSpec(clean_path(c["src"]), c["function"], items, int(c.get("time_limit", 120)))
+        checks = CheckSpec(clean_path(c["src"]), function, items, int(c.get("time_limit", 120)), steps and clean_path(steps))
     return Part(d["id"], d.get("title", d["id"]), _files(d["files"]), checks, _labels(d.get("labels", [])))
 
 
@@ -316,6 +344,15 @@ def check_parts(parts: tuple[Part, ...]) -> None:
     """Raise a RuleError for parts that would get in each other's way."""
     if len({p.id for p in parts}) != len(parts):
         raise RuleError("Two parts of the lab have the same id")
+    # One run of the build file fills in the record of each question.
+    stepped = [part.checks for part in parts if part.checks and part.checks.steps]
+    if len({c.sources for c in stepped}) > 1:
+        raise RuleError("The lab's questions name different build files, or different checks files. A lab in steps has one of each")
+    seen: set[str] = set()
+    for item in (i for c in stepped for i in c.items):
+        if item.id in seen:
+            raise RuleError(f"The check '{item.id}' is in two questions of the lab. In a lab in steps, each has its own name")
+        seen.add(item.id)
     owner: dict[str, str] = {}
     for part in parts:
         results = {p for f in part.files for p in f.paths if is_result(p)} | ({part.record} if part.checks else set())

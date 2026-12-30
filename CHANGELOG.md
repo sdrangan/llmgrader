@@ -6,8 +6,9 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
-- **Labs in steps, the first part.** `llmgrader_lab.steps` runs a lab one method at a time, with the checks after each step
-  (`plans/lab_steps.md`). `llmgrader_work check`, the unit XML and publishing do not know about it yet, so don't convert a lab.
+- **Labs in steps, the first two parts.** `llmgrader_lab.steps` runs a lab one method at a time, with the checks after each step
+  (`plans/lab_steps.md`). `llmgrader_work check` and `copy_results` can run one, and its results go out of date only for the parts that an edit can change. The portal, the unit XML and publishing do
+  not know about it yet, so don't convert a lab.
 - **`agent_guidelines.md`,** an optional file in the public class repository, says how the students' agent should help with a lab, a unit or the whole
   course. The students' skill reads it there from `llmgrader-lab` 0.8.2, and `start` does not copy it. The course-authoring skill writes one:
   run `llmgrader_agent_setup` to get it. The students' skill also shows what a question is about before it asks it.
