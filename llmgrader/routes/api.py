@@ -43,6 +43,7 @@ from llmgrader.services.models import (
     is_supported,
     migrate_allowed_models,
     preferred_tier,
+    provider_for,
     sorted_specs,
     tier_defaults,
 )
@@ -106,6 +107,14 @@ MAX_SUBMISSION_BYTES = 5_000_000
 MAX_UPLOAD_BYTES = MAX_TOTAL_BYTES + 2_000_000
 #: Tests of a GitHub token that may run at once.
 MAX_TOKEN_TESTS = 10
+
+
+def header_key(provider: str) -> str | None:
+    """The student's key for *provider* from a header of this request, or None.
+
+    Never put one in a message, a log or a file, as with a key in the body.
+    """
+    return request.headers.get(PROVIDER_KEYS[provider].header, "").strip() or None
 
 
 def read_grade_request() -> tuple[dict, dict[str, bytes] | None]:
@@ -1216,6 +1225,8 @@ class APIController:
                 # which keys a student has saved, so it makes the choice.
                 "default_provider": DEFAULT_PROVIDER,
                 "tier_defaults": tier_defaults(),
+                # Whose keys came in this request's headers, for a client that cannot see them.
+                "header_keys": [p for p in PROVIDER_KEYS if header_key(p)],
             })
 
         @course_bp.post("/grade")
@@ -1292,6 +1303,8 @@ class APIController:
             # An explicitly chosen model always wins; preferred_model only sets
             # the default for a client that sent none.
             model = requested_model or preferred_model_for(qdata, qtag) or DEFAULT_MODEL_SIMPLE
+            if not (isinstance(api_key, str) and api_key.strip()):
+                api_key = header_key(provider_for(model)) or api_key
             show_thinking = self.is_admin_request() or self.students_see_thinking(qdata)
             session_key = self.grade_job_session_key(session_id)
             with self.grade_job_lock:

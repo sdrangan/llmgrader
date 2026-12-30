@@ -19,7 +19,7 @@ from werkzeug.serving import make_server
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lab_tool/src"))
 
-from llmgrader_lab import answers, grade as tool_grade, lab as tool_lab, work as tool_work  # noqa: E402
+from llmgrader_lab import answers, grade as tool_grade, keys as tool_keys, lab as tool_lab, work as tool_work  # noqa: E402
 from llmgrader_lab import start as tool_start  # noqa: E402
 from llmgrader_lab.cli import main as work_main  # noqa: E402
 
@@ -217,3 +217,22 @@ def test_thinking_is_shown_only_where_the_course_allows_it(mine, grader, monkeyp
 def test_the_tool_and_the_portal_name_a_question_alike():
     for qtag in ("Lab one", "Width (2)", "A--b", " Größe 3 "):
         assert tool_work.slug(qtag) == question_refs.slugify(qtag)
+
+
+# -------------------------------------------------- a key in a request's header
+
+def test_the_tool_and_the_portal_name_the_same_headers():
+    from llmgrader.services.models import PROVIDER_KEYS
+    assert tool_keys.HEADERS == {provider: key.header for provider, key in PROVIDER_KEYS.items()}
+
+
+def test_a_cloud_sessions_key_grades(mine, app, openai, monkeypatch, capsys):  # noqa: F811
+    """The session adds the key on the way out, so neither the tool nor its output has it."""
+    inner = app.wsgi_app
+    monkeypatch.setattr(app, "wsgi_app", lambda env, start: inner({**env, "HTTP_X_LLMGRADER_OPENAI_KEY": "sk-HEADER_SENTINEL"}, start))
+    monkeypatch.delenv("OPENAI_API_KEY")
+    (mine / "typed.md").write_text("z = 1", encoding="utf-8")
+    assert work_main(["grade", str(mine), "typed", "--yes"]) == 0
+    out = capsys.readouterr().out
+    assert "that your cloud session adds" in out and "SENTINEL" not in out
+    assert not [p for p in mine.rglob("*") if p.is_file() and b"HEADER_SENTINEL" in p.read_bytes()]

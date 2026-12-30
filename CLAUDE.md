@@ -69,6 +69,9 @@ llmgrader_publish_lab labs/kde --dry-run     # or --check; --public ../course wi
 llmgrader_publish_lab labs/kde --run-checks  # try the lab's own checks: runs the solution (--python for its environment)
 python example_repo/labs/kde/tests/make_results.py    # after a change to that lab's checks.py or submissions
 
+# Write the starter repository that students copy, into your clone of it (free; run in the solutions repo)
+llmgrader_publish_starter ../mycourse-work-template --dry-run     # or --check
+
 # Validate, build and upload a course to its portal, and read the version back
 # (run in the solutions repo; the token comes from LLMGRADER_UPLOAD_TOKEN only)
 llmgrader_upload --dry-run
@@ -678,7 +681,7 @@ question in IndexedDB, with the answer that names its hashes; `dashboard.js` add
 error in `authoring_check`.
 
 **Answers in the student's own files** (`plans/local_answers.md`, `docs/student/local.md`). `llmgrader_work`, in the
-same package, answers typed questions, labs and projects from a folder with `responses.xml`: `start`, `check`,
+same package, answers typed questions, labs and projects from a folder with `responses.xml`: `units`, `start`, `check`,
 `copy_results`, `grade`, `copy_grades`, `submit`, `set_key`. `responses.xml` (`responses.py`) is the student's: it says what answers each question,
 is edited as text so that comments stay, and never holds a grade or a key. What a question takes, its files and its
 checks come from the portal's `/unit`, with a copy in `grades/` for `check` offline. That JSON is sorted, so the
@@ -691,6 +694,12 @@ has no terminal, so `set_key` opens a window, and the agent never sees the key.
 is written only by `copy_grades` and `submit` (`grades.py`). Nothing is paid for twice: a grade is kept with a hash of what was graded, and a job's id as soon as it starts. Model
 text is escaped before it is formatted. The students' skill, `skills/llmgrader-work`, ships in the tool, and `start` copies
 it into their repository. It tutors, and never refuses a student who is stuck.
+
+**The starter and cloud sessions** (`plans/student_starter.md`). `services/starter.py` writes the public repository that students copy, never fork. A copy
+gets no later change, so nothing that can go out of date goes in; `README.md` and `CLAUDE.md` are the instructor's after the first time. The skill in
+it comes from the installed `llmgrader-lab`. A cloud session of Claude can add a key only as a header, so `header_key` in `routes/api.py` reads
+`ProviderKey.header`, after the body's key and only for the model's own company. `/api/models` returns `header_keys`, names of companies and never a key.
+`keys.HEADERS` in the tool is a copy, and a test holds them equal.
 
 **Signed grades.** With `<digitalsign>` and `LLMGRADER_PRIVATE_KEY`, a finished job's result has `signed`, a record of
 the grade that the portal signed. `POST /c/<id>/api/submission/<unit>` takes a unit's grades, checks each record, works out the

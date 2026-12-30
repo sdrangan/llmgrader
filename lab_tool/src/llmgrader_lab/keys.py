@@ -18,10 +18,15 @@ from pathlib import Path
 
 from .common import Stop
 
+#: A cloud session can add a key to its requests to the portal, in one of these, and nothing in the session sees it.
+HEADERS = {"openai": "X-LLMGrader-OpenAI-Key", "anthropic": "X-LLMGrader-Anthropic-Key"}
 VARIABLES = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
 COMPANIES = {"openai": "OpenAI", "anthropic": "Anthropic"}
 WAIT = 100.0        # seconds to wait for the student. An agent's command is often stopped after 120
 COMMAND = "llmgrader_work set_key"
+CLOUD = ("Claude can ask you for it with a form (request_credential). Or save it in the settings of your cloud environment, as a network secret for your course portal's host, in the header "
+         f"{HEADERS['openai']} or {HEADERS['anthropic']}, with nothing before the key. See "
+         "https://sdrangan.github.io/llmgrader/docs/student/claude.html#in-the-cloud")
 
 
 @dataclass(frozen=True)
@@ -45,13 +50,25 @@ def saved() -> dict[str, str]:
         raise Stop(f"Your saved keys cannot be read. Save your key again: {COMMAND}") from None
 
 
-def find() -> dict[str, Key]:
-    """The key to use for each company that has one."""
+def in_the_cloud() -> bool:
+    """Whether this is a cloud session of Claude Code."""
+    return os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true"
+
+
+def how(what: str = "yours") -> str:
+    """How the student saves a key, where they are."""
+    return CLOUD if in_the_cloud() else f"To save {what}: {COMMAND}"
+
+
+def find(added: list[str] | tuple[str, ...] = ()) -> dict[str, Key]:
+    """The key to use for each company that has one. *added* are the companies whose key the portal says is in a header."""
     found = {p: Key(value, f"your saved {COMPANIES[p]} key") for p, value in saved().items()}
     for provider, name in VARIABLES.items():
         value = os.environ.get(name, "").strip()
         if value and provider not in found:
             found[provider] = Key(value, f"your {name}")
+        elif provider in added and provider not in found:
+            found[provider] = Key("", f"the {COMPANIES[provider]} key that your cloud session adds")
     return found
 
 
@@ -142,9 +159,8 @@ def stamp() -> int:
 
 def ask_in_a_window() -> int:
     """For an agent, whose shell nobody can type in."""
-    if os.environ.get("CLAUDE_CODE_REMOTE", "").lower() == "true":
-        raise Stop("This session runs in the cloud, on a computer that is deleted later, so a key cannot be saved here. Run this "
-                   "on your own computer, or have your work graded on the portal's page")
+    if in_the_cloud():
+        raise Stop("This session runs in the cloud, on a computer that is deleted later, so a key cannot be saved here. " + CLOUD)
     before = stamp()
     window = open_window()
     if window is None:

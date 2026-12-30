@@ -67,6 +67,7 @@ courses/
 
 ```bash
 cd mycourse-work
+llmgrader_work units ../mycourse                      # the units, and where each one is
 llmgrader_work start ../mycourse/units/one/problems
 ```
 
@@ -188,12 +189,16 @@ The command stops if you have a grade that you did not copy.
 
 `start` adds a skill for agents such as Claude Code. Open yours in your work folder, and say things like:
 
+> I would like to start the unit 1 problems.
+
 > I am stuck on the derivative question. How do I start?
 
 > Grade this and give me the feedback.
 
 It helps you with the work, sets up `responses.xml`, and explains the feedback. It asks before it commits or pushes
 anything, and grades once for each time that you ask. **Follow your course's rules on using AI.**
+
+[Doing a Unit with Claude](./claude.md) goes through a whole unit, on your computer or in the cloud.
 
 **Never paste an API key or a token into the chat.** Ask the agent to run `set_key`: it opens a window where you paste the key, and
 the agent doesn't see it.

@@ -1,6 +1,7 @@
 """``start``: makes the student's folder for a unit from the course's, or brings it up to date."""
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -167,6 +168,31 @@ def page(work: Work) -> str:
             "text": str(q.item.get("question_text") or ""), "how": how,
             "address": work.portal.address.origin + address_of if address_of.startswith("/") else ""})
     return feedback.questions(work.said.unit, work.portal.address.origin, asked)
+
+
+def units(course: Path) -> int:
+    """List the units that can be started from a copy of the course repository."""
+    given, course = course, course.expanduser().resolve()
+    if not course.is_dir():
+        raise Stop(f"{course} is not a folder. Give your copy of the course repository, such as ../course")
+    found = []
+    for f in course.rglob(RESPONSES):
+        at = f.parent.relative_to(course)
+        if any(p.startswith(".") or p in lab.SKIP for p in at.parts):
+            continue
+        try:
+            found.append((responses.read(f.parent).unit, at))
+        except (RuleError, Stop) as e:
+            print(f"Note: {(given / at).as_posix()}: {e}")
+    if not found:
+        raise Stop(f"{course} has no unit with a {RESPONSES}. If it is an old copy of the course repository, update it with: git pull")
+    # Unit 10 comes after unit 9.
+    found.sort(key=lambda u: ([(int(p), "") if p.isdigit() else (-1, p.lower()) for p in re.split(r"(\d+)", u[0])], u[1]))
+    here = Path.cwd().resolve()
+    for name, at in found:
+        print(f"{name}\n  {(given / at).as_posix()}" + ("" if here == course or not (here / at / RESPONSES).is_file() else
+                                                 f"\n  started here, in {at.as_posix()}"))
+    return 0
 
 
 # ------------------------------------------------------------------ around it

@@ -1,4 +1,4 @@
-"""llmgrader_work start | check | copy_results | grade | copy_grades | submit | set_key | agent_setup"""
+"""llmgrader_work units | start | check | copy_results | grade | copy_grades | submit | set_key | agent_setup"""
 from __future__ import annotations
 
 import argparse
@@ -61,6 +61,8 @@ def parser() -> argparse.ArgumentParser:
     what = dict(nargs="*", metavar="folder question", help="the folder with responses.xml (default: this one), and then the "
                 "questions, by name or number (default: all)")
 
+    p = sub.add_parser("units", help="list the units in a copy of the course repository, and where each one is")
+    p.add_argument("course", type=Path, nargs="?", default=Path("."), help="such as ../course (default: this folder)")
     p = sub.add_parser("start", help="make your folder for a unit, or bring it up to date. Never overwrites your work")
     p.add_argument("unit", type=Path, help="the unit's folder in the course repository, such as ../course/units/one/problems")
     p.add_argument("folder", type=Path, nargs="?", help="where to put it (default: the same path, under this folder)")
@@ -103,6 +105,8 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     try:
+        if a.command == "units":
+            return start.units(a.course)
         if a.command == "start":
             return start.start(a.unit, a.folder)
         if a.command == "agent_setup":

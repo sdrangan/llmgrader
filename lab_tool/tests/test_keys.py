@@ -113,3 +113,27 @@ def test_the_window_of_each_system(monkeypatch, platform):
     else:
         assert got is True and ran[0][0][:2] == ["osascript", "-e"]
         assert """do script "'/a \\"b\\"/python' -m llmgrader_lab set_key --window\"""" in ran[0][0][2]
+
+
+def test_a_key_that_a_cloud_session_adds(loose, fake, capsys, monkeypatch):
+    d = loose.start("u", {"Q": typed()})
+    (d / "q.md").write_text("x")
+    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
+    capsys.readouterr()
+    assert main(["grade", "u", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "no key of yours" in out and "X-LLMGrader-OpenAI-Key" in out and "llmgrader_work set_key" not in out
+    fake.header_keys = ["anthropic"]
+    assert main(["grade", "u", "--yes"]) == 0
+    assert "paid by the Anthropic key that your cloud session adds" in capsys.readouterr().out
+    # The tool has no key to send: the portal takes the header's.
+    assert fake.started[0][0]["model"] == "c-small" and not fake.started[0][0].get("api_key")
+
+
+def test_a_key_of_the_students_own_comes_before_the_headers(fake, monkeypatch):
+    assert keys.find(["openai"])["openai"].value == KEY
+    monkeypatch.delenv("OPENAI_API_KEY")
+    keys.write({"openai": OPENAI})
+    assert keys.find(["openai"])["openai"].value == OPENAI
+    assert keys.find(["someone-new"]).keys() == {"openai"}

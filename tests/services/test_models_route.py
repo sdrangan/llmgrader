@@ -108,7 +108,9 @@ def test_leaks_no_key_material(flask_test_client) -> None:
         "default_model_complex",
         "default_provider",
         "tier_defaults",
+        "header_keys",
     }
+    assert payload["header_keys"] == []
     for entry in payload["models"]:
         assert set(entry) == {
             "id", "label", "provider", "tier", "context_tokens", "notes",

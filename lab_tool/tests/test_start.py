@@ -169,10 +169,33 @@ def test_the_skill_names_only_what_exists(capsys):
             main([command, "--help"])
         assert e.value.code == 0
         has += capsys.readouterr().out
-    for option in set(re.findall(r"--[a-z][a-z_-]+", text)):
+    ours = re.sub(r"git -C[^`]*|python -m pip[^`]*", "", text)
+    for option in set(re.findall(r"--[a-z][a-z_-]+", ours)) - {"--version"}:
         assert option in has, option
     for tag in set(re.findall(r"</?([a-z_]+)[ >]", text)):
         assert tag in (*responses.KINDS, *responses.SETTINGS, "question", "responses"), tag
     for name in (*keys.VARIABLES.values(), answers.GITHUB_TOKEN):
         assert name in text
     assert "not allowed" not in text.lower()
+
+
+def test_units_lists_what_can_be_started(loose, fake, capsys):
+    for name, folder in (("Unit 10: Last", "units/z"), ("Unit 2: Two", "units/b"), ("Unit 1: One", "units/free-space/problems")):
+        fake.unit = name
+        loose.publish(folder, {"Q": typed()})
+    hidden = loose.course / ".git/old"
+    hidden.mkdir(parents=True)
+    (hidden / "responses.xml").write_text("<responses/>")
+    (loose.course / "broken").mkdir()
+    (loose.course / "broken/responses.xml").write_text("<resp")
+    fake.unit = "Unit 2: Two"
+    assert main(["start", "../course/units/b"]) == 0
+    capsys.readouterr()
+    assert main(["units", "../course"]) == 0
+    out = capsys.readouterr().out
+    assert out.index("Unit 1: One") < out.index("Unit 2: Two") < out.index("Unit 10: Last")
+    assert "../course/units/free-space/problems" in out and out.count("started here") == 1 and "Note: ../course/broken: " in out
+    assert main(["units", "../nowhere"]) == 2 and main(["units", "."]) == 0
+    empty = loose.root / "empty"
+    empty.mkdir()
+    assert main(["units", "../empty"]) == 2 and "git pull" in capsys.readouterr().err
