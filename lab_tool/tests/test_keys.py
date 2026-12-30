@@ -131,6 +131,22 @@ def test_a_key_that_a_cloud_session_adds(loose, fake, capsys, monkeypatch):
     assert fake.started[0][0]["model"] == "c-small" and not fake.started[0][0].get("api_key")
 
 
+def test_a_dry_run_speaks_of_the_key_before_the_first_answer(loose, fake, capsys, monkeypatch):
+    loose.start("u", {"Q": typed()})
+    capsys.readouterr()
+    assert main(["grade", "u", "--dry-run"]) == 1
+    out = capsys.readouterr().out
+    assert "To grade, there is your OPENAI_API_KEY" in out and KEY not in out
+    monkeypatch.delenv("OPENAI_API_KEY")
+    assert main(["grade", "u", "--dry-run"]) == 1
+    assert "no key of yours yet" in (out := capsys.readouterr().out) and "llmgrader_work set_key" in out
+    fake.header_keys = ["anthropic"]
+    assert main(["grade", "u", "--dry-run"]) == 1
+    assert "the Anthropic key that your cloud session adds" in capsys.readouterr().out
+    assert main(["grade", "u"]) == 1 and "To grade, there is" not in capsys.readouterr().out
+    assert fake.started == []
+
+
 def test_a_key_of_the_students_own_comes_before_the_headers(fake, monkeypatch):
     assert keys.find(["openai"])["openai"].value == KEY
     monkeypatch.delenv("OPENAI_API_KEY")

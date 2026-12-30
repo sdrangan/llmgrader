@@ -83,7 +83,7 @@ Then [upload the file](./dashboard.md#upload-the-file) yourself.
 - **Each grade costs money,** paid with your key, and usually less than a cent. The agent grades only when you ask.
 - **What the agent thinks is not a grade.** Only the portal's score counts, and they can differ.
 - **The next grade replaces the last one,** so say when you want to keep one.
-- **It asks before it commits or pushes.**
+- **It asks before it commits or pushes** on your computer. In the cloud, it tells you once, and then saves as you go.
 - **For a lab,** say "start lab 1". See [Do a Lab](./lab.md).
 
 ## Your API key
@@ -105,7 +105,9 @@ Claude can ask you for it with a form. If no form appears, add it yourself in th
 | Before the key | Nothing: no `Bearer` |
 
 - **Use an environment of your own.** Everyone who uses the same environment can spend the key.
-- **Commit and push your work,** after each answer and each grade that you keep. What is not pushed is lost with the computer.
+- **Your work is saved to your private repo as you go.** Claude commits and pushes it, since what is not pushed is lost with the computer.
+- **Say yes when Claude offers to put your work on `main`.** Each cloud session works on a branch of its own, and a new session starts from `main`. If
+  your work isn't there, the unit looks empty. Nothing is lost: ask Claude to look for it on your other branches.
 
 ## If something goes wrong
 
@@ -114,5 +116,6 @@ Claude can ask you for it with a form. If no form appears, add it yourself in th
 | The portal can't be reached, in the cloud | Save the key as above, which also allows the portal. Then wait a minute |
 | "With no key of yours" | The key is not saved, or is for the other company. In the cloud, check the header's name |
 | The tool warns that your repository is public | On GitHub: **Settings → General → Change visibility** |
+| Your answers from last time are gone, in the cloud | They are on another branch. Say: "Look for my work on my other branches" |
 | The unit is not found | Ask Claude to update its copy of the class repo |
 | Claude doesn't know what to do with "start the unit" | Your repo has no skill yet. Say: "Install `llmgrader-lab`, and run `llmgrader_work agent_setup`" |

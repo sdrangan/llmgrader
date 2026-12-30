@@ -48,6 +48,16 @@ or your Claude key from `ANTHROPIC_API_KEY` when the model is a Claude one.
 Set it yourself, before you start the agent, and don't paste it into the
 conversation.
 
+## A quick try, as a student
+
+To see exactly what a student would see for two different answers, use the student's tool, `llmgrader_work`. Any folder that has its own `responses.xml` is graded
+by itself, by your portal, with grades of its own. So make `try/one` and `try/two`, each with the answer's file and a `responses.xml` that lists only that
+question, and run `llmgrader_work grade try/one`. `check` also lists the questions that you left out, which you can ignore. Each grade is
+paid.
+
+Do it in a folder of your own, and not in a student's repository. If you will want the answer again, write it as a test case, as below: a case says what
+the answer should get, and can be run again after each change.
+
 ## Where it stops for you
 
 1. **After writing the cases**: each answer and the result it should get --

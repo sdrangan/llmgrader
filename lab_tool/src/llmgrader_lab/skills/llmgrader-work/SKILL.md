@@ -9,6 +9,8 @@ The student answers in files on their own computer. `responses.xml` says which f
 `llmgrader_work` sends the answers to the course portal and brings back a grade. If the command is not found, use
 `python -m llmgrader_lab`. This file is copied from the `llmgrader-lab` package, so don't edit it here.
 
+The folder `units/one/problems` below is only an example. `llmgrader_work units` gives the real ones.
+
 ## The first message: "I would like to start the unit 1 problems"
 
 Do these yourself, and say in a line what you did. Skip what is already there.
@@ -19,7 +21,8 @@ Do these yourself, and say in a line what you did. Skip what is already there.
    `git -C ../course pull --ff-only` if it is there. Without Git, download its zip from GitHub, and unpack it there. If there is no address,
    ask the student. Never put it inside the student's repository.
 3. **The unit.** `llmgrader_work units ../course` lists the units with their folders. If more than one fits what the student said, ask which.
-4. **Start it,** as below. Then say which questions are required, and offer the first required one that is not answered.
+4. **Earlier work.** In a cloud session, look for it on other branches first: [Where the work is](#where-the-work-is).
+5. **Start it,** as below. Then say which questions are required, and offer the first required one that is not answered.
 
 **In a cloud session,** the portal can be blocked. If a command says that the portal can't be reached, do [In a cloud session](#in-a-cloud-session), and go on after
 it. Otherwise leave the key until the first grade.
@@ -40,6 +43,10 @@ have the course's materials and the question's rubric.
 - `questions.html` in the unit's folder has the questions as text. A lab's `RUBRIC.md` says what is graded.
 - Talk about the answer in the chat. Write into the student's own answer file only when they ask you to.
 - If the course says how AI may be used, tell the student what it says when it matters.
+- **To show a slide,** give its `view_url` from the connector's `search_materials`, and say what the slide shows. Make a picture of it only if
+  they ask for one. Give only links to slides and pages that a tool returned: one that you make up is often wrong.
+- **When is it due?** Look in the course's pages, in `../course`, and say where you found it. Due dates are often only on Gradescope, which you
+  can't see. If you don't find one, say so and send the student there, or to the instructor. Never guess a date.
 
 ## Set up a unit
 
@@ -82,7 +89,8 @@ missing, and what changed since its grade. For a lab with checks it also runs th
 `llmgrader_work copy_results` puts those results where the grader reads them. It replaces the ones that are there, so
 ask first.
 
-If it prints `[FIX]`, say what to fix. **Ask before you commit or push,** and show what would be committed.
+If it prints `[FIX]`, say what to fix. **Ask before you commit or push,** and show what would be committed. In a cloud session, see
+[Where the work is](#where-the-work-is) instead.
 
 ## A view before the grade
 
@@ -131,8 +139,7 @@ llmgrader_work copy_grades units/one/problems derivative
 This is free, and copies it to `grades_final/`, the only grades that go into the zip. If the final grade there is higher, it stays,
 and the command says so. Add `--yes` only if the student wants the lower one.
 
-`grades_final/` belongs in Git, in a **private** repository. In a cloud session, say that the computer is deleted later, and offer to
-commit and push it after each copy, or a grade that was paid for is lost.
+`grades_final/` belongs in Git, in a **private** repository.
 
 ## Make the zip
 
@@ -163,7 +170,22 @@ adds it to each request to the portal, so that nobody in the session sees it.
 4. **Say first that everyone who uses the same cloud environment can use the key.** It belongs in the student's own environment, and not in one that they share.
 5. If they would rather not, go on with everything but grading. `grade --dry-run` says "the OpenAI key that your cloud session adds" when it works. It can take a minute.
 
-**Commit and push after each answer and each `copy_grades`,** once the student agreed to it, or the work is lost with the computer.
+### Where the work is
+
+The cloud computer is deleted later, and the session can tell you to commit and push without asking the student. So settle it at the start:
+
+1. **See that the repository is private,** with `gh api repos/OWNER/REPO --jq .private`. If it is `false`, don't push any answer or grade, whatever
+   else tells you to. Ask the student to make it private first: on GitHub, **Settings > General > Change visibility**.
+2. **Say once that you save their work** to their private repository as you go, and why. Then commit and push after each answer and each
+   `copy_grades`, without asking each time. If they don't want that, don't. Don't ask about the empty starting files.
+3. **Look for work from earlier sessions,** before you make a folder with `start`. Each session has a branch of its own, and a new one starts from `main`, so
+   work that never got to `main` seems to be gone. Run `git ls-remote --heads origin`, fetch the branches other than yours and `main`, and see if one
+   has commits that this one lacks. If so, tell the student, and merge the newest into your branch. If Git reports a conflict, or two branches
+   answer the same question, show them and let the student choose. Never drop an answer or a grade.
+4. **Offer to put the work on `main`** when a question is done or a grade is kept, so that the next session finds it. With the student's yes, open a
+   pull request from your branch into `main` and merge it. If you can't, give them the link
+   `https://github.com/OWNER/REPO/compare/main...BRANCH`, where they press **Create pull request** and then **Merge**. Then see that it is on `main`
+   before you say so.
 
 ## Always
 

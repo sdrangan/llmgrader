@@ -169,7 +169,7 @@ def test_the_skill_names_only_what_exists(capsys):
             main([command, "--help"])
         assert e.value.code == 0
         has += capsys.readouterr().out
-    ours = re.sub(r"git -C[^`]*|python -m pip[^`]*", "", text)
+    ours = re.sub(r"`(git|gh) [^`]*`|python -m pip[^`]*", "", text)
     for option in set(re.findall(r"--[a-z][a-z_-]+", ours)) - {"--version"}:
         assert option in has, option
     for tag in set(re.findall(r"</?([a-z_]+)[ >]", text)):
