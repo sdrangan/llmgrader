@@ -45,6 +45,7 @@ from llmgrader.services import lab_documents, lab_rules, lab_skeleton
 from llmgrader.services.authoring_check import check_unit, root_tag
 from llmgrader.services.gradetests import find_course_config
 from llmgrader.services.lab_documents import RUBRIC_FILE, Document, DocumentError
+from llmgrader.services.prompt import rubric_hidden_in
 from llmgrader.services.question_refs import QuestionRefs, slugify
 from llmgrader.services.unit_parser import element_text
 
@@ -238,6 +239,11 @@ ESTIMATE = """\
 > score from the course portal counts."""
 
 
+HIDDEN = """\
+> This file says what to submit, and the points of each part. Your own AI assistant can
+> use it to help you. The instructor shows the rubric only with a grade."""
+
+
 def _of_parts(names: list[str]) -> str:
     """Which of a question's parts something is for, as in "The points (part 1)". """
     return f" (part{'s' * (len(names) > 1)} {', '.join(names)})" if names else ""
@@ -315,7 +321,7 @@ def _rubric(title: str, questions: list[ET.Element], documents: list[Document], 
     labels = lab_documents.used_labels(questions[0]) if len(questions) == 1 else []
     if len(questions) > 1:          # "part 1" would not say of which question
         files = {i: {k: v for k, v in f.items() if k != "parts"} for i, f in files.items()}
-    out = [f"# {title}", "", ESTIMATE, "",
+    out = [f"# {title}", "", HIDDEN if all(map(rubric_hidden_in, questions)) else ESTIMATE, "",
            _how_to(portal_url, list(files.values()), commands, parts, labels, sources)]
     refs = set()
     for question in questions:
@@ -326,12 +332,17 @@ def _rubric(title: str, questions: list[ET.Element], documents: list[Document], 
             points = (part.findtext("points") or part.get("points") or "0").strip()
             out.append(f"- {'All' if label == 'all' else f'Part ({label})'}: {points}")
         checks = lab_documents.read_checks(question)
+        hidden = rubric_hidden_in(question)
         if checks:
             out += ["", "### Checks", "",
                     f"These run on your computer, from `{checks['src']}`. They are evidence for the grader, and give no "
-                    "points by themselves. `[check: name]` in the rubric is one of them.", "",
+                    "points by themselves." + ("" if hidden else " `[check: name]` in the rubric is one of them."), "",
                     *(f"- `{c['id']}`: {c['description']}{_of_parts([c['part']] if 'part' in c else [])}"
                       for c in checks["items"])]
+        if hidden:
+            # Its items, their labels, and which documents they refer to.
+            out += ["", "### Rubric", "", "The instructor shows this question's rubric only with a grade."]
+            continue
         items = question.findall("rubrics/item")
         if items:
             out += ["", "### Rubric", "",
@@ -566,6 +577,10 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
     plan.withheld += ["the solution and the grading notes"] if len(questions) == len(everything) else [
         "the text, the solution, the rubric and the grading notes of the questions" + (" that are not a lab" if questions else "")]
 
+    hidden = [q.get("qtag") for q in questions if rubric_hidden_in(q)]
+    if hidden:
+        plan.withheld.append(f"the rubric of {', '.join(hidden)}, which students see only with a grade")
+
     if questions:
         try:
             lab_sources = lab_documents.lab_sources(root)
@@ -579,7 +594,8 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
             text = (unit.parent / src).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
             add(f"{folder}/{src}", text.encode("utf-8"), "the lab's checks, as they are")
             texts[f"{folder}/{src}"] = text
-        add(f"{folder}/{RUBRIC_FILE}", rubric.encode("utf-8"), "the question, the rubric and the points")
+        add(f"{folder}/{RUBRIC_FILE}", rubric.encode("utf-8"), "the question and the points" if len(hidden) == len(questions)
+            else "the question, the rubric and the points")
         texts[f"{folder}/{RUBRIC_FILE}"] = rubric
     responses = _responses(course, everything, [path.removeprefix(f"{folder}/") for path in outputs])
     add(f"{folder}/{lab_rules.RESPONSES}", responses.encode("utf-8"), "which file answers each question")

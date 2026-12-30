@@ -125,6 +125,11 @@ variants, what not to penalize, common equivalent forms.
 can quote the solution and the rubric. Add it only if the instructor asks, and
 tell them that (`unitxml.md`, `<show_thinking>`).
 
+**`<rubrics student="after_grading">`** keeps the rubric from students until they are
+graded. Add it only if the instructor asks. Tell them that any grade shows the labels, so
+write labels that don't give the answer away, and ask whether the solution should be
+`mcp="private"` too (`rubrics.md#hiding-the-rubric-until-grading`).
+
 **Images** go under the config's `<assets>` and are referenced as
 `/pkg_assets/<destination>/<file>`. Never write the `/c/<course>/` prefix:
 the portal adds it. A solution figure is sent to the grading model, so use

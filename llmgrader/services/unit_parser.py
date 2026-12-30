@@ -16,6 +16,7 @@ import xmlschema
 
 from llmgrader.services import lab_documents
 from llmgrader.services.models import resolve_preferred_model
+from llmgrader.services.prompt import AFTER_GRADING, rubric_hidden_in
 from llmgrader.services.question_refs import slugify
 
 # A unit with no unit_type attribute (plans/exam_units.md, decision 1).
@@ -27,6 +28,12 @@ NO_QUESTIONS_WARNING = "no questions yet; the portal does not show this unit unt
 SHOW_THINKING_WARNING = (
     "<show_thinking> is on, so students see a summary of Claude's thinking on their own answer. "
     "It can quote the solution, the rubric, the grading notes and any private document."
+)
+
+#: Neither is an error: the rubric stays hidden, which is the safer of the two.
+THINKING_HIDDEN_WARNING = (
+    "<show_thinking> has no effect on students here, since the thinking can quote the rubric, and "
+    'student="after_grading" hides that. Remove one of the two.'
 )
 
 
@@ -540,7 +547,9 @@ class UnitParser:
                 errors.append(f"{source_label}: {question_path}: <partial_credit> must be 'true' or 'false'.")
 
             if (question.findtext("show_thinking") or "").strip().lower() == "true":
-                warnings.append(f"{source_label}: {question_path}: {SHOW_THINKING_WARNING}")
+                hidden = rubric_hidden_in(question)
+                warnings.append(f"{source_label}: {question_path}: "
+                                + (THINKING_HIDDEN_WARNING if hidden else SHOW_THINKING_WARNING))
 
             tool_value = (question.findtext("tool") or "").strip()
             if tool_value and tool_value not in supported_tools:
@@ -1496,6 +1505,8 @@ class UnitParser:
                 "rubric_groups": rubric_groups,
                 "preferred_model": preferred_model,
             }
+            if rubric_hidden_in(question):
+                question_dict["rubric_student"] = AFTER_GRADING
             self._add_lab_fields(question_dict, question, documents)
             if has_parts and "submission" in question_dict:
                 question_dict["submission"]["part"] = lab_documents.part_id(question)

@@ -44,8 +44,9 @@ Propose, in one message:
   skeleton of the solution, a whole helper or data file, or nothing. For a
   skeleton, say which parts are left out and what the `TODO` says for each;
 - **the solution's level** (`labformat.md#the-solutions-level`). Say that a student's
-  assistant can read it unless it is `mcp="private"`, and that it can always read
-  the rubric and the grading notes;
+  assistant can read it unless it is `mcp="private"`, and that it can read the
+  rubric and the grading notes too, unless they are hidden until grading
+  (`docs/admin/buildcourse/rubrics.md#hiding-the-rubric-until-grading`);
 - the rubric, one line per item, with the file that settles it;
 - the model tier: `standard` unless there is reason for another.
 

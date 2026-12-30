@@ -11,6 +11,9 @@ version. Read "Upgrading" for every version between yours and the new one.
 - **A question can show it to students.** `<show_thinking>true</show_thinking>` in the unit XML; off by
   default. A student sees only the thinking on their own answer, and it is still never stored. It can quote the
   solution and the rubric, so `llmgrader_validate` warns about each question that has it on.
+- **A question can hide its rubric until it is graded,** with `<rubrics student="after_grading">`. The page's data,
+  the course MCP and a lab's `RUBRIC.md` then leave it out, and a practice estimate is refused. Feedback still shows
+  each item's label, points and result. Without the attribute, nothing changes. `llmgrader-lab` needs no update.
 - **Students can upload their files.** `<submission sources="folder, zip, github">` says where the
   files may come from: a folder or a zip on the student's computer, or a public GitHub repository.
   The first is the one that the page recommends. The browser sends only the files that the
@@ -51,8 +54,8 @@ version. Read "Upgrading" for every version between yours and the new one.
 ### Upgrading
 
 - Nothing to change in an existing course's files.
-- Upgrade the portal before you load a package that uses `sources` or `<show_thinking>`: an older portal
-  cannot load a unit that has either.
+- Upgrade the portal before you load a package that uses `sources`, `<show_thinking>` or `<rubrics student=...>`: an
+  older portal cannot load a unit that has one of them.
 - The `submissions` table gets three columns by itself: `submission_source`, `submission_files`
   and `is_test`. In a query of your own, leave out tests with `is_test IS NOT 1`.
 - **To allow more sources in a course:** add `sources` to each `<submission>`, with the one that you
@@ -65,6 +68,8 @@ version. Read "Upgrading" for every version between yours and the new one.
   labs again too, and delete their old `lab.json`: the new tool doesn't read it.
 - **Upgrade between assignments if a unit has `<digitalsign>`.** A grade from before has no signature, and the student has to press
   Grade again before they can submit it.
+- To hide the rubric of a lab that is already published, run `llmgrader_publish_lab` again. The old `RUBRIC.md` stays in
+  the public repository's history.
 - Run `llmgrader_agent_setup` in the course to get the new authoring skill.
 - The portal now needs Flask 3.1 or later.
 - Before students upload, change the portal's start command, or one slow upload holds up every page:

@@ -28,6 +28,7 @@ from llmgrader.services.lab_documents import for_part
 from llmgrader.services.lab_rules import GITHUB, PRIVATE_GITHUB, MAX_TOTAL_BYTES, SOURCES, UPLOADS, RuleError, parse_link
 from llmgrader.services import lab_submission, submission_results
 from llmgrader.services.pkg_assets import is_servable
+from llmgrader.services.prompt import rubric_hidden
 from llmgrader.services.signing import private_key_from_env
 from llmgrader.services.question_refs import QuestionRefError, QuestionRefs
 from llmgrader.services.package_archive import MAX_ARCHIVE_BYTES
@@ -509,6 +510,11 @@ class APIController:
         return bool(user and user["is_admin"]) or self.is_dev_open_mode()
 
     @staticmethod
+    def students_see_thinking(question: dict) -> bool:
+        """``<show_thinking>``, except where the rubric is hidden: the thinking can quote it."""
+        return bool(question.get("show_thinking")) and not rubric_hidden(question)
+
+    @staticmethod
     def may_see_thinking(job: dict, *, is_admin: bool, session_id: str | None) -> bool:
         """Whether whoever is polling *job* may read Claude's thinking.
 
@@ -518,7 +524,7 @@ class APIController:
         """
         if is_admin:
             return True
-        return bool(job["question_dict"].get("show_thinking")
+        return bool(APIController.students_see_thinking(job["question_dict"])
                     and session_id and job.get("session_id") == session_id)
 
     @staticmethod
@@ -1078,11 +1084,17 @@ class APIController:
                                    # A lab's reference files, contents and all.
                                    "documents", "given_files"}
 
+        # Left out as well where the question has <rubrics student="after_grading">.
+        # Not for an admin, whose view of a question shows them.
+        RUBRIC_FIELDS = {"rubrics", "rubric_groups", "rubric_total"}
+
         def _strip_solution_fields(question: dict) -> dict:
             return {k: v for k, v in question.items() if k not in STUDENT_EXCLUDED_FIELDS}
 
         def _for_student(qtag: str, question: dict) -> dict:
             payload = _strip_solution_fields(question)
+            if rubric_hidden(question) and not self.is_admin_request():
+                payload = {k: v for k, v in payload.items() if k not in RUBRIC_FIELDS}
             # The raw attribute may be symbolic ("complex") or retired, so
             # resolve it here rather than teaching the front end the aliases.
             # A tier also goes out as one: it follows the student's provider.
@@ -1280,7 +1292,7 @@ class APIController:
             # An explicitly chosen model always wins; preferred_model only sets
             # the default for a client that sent none.
             model = requested_model or preferred_model_for(qdata, qtag) or DEFAULT_MODEL_SIMPLE
-            show_thinking = self.is_admin_request() or bool(qdata.get("show_thinking"))
+            show_thinking = self.is_admin_request() or self.students_see_thinking(qdata)
             session_key = self.grade_job_session_key(session_id)
             with self.grade_job_lock:
                 self.expire_stale_active_jobs_locked()
