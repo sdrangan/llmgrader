@@ -5,7 +5,7 @@ A small lab for testing and for learning the format. See `plans/lab_documents.md
 | Path | What it is |
 |---|---|
 | `kde.xml` | The lab: three questions, one for each part, with files to submit, checks and rubric. Also the reference documents |
-| `checks.py` | What `llmgrader_lab check` tests on the student's computer |
+| `checks.py` | What `llmgrader_work check` tests on the student's computer |
 | `soln/lab.py` | Reference program, with the parts that students write marked. It writes `results/` |
 | `plots/`, `results.md` | Expected plots, copied from `results/`, and expected numbers |
 | `students/` | Eleven submissions, laid out as a student's repository folder would be |

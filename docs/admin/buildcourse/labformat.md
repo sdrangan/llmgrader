@@ -44,7 +44,8 @@ selects the first, so **put the one that you recommend first**.
 - **On Gradescope,** the student's download has the files of an upload, for a person to look at.
   For a repository it has the link, and you can't open a private one.
 - The questions of one lab must all have the same `sources`.
-- Students need `llmgrader-lab` 0.4 or later for uploads, and 0.5 for private repositories.
+- Students can have a lab graded [from their own folder](../../student/local.md), whichever you allow. With
+  `folder` or `zip` they need no Git.
 - Change the question's text too, if it tells students to push.
 
 ### Trying it yourself
@@ -96,7 +97,7 @@ feedback on part 1 before they start part 2.
 
 Write a `<question>` for each, with its own files, rubric and points. All of them go in the
 lab's unit. A part's name is its `qtag`, in lower case with hyphens. "Best width" is
-`best-width`, and `llmgrader_lab check labs/kde --part best-width` checks it.
+`best-width`, and `llmgrader_work check labs/kde best-width` checks it.
 
 ### One question with several parts
 
@@ -119,14 +120,12 @@ file and check is for, by its label:
   a check only one.
 - **Grading one part asks only for its own files,** and sends only those, with its own checks.
   A missing or changed plot of part 2 does not hold up part 1. Part = All needs everything.
-- **`llmgrader_lab check --part 1` shows only part 1's checks.** The program still runs once,
+- **`llmgrader_work check labs/kde --part 1` shows only part 1's checks.** The program still runs once,
   with every check, and one results file covers the whole lab. Without `--part`, the output
   is grouped by part.
 - **The grader is told** which part each check belongs to.
 - **A rubric item can point only to files and checks that its part has.** `llmgrader_validate`
   says so if one does not, and if a part has no file at all.
-
-`--part 1` needs `llmgrader-lab` 0.3 or later. An older one shows every check.
 
 ### Two folders for results
 
@@ -138,7 +137,7 @@ A lab whose files are in `results_final/` uses two folders:
 | `results_final/` | The run that the student chose to submit, which is graded |
 
 So the code writes `results/width.png`, and `<submission>` asks for
-`results_final/width.png`. `llmgrader_lab copy_results` copies one to the other.
+`results_final/width.png`. `llmgrader_work copy_results` copies one to the other.
 Students can experiment freely, and nothing is submitted until they copy it.
 
 Nothing is locked: a student who is stuck on part 1 can go on. If part 2 needs what
@@ -149,7 +148,7 @@ part 1 makes, give students a known-good copy as a
 
 The model reads code and plots, but it runs nothing. A few lines of yours can tell a
 student at once, and for free, that a cluster has the wrong shape. They run on the
-**student's** computer, when the student types `llmgrader_lab check`.
+**student's** computer, when the student types `llmgrader_work check`.
 
 ```xml
 <checks src="checks.py" function="points">
@@ -478,6 +477,6 @@ than guess. It stops when:
   nothing away, such as `plt.close(fig)`, allow it with
   `<allow_shared>plt.close(fig)</allow_shared>` after the `<ignore>` lines.
 
-Running the checks needs the student's tool, `llmgrader-lab` 0.2 or later, and the
+Running the checks needs the student's tool, `llmgrader-lab` 0.6 or later, and the
 lab's own packages. If those are in another environment, name its Python with
 `--python`. `--dry-run` and `--check` run none of your code, and so skip the checks.

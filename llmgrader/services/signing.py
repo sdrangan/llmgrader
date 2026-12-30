@@ -39,6 +39,13 @@ def verify_signature(data: bytes, signature_b64: str, public_key_b64: str) -> bo
         return False
 
 
+def public_key_of(private_key_b64: str) -> str:
+    """The public key that goes with a private one, in the same form."""
+    private_key = load_pem_private_key(base64.b64decode(private_key_b64), password=None)
+    public_pem = private_key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+    return base64.b64encode(public_pem).decode()
+
+
 def private_key_from_env() -> str | None:
     return (os.environ.get("LLMGRADER_PRIVATE_KEY") or "").strip() or None
 

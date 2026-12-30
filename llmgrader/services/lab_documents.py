@@ -24,11 +24,11 @@ from __future__ import annotations
 import ast
 import base64
 import io
-import json
 import os
 import re
 import shutil
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -45,7 +45,7 @@ CHECKS_DIR = "_checks"
 
 #: Written by llmgrader_publish_lab in the student's folder, so no document may be.
 RUBRIC_FILE = "RUBRIC.md"
-PUBLISH_OWN = (lab_rules.LAB_FILE, RUBRIC_FILE)
+PUBLISH_OWN = (lab_rules.RESPONSES, RUBRIC_FILE)
 
 #: The longest side of an image sent to a model, and its largest size.
 MAX_IMAGE_SIDE = 2000
@@ -151,7 +151,7 @@ def read_submission(question: ET.Element) -> dict | None:
 
 
 def read_checks(question: ET.Element) -> dict | None:
-    """A question's ``<checks>``, as lab.json has them, or None."""
+    """A question's ``<checks>``, or None."""
     elem = question.find("checks")
     if elem is None:
         return None
@@ -191,7 +191,7 @@ def part_id(question: ET.Element) -> str:
 
 
 def lab_parts(root: ET.Element) -> list[dict]:
-    """The parts of a lab, as lab.json lists them. Empty for a lab that has no use for
+    """The parts of a lab, as ``lab_rules.read_parts`` takes them. Empty for a lab that has no use for
     them: one with no checks, and no files in ``results_final``."""
     parts, used = [], False
     for question in root.findall("question"):
@@ -426,7 +426,7 @@ def _part_problems(parts: list[dict]) -> list[str]:
         return [f"The question '{nameless[0]}' is a part of the lab, which is named by its letters a-z and digits. "
                 "Give it a qtag that has some."]
     try:
-        lab_rules.parse_lab(json.dumps({"format": lab_rules.PARTS_FORMAT, "lab": "lab", "parts": parts}))
+        lab_rules.read_parts(parts)
     except lab_rules.RuleError as exc:
         return [f"{exc}."]
     return []
@@ -650,30 +650,38 @@ def _decode(document: Document, data: bytes) -> str | None:
 
 # ------------------------------------------------------- the student's commands
 
-def published_folder(unit_source: str) -> str | None:
-    """Where a lab is in the public course repository, from where its unit is in the
-    private one. None for a unit file that is in no folder of its own."""
-    name = PurePosixPath((unit_source or "").strip().replace("\\", "/")).parent.name
-    return f"labs/{name}" if name else None
+def published_folder(unit_source: str, others: Iterable[str]) -> str:
+    """Where a unit is in the public course repository: at its own path in the private one.
+
+    Its folder, or a folder named after its file if another unit is in the same one, or it is
+    in none. *others* are the sources of all of the course's units."""
+    def parts(source: str) -> tuple[str, ...]:
+        path = PurePosixPath((source or "").strip().replace("\\", "/"))
+        return tuple(p for p in path.with_suffix("").parts if p not in ("..", "/"))
+
+    mine = parts(unit_source)
+    shared = any(parts(o) != mine and parts(o)[:-1] == mine[:-1] for o in others)
+    return "/".join(mine if shared or len(mine) < 2 else mine[:-1])
 
 
 def student_commands(folder: str, repo: str = "", part: str | None = None, results: bool = False) -> dict[str, str]:
-    """The commands of llmgrader-lab for a lab, run in the student's own repository,
-    with the course's repository (its GitHub address) cloned beside it.
+    """The commands of the student's tool for a lab, run in the student's own folder,
+    with the course's repository (its GitHub address) beside it.
 
     With *results*, the lab has checks to run or results to copy, and *part* is
-    the part that the commands are for."""
+    the question that the commands are for."""
     course = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git") or "COURSE_REPOSITORY"
 
     def quoted(path: str) -> str:
         return f'"{path}"' if " " in path else path
 
-    where = quoted(folder) + (f" --part {part}" if part else "")
+    where = quoted(folder) + (f" {part}" if part else "")
     return {"install": "pip install llmgrader-lab",
-            "start": f"llmgrader_lab start {quoted(f'../{course}/{folder}')}",
-            "check": f"llmgrader_lab check {where}",
-            **({"copy_results": f"llmgrader_lab copy_results {where}",
-                "submit": f"llmgrader_lab check {where} --submit"} if results else {})}
+            "start": f"llmgrader_work start {quoted(f'../{course}/{folder}')}",
+            "check": f"llmgrader_work check {where}",
+            **({"copy_results": f"llmgrader_work copy_results {where}"} if results else {}),
+            "grade": f"llmgrader_work grade {where}",
+            "submit": f"llmgrader_work submit {quoted(folder)}"}
 
 
 # ------------------------------------------------------------- in the package

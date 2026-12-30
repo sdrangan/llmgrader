@@ -39,7 +39,7 @@ used one yet. Try your lab with [test submissions](#testing-the-lab) first.
 
 ## How it fits together
 
-<img src="../../images/labs/lab_flow.svg" alt="On the student's computer: write code from the starting files, run llmgrader_lab check, fix and repeat, then copy_results to keep a run. The student pushes it to their public GitHub repository and pastes the link into the portal. The portal reads the files, grades them on the rubric and returns feedback, and the student improves the work and pushes again" width="100%">
+<img src="../../images/labs/lab_flow.svg" alt="On the student's computer: write code from the starting files, run llmgrader_work check, fix and repeat, then copy_results to keep a run. The student pushes it to their public GitHub repository and pastes the link into the portal. The portal reads the files, grades them on the rubric and returns feedback, and the student improves the work and pushes again" width="100%">
 
 There are three repositories. Two are yours, and each student has one of their own.
 
@@ -64,7 +64,7 @@ mycourse/                      public
     lab.py                     your solution, with those parts taken out
     checks.py                  the checks, as they are
     RUBRIC.md                  the questions and what earns points
-    lab.json                   the files to submit, for the student's tool
+    responses.xml              the questions, for the student's tool
 ```
 
 **3. The student's own repository** is where they work, and what the portal reads:
@@ -115,7 +115,7 @@ use, the names of the variables that the checks look for), or make the page a
 
 ### 2. They fill in the starting file
 
-`llmgrader_lab start` copies the lab into the student's repository. This is part of the
+`llmgrader_work start` copies the lab into the student's repository. This is part of the
 `lab.py` they get:
 
 ```python
@@ -145,13 +145,13 @@ cov = np.array([[[0.6, 0.4], [0.4, 0.5]],
 
 ### 3. They check their code as they go
 
-Say that a student forgets the 0.4 that tilts the left cluster. `llmgrader_lab check` runs
+Say that a student forgets the 0.4 that tilts the left cluster. `llmgrader_work check` runs
 their code and your checks:
 
 ```
-> llmgrader_lab check labs/kde --part 1
+> llmgrader_work check labs/kde points
 
-Part 1: Points
+1. Points
   [ok]  lab.py ran in 2.9 s
   [ok]  results/scatter.png
   [ok]  n-points: Xtr has 500 points
@@ -171,8 +171,9 @@ checks.that("cluster-shape", r > 0.5, f"the left cluster should be tilted. Its x
 ### 4. They choose a run to submit
 
 Every run writes to `results/`, which Git ignores. When the student is happy with one,
-`llmgrader_lab copy_results labs/kde --part 1` copies it to `results_final/`, with a record
-of what the checks found. They commit, push, and paste the link into the portal.
+`llmgrader_work copy_results labs/kde points` copies it to `results_final/`, with a record
+of what the checks found. They commit and push, and `llmgrader_work grade labs/kde points` has it
+graded. Pasting the link into the portal does the same.
 
 ### 5. The portal grades it
 
@@ -359,10 +360,10 @@ It writes into your clone of the public repository, and commits nothing:
 
 | File | What it is |
 |---|---|
-| `labs/kde/lab.json` | The files to submit, for a program to read |
+| `labs/kde/responses.xml` | The questions and the portal's address, for the student's tool |
 | `labs/kde/RUBRIC.md` | How to submit, the question, the points and the rubric, for the student's own assistant |
 | `labs/kde/lab.py`, ... | What `student` gives them |
-| `labs/kde/checks.py`, `.gitignore` | For a lab with checks: your checks as they are, and `results/` |
+| `labs/kde/checks.py` | For a lab with checks: your checks as they are |
 | `docs/labs/kde/images/` | The `open` images, for the lab's page |
 
 The lab's page on the course site is yours to write, and the question can
@@ -370,11 +371,16 @@ The lab's page on the course site is yours to write, and the question can
 [Doing a Lab](../../student/lab.md), which explains the two repositories and the
 submission.
 
-**Students can use a small tool,** `llmgrader-lab`. `llmgrader_lab start` copies the
-lab into their repository, and `llmgrader_lab check` says what is missing and prints
-the link to paste. List `llmgrader-lab>=0.5` in your course's `requirements.txt`, so that
+**Students can use a small tool,** `llmgrader-lab`. `llmgrader_work start` copies the
+lab into their repository, `check` says what is missing, `grade` has the portal grade the work, and
+`submit` makes the zip for Gradescope: see [Answering in Your Own Editor](../../student/local.md).
+List `llmgrader-lab>=0.6` in your course's `requirements.txt`, so that
 nobody has to install it separately. `RUBRIC.md` and the course MCP give students
 these commands with the lab's own folder in them.
+
+The lab goes to the folder that it has in your private repository. `llmgrader_config.xml` has to list
+the unit, and to have `<portal>` and `<course_id>`. The same command publishes
+[a unit without labs](./local.md).
 
 The public repository is the one that `<code repo="..." root="...">` names in
 [`llmgrader_mcp_config.xml`](../mcp/sources.md). Without one, add

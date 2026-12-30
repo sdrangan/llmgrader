@@ -9,6 +9,8 @@
     <semester>Spring 2026</semester>
     <title>LLM Grader for Demo Class</title>
     <instructors>Prof. Sundeep Rangan</instructors>
+    <!-- Where students find the course. llmgrader_publish_lab writes it into their files. -->
+    <portal>https://portal.example.com</portal>
   </course>
 
   <units>
@@ -35,6 +37,13 @@
       <name>Lab:  Density Estimation</name>
       <source>labs/kde/kde.xml</source>
       <destination>lab_kde.xml</destination>
+    </unit>
+
+    <!-- One question of each kind that students can answer in their own files. -->
+    <unit>
+      <name>Unit 4:  One of Each</name>
+      <source>mixed/mixed.xml</source>
+      <destination>unit4_mixed.xml</destination>
     </unit>
   </units>
 

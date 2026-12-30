@@ -1,2 +1,2 @@
-"""Start a course lab, and check that it is ready to submit."""
-__version__ = "0.5.0"
+"""Start a course lab, check it, and have the portal grade it."""
+__version__ = "0.6.0"

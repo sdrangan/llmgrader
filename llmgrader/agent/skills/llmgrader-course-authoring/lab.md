@@ -145,6 +145,9 @@ and go on with the `llmgrader-grading-tests` skill.
 
 ## 6. Stop 3: before publishing
 
+The same command publishes a unit with no lab, so that students can answer it in their own files
+(`docs/admin/buildcourse/local.md`). The steps here are the same.
+
 Publish only when the instructor asks (`labs.md#publishing-the-lab`). First list what it
 would write. This is free and writes nothing:
 
@@ -158,6 +161,8 @@ history. Wait for their go-ahead, then run it without `--dry-run`.
 
 If it stops, fix the cause:
 
+- **The config has no `<portal>` or `<course_id>`.** Ask the instructor for the portal's address. Never make one
+  up, or choose the permanent id yourself.
 - **A check that fails on the solution.** Find out which of the two is wrong, and tell the
   instructor. Never loosen a check only to get past this.
 - **A file that is not in the XML.** Ask whether students should have it, unless
@@ -166,9 +171,9 @@ If it stops, fix the cause:
   published file. Use `<allow_shared>` only for a line that says nothing about the
   answer, and show the instructor which.
 
-For the first lab, offer to add `llmgrader-lab>=0.5` to the public repository's
-`requirements.txt`: it is the student's tool for starting a lab and checking it before
-submitting (`docs/student/lab.md`).
+For the first lab, offer to add `llmgrader-lab>=0.6` to the public repository's
+`requirements.txt`: it is the student's tool for starting a lab, checking it and having it graded
+(`docs/student/local.md`).
 
 Never copy a lab's file into the public repository by hand, and never commit or push
 there: that is the instructor's. After a later change to the lab, run

@@ -64,7 +64,7 @@ def _run_checks(folder: Path, lab: Lab, part: Part, python: str) -> tuple[list[d
         spec.write_text(json.dumps({
             "report": str(report), "src": part.checks.src, "function": part.checks.function,
             "ids": [c.id for c in part.checks.items],
-            "files": {p: f.paths for f in lab.files for p in f.paths}}), encoding="utf-8")
+            "files": {p: f.paths for q in lab.parts for f in q.files for p in f.paths}}), encoding="utf-8")
         env = {**os.environ, "MPLBACKEND": "Agg", "PYTHONDONTWRITEBYTECODE": "1"}
         # No input and no terminal: a call to input() fails at once, and does not wait.
         process = subprocess.Popen([python, str(Path(__file__).with_name("runner.py")), str(spec)],
@@ -98,7 +98,7 @@ def _others(folder: Path, lab: Lab, part: Part) -> list[str]:
 def run(folder: Path, lab: Lab, part: Part, python: str = sys.executable) -> Run:
     """Run a part's checks with *python*, and save what they found in RESULTS."""
     if not (folder / part.checks.src).is_file():
-        return Run(problem=f"{part.checks.src} is missing. Copy it again with 'llmgrader_lab start'")
+        return Run(problem=f"{part.checks.src} is missing. Copy it again with 'llmgrader_work start'")
     (folder / RESULTS).mkdir(exist_ok=True)
     # So that a plot the code no longer makes is missing, and not left over.
     for path in [part.record, *(p for f in part.result_files for p in f.paths)]:

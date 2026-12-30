@@ -1,126 +1,75 @@
-"""Labs whose files can be uploaded, with and without Git."""
-import json
-
+"""Labs whose files are sent from the folder, with and without Git."""
 import pytest
 
-from llmgrader_lab import cli, rules
+from conftest import PNG, lab
+from llmgrader_lab import repo
 from llmgrader_lab.cli import main
-from test_lab import LAB, PNG, finish, git, world  # noqa: F401
-from test_parts import LAB as PARTS, CHECKS, CODE
-
-
-def allow(world, *sources, lab=LAB):  # noqa: F811
-    (world / "course/labs/kde/lab.json").write_text(json.dumps({**lab, "sources": sources}))
+from llmgrader_lab.common import Stop
+from conftest import ready as is_ready
+from test_lab import FILES, finish
+from test_parts import CHECKS, CODE, items
 
 
 @pytest.fixture
-def loose(world, monkeypatch, capsys):  # noqa: F811
+def mine(loose, capsys):
     """A finished lab in a folder that is in no repository."""
-    allow(world, "folder", "zip", "github")
-    monkeypatch.chdir(world)
-    assert main(["start", "course/labs/kde", "loose"]) == 0
-    out = capsys.readouterr().out
-    assert "not in a git repository" not in out and "When you are done, run:" in out
-    d = world / "loose"
+    d = loose.start("labs/kde", {"KDE": lab({"id": "kde", "files": FILES}, sources=("github", "folder", "zip"))},
+                    {"lab.py": "# TODO\n"})
     (d / "README.md").write_text("answer")
     (d / "plots").mkdir()
     (d / "plots/scatter.png").write_bytes(PNG)
+    capsys.readouterr()
     return d
 
 
-def test_no_repository_is_needed(loose, capsys):
-    assert main(["check", "loose"]) == 0
-    out = capsys.readouterr().out
-    assert "choose this folder" in out and str(loose) in out and "make a zip" in out and "Paste this link" not in out
-    (loose / "README.md").unlink()
-    assert main(["check", "loose"]) == 1
+def test_no_repository_is_needed(mine, capsys):
+    assert main(["check", "labs/kde"]) == 0 == is_ready("labs/kde")
+    assert "git" not in capsys.readouterr().out.lower()
+    (mine / "README.md").unlink()
+    assert main(["check", "labs/kde"]) == 1
     assert "README.md: not found" in capsys.readouterr().out
 
 
-def test_nor_is_git(loose, monkeypatch, world, capsys):  # noqa: F811
+def test_nor_is_git(mine, monkeypatch, loose):
     def no_git(*a, **k):
-        raise cli.Stop("Git was not found")
-    monkeypatch.setattr(cli, "git", no_git)
-    assert main(["start", "course/labs/kde", "again"]) == 0
-    assert main(["check", "loose"]) == 0
-    allow(world, "github")
-    assert main(["start", "course/labs/kde", "third"]) == 2
+        raise Stop("Git was not found")
+    monkeypatch.setattr(repo, "git", no_git)
+    assert main(["start", "../course/labs/kde", "again"]) == 0
+    assert main(["check", "labs/kde"]) == 0 == is_ready("labs/kde")
 
 
-def test_a_folder_on_github_gets_its_link(world, capsys):  # noqa: F811
-    allow(world, "folder", "github")
-    finish(world)
+def test_what_is_not_pushed_does_not_matter_to_an_upload(world, capsys):
+    d = finish(world, pushed=False, sources=("folder", "github"))
+    (d / "lab.py").write_text("changed")
+    assert is_ready("labs/kde") == 0
+    assert "Not committed" not in capsys.readouterr().out
+
+
+def test_checks_then_copy_then_ready(loose, capsys):
+    d = loose.start("labs/kde", items(sources=("zip",)), {"checks.py": CHECKS})
+    (d / "lab.py").write_text(CODE)
+    (d / "README.md").write_text("Why")
+    assert main(["check", "labs/kde"]) == 0 and is_ready("labs/kde") == 1
     capsys.readouterr()
-    assert main(["check", "labs/kde"]) == 0
-    assert "Paste this link" in capsys.readouterr().out
-    # The same folder, uploaded: what is not pushed does not matter.
-    (world / "work/labs/kde/lab.py").write_text("changed")
-    assert main(["check", "labs/kde"]) == 1
-    capsys.readouterr()
-    assert main(["check", "labs/kde", "--upload"]) == 0
-    out = capsys.readouterr().out
-    assert "choose this folder" in out and "Paste this link" not in out
+    assert main(["copy_results", "labs/kde"]) == 0
+    assert "ommit" not in capsys.readouterr().out
+    assert is_ready("labs/kde") == 0
 
 
-def test_where_github_is_not_allowed_git_is_left_out(world, capsys):  # noqa: F811
-    allow(world, "zip")
-    finish(world, push=False)
-    assert main(["check", "labs/kde"]) == 0
-    assert "choose a zip of this folder" in capsys.readouterr().out
+def test_checks_of_an_older_course_repository(loose, capsys):
+    loose.start("labs/kde", items(sources=("zip",)), {"checks.py": CHECKS + "# older\n"})
+    assert is_ready("labs/kde", "points") == 1
+    assert "checks.py is not the course's current one" in capsys.readouterr().out
 
 
-def test_a_private_repository_can_be_uploaded_instead(world, monkeypatch, capsys):  # noqa: F811
-    allow(world, "github", "folder")
+def test_a_lab_in_another_repository(world, capsys, monkeypatch):
     finish(world)
-    monkeypatch.setattr(cli, "is_public", lambda url: False)
-    assert main(["check", "labs/kde"]) == 1
-    assert "--upload" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("sources, public, says", [
-    (("private-github",), False, "The repository is private"), (("private-github",), True, "anyone can read your work"),
-    (("private-github",), None, "can be private"), (("github", "private-github"), False, "The repository is private")])
-def test_a_private_repository_that_the_lab_allows(world, monkeypatch, capsys, sources, public, says):  # noqa: F811
-    allow(world, *sources)
-    finish(world)
-    monkeypatch.setattr(cli, "is_public", lambda url: public)
-    assert main(["check", "labs/kde"]) == 0
-    out = capsys.readouterr().out
-    assert says in out and "choose Private GitHub" in out and "token" in out and "Paste this link" in out
-
-
-def test_a_public_one_needs_no_token_where_both_are_allowed(world, capsys):  # noqa: F811
-    allow(world, "github", "private-github")
-    finish(world)
-    assert main(["check", "labs/kde"]) == 0
-    assert "token" not in capsys.readouterr().out
-
-
-def test_a_lab_for_github_takes_no_upload(world, capsys):  # noqa: F811
-    finish(world)
-    assert main(["check", "labs/kde", "--upload"]) == 2
-    assert "not an upload" in capsys.readouterr().err
-
-
-def test_checks_then_copy_then_upload(world, monkeypatch, capsys):  # noqa: F811
-    allow(world, "folder", lab=PARTS)
-    (world / "course/labs/kde/checks.py").write_text(CHECKS)
-    monkeypatch.chdir(world)
-    assert main(["start", "course/labs/kde", "loose"]) == 0
-    (world / "loose/lab.py").write_text(CODE)
-    (world / "loose/README.md").write_text("Why")
-    assert main(["check", "loose"]) == 0
-    capsys.readouterr()
-    assert main(["copy_results", "loose"]) == 0
-    out = capsys.readouterr().out
-    assert "commit" not in out and "push" not in out and "--submit" in out
-    assert main(["check", "loose", "--submit"]) == 0
-    assert "choose this folder" in capsys.readouterr().out
-
-
-def test_sources_in_a_lab_file():
-    def read(**more):
-        return rules.parse_lab(json.dumps({**LAB, **more}))
-    assert read().sources == ("github",) and not read().uploads
-    assert read(sources=["zip", "carrier-pigeon"]).sources == ("zip",), "a newer lab still works"
-    assert read(sources=["zip"]).uploads
+    asked = {"KDE": lab({"id": "kde", "files": FILES}, sources=("github",))}
+    d = world.start("labs/two", asked, KDE=("link", "https://github.com/stu/works/tree/main/labs/kde"))
+    assert is_ready("labs/two") == 0
+    assert "The portal does, before a grade is paid for" in capsys.readouterr().out
+    (d / "responses.xml").write_text((d / "responses.xml").read_text().replace("tree/main", "tree/gone"))
+    assert is_ready("labs/two") == 1
+    asked["KDE"]["submission"]["sources"] = ["zip"]
+    assert is_ready("labs/two") == 1
+    assert "takes its files, and not a link" in capsys.readouterr().out

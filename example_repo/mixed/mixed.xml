@@ -1,0 +1,94 @@
+<unit id="mixed" title="Unit 4: One of Each" version="1.0">
+  <!-- One question of each kind that students can answer in files: typed, with a file list, and a
+       project in a repository. See docs/admin/buildcourse/local.md. -->
+
+  <question qtag="Derivative">
+    <question_text><![CDATA[
+      <p>Let \( z = x y^2 \). Find \( \partial z / \partial x \) and \( \partial z / \partial y \), and say in a
+      sentence how you got each.</p>
+    ]]></question_text>
+    <solution><![CDATA[
+      <p>Treating \( y \) as a constant, \( \partial z / \partial x = y^2 \). Treating \( x \) as a constant,
+      \( \partial z / \partial y = 2 x y \).</p>
+    ]]></solution>
+    <grading_notes><![CDATA[Accept any equivalent form and any notation for the derivatives.]]></grading_notes>
+    <partial_credit>true</partial_credit>
+    <parts>
+      <part><part_label>all</part_label><points>4</points></part>
+    </parts>
+    <rubrics>
+      <item id="dx" point_adjustment="+2">
+        <display_text>Derivative in x</display_text>
+        <condition>The answer gives y squared for the derivative in x.</condition>
+      </item>
+      <item id="dy" point_adjustment="+2">
+        <display_text>Derivative in y</display_text>
+        <condition>The answer gives 2xy for the derivative in y.</condition>
+      </item>
+    </rubrics>
+    <rubric_total>sum_positive</rubric_total>
+  </question>
+
+  <question qtag="Plot">
+    <question_text><![CDATA[
+      <p>Write a Python program that plots \( z = x y^2 \) against \( y \) from \(-2\) to \(2\), with one curve for
+      \( x = 1 \) and one for \( x = 2 \). Label both axes, and add a legend.</p>
+    ]]></question_text>
+    <solution><![CDATA[
+      <p>Two parabolas that touch zero at \( y = 0 \). At \( y = 2 \), the curves are at 4 and 8.</p>
+    ]]></solution>
+    <submission sources="folder, zip, github">
+      <file id="code" path="plot.py" alt="plot.ipynb">The program</file>
+      <file id="plot" path="plot.png">The plot that it makes</file>
+    </submission>
+    <grading_notes><![CDATA[Compare <file ref="plot"/> with <file ref="code"/>: the plot has to be the one that the code
+      makes.]]></grading_notes>
+    <partial_credit>true</partial_credit>
+    <parts>
+      <part><part_label>all</part_label><points>3</points></part>
+    </parts>
+    <rubrics>
+      <item id="curves" point_adjustment="+2">
+        <display_text>Both curves are right</display_text>
+        <condition><file ref="plot"/> shows two parabolas that touch zero at y = 0 and reach 4 and 8 at y = 2. Give 1 point if
+          one of the two is right.</condition>
+      </item>
+      <item id="labels" point_adjustment="+1">
+        <display_text>Axis labels and legend</display_text>
+        <condition>Both axes of <file ref="plot"/> are labeled, and a legend tells the curves apart.</condition>
+      </item>
+    </rubrics>
+    <rubric_total>sum_positive</rubric_total>
+  </question>
+
+  <question qtag="Project proposal">
+    <question_text><![CDATA[
+      <p>Write a one-page proposal for your project in the <code>README.md</code> of its repository: the problem, the data, and
+      how you will know that it works. Give the link to the repository.</p>
+    ]]></question_text>
+    <solution><![CDATA[<p>Answers vary.</p>]]></solution>
+    <grading_notes><![CDATA[Read the README.md of the linked repository. The three parts can be in any order.]]></grading_notes>
+    <required>false</required>
+    <partial_credit>true</partial_credit>
+    <parts>
+      <part><part_label>all</part_label><points>3</points></part>
+    </parts>
+    <rubrics>
+      <item id="problem" point_adjustment="+1">
+        <display_text>The problem</display_text>
+        <condition>The README says what problem the project solves.</condition>
+      </item>
+      <item id="data" point_adjustment="+1">
+        <display_text>The data</display_text>
+        <condition>The README names the data, or says how it will be made or collected.</condition>
+      </item>
+      <item id="test" point_adjustment="+1">
+        <display_text>The test of success</display_text>
+        <condition>The README names something that can be measured or shown, which would tell whether the project
+          works.</condition>
+      </item>
+    </rubrics>
+    <rubric_total>sum_positive</rubric_total>
+    <tool>web_search</tool>
+  </question>
+</unit>

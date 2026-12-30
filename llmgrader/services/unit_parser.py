@@ -1613,7 +1613,8 @@ class UnitParser:
                 units_order: list[dict] = []
                 units_list: list[str] = []
                 unit_ids: dict[str, str] = {}
-                lab_folders: dict[str, str | None] = {}
+                lab_folders: dict[str, str] = {}
+                sources = [u.findtext("source") or "" for u in units_elem.findall("unit")]
                 xml_path_list: list[str] = []
 
                 for child in units_elem:
@@ -1630,7 +1631,7 @@ class UnitParser:
                         units_order.append({"type": "unit", "name": name})
                         units_list.append(name)
                         unit_ids[name] = (child.findtext("id") or "").strip()
-                        lab_folders[name] = lab_documents.published_folder(child.findtext("source"))
+                        lab_folders[name] = lab_documents.published_folder(child.findtext("source") or "", sources)
                         xml_path_list.append(destination)
                         log.write(f"Found unit in config: {name} -> {destination}\n")
 

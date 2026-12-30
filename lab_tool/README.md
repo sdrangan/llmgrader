@@ -1,116 +1,69 @@
 # llmgrader-lab
 
-For students in a course that grades labs with
-[LLM Grader](https://github.com/sdrangan/llmgrader). It copies a lab's starting files into
-your repository, runs the lab's own checks on your code, and tells you whether your work is ready to submit.
+For students in a course that is graded with [LLM Grader](https://github.com/sdrangan/llmgrader). It lets you
+answer questions, labs and projects in files on your own computer, in any editor, and have the course's
+portal grade them.
 
-It needs Python 3.10 or later, and [Git](https://git-scm.com/) for a lab that you submit from GitHub. Your course may install it for you.
+It needs Python 3.10 or later, and nothing else. [Git](https://git-scm.com/) is needed only for work that is graded
+from GitHub. Your course may install it for you.
 
 ```bash
 pip install llmgrader-lab
 ```
 
-## Start a lab
-
-From your own repository, name the lab's folder in your copy of the course repository:
-
 ```bash
-llmgrader_lab start ../course/labs/kde
+llmgrader_work start ../course/units/one/problems     # make your folder, from the course's
+llmgrader_work check units/one/problems               # what is answered or missing, and a lab's own checks. Free
+llmgrader_work grade units/one/problems               # grade what changed, and show the feedback
+llmgrader_work submit units/one/problems              # make the zip that you upload to Gradescope
 ```
 
-This makes `labs/kde`. To put it somewhere else, add a folder: `llmgrader_lab start ../course/labs/kde .`
+- **`start`** makes the folder with `questions.html`, an empty file for each typed answer, and a lab's starting files. Run it
+  again to get what is new. It never overwrites your work.
+- **`grade`** uses your own API key, from `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. It asks before each paid grade, and does
+  not grade an answer again that has not changed. Never put the key in a file here.
+- **`submit`** hands nothing in by itself: you upload `submission.zip` to Gradescope.
+- **To do one question,** add its name or number, such as `llmgrader_work grade units/one/problems 2`.
+- **AI agents** such as Claude Code get a skill from `start`, so that you can say "Grade this and give me the feedback", or
+  "I am stuck on question 2. How do I start?"
 
-You can run it again to get a newer rubric. It never overwrites your work.
+Don't put your answers in a public repository, where classmates could read them.
 
-## Check it
-
-After you commit and push:
-
-```bash
-llmgrader_lab check labs/kde
-```
-
-It checks that every file is there, committed and pushed, and that the repository is public. Then it prints
-the link to paste into the portal. It does not check that your answers are right.
-
-The names have to match exactly, capitals included. Windows and Macs ignore capitals, but GitHub does not, so
-`check` compares with the names that Git has.
-
-## A lab that you upload
-
-Some labs let you upload your folder, or a zip of it, instead of a link. Then you need no Git and no GitHub:
-`check` looks only at the files, and says what to choose on the portal. If your folder is on GitHub, it gives you
-the link. Add `--upload` to upload the folder anyway.
-
-Some labs also take a link to a private repository. The portal then needs a token for it, which you make once:
-[Private Repositories](https://sdrangan.github.io/llmgrader/docs/student/private.html). This tool never asks for the
-token.
-
-## A lab with checks
-
-Some labs come in parts, with checks that run your code. Your code writes its plots to `results/`. Run the
-checks as often as you like, on one part or on all of them:
-
-```bash
-llmgrader_lab check labs/kde --part 1
-```
-
-When you want to keep a run, copy it to `results_final/`. Then commit and push, and get the link:
-
-```bash
-llmgrader_lab copy_results labs/kde --part 1
-llmgrader_lab check labs/kde --part 1 --submit
-```
-
-Git ignores `results/`. The portal grades `results_final/`, so nothing is submitted until you copy it. If you
-change your code after that, `--submit` says that the results are out of date: run `check` and `copy_results`
-again. You can submit a run in which some checks failed.
-
-You can check part 1 before you write part 2. If your code stops at a part that is not finished, the checks use
-what it had done by then.
-
-If `llmgrader_lab` is not found, use `python -m llmgrader_lab`. A longer guide is
+If `llmgrader_work` is not found, use `python -m llmgrader_lab`. The guides are
+[Answering in Your Own Editor](https://sdrangan.github.io/llmgrader/docs/student/local.html) and
 [Doing a Lab](https://sdrangan.github.io/llmgrader/docs/student/lab.html).
+
+## `responses.xml`
+
+This file says what answers each question. `start` writes it, and most students never change it:
+
+```xml
+<responses portal="https://..." course="mycourse" unit="Unit 1">
+  <question qtag="Derivative">
+    <response_file>derivative.md</response_file>
+  </question>
+  <question qtag="KDE lab">
+    <folder>.</folder>
+  </question>
+  <question qtag="Project proposal">
+    <link>https://github.com/you/project</link>
+    <model>complex</model>
+    <timeout>300</timeout>
+  </question>
+</responses>
+```
+
+`<model>` and `<timeout>` are optional.
 
 ## For instructors
 
-`"sources": ["folder", "zip", "github"]` in `lab.json` says how a lab can be submitted. Without it, only by a link
-to GitHub. This needs version 0.4; an older one asks for GitHub.
+`llmgrader_publish_lab` writes `responses.xml` and a lab's starting files:
+[Answers from Students' Own Files](https://sdrangan.github.io/llmgrader/docs/admin/buildcourse/local.html). The questions, files
+and checks come from the portal.
 
-A lab is a folder with a `lab.json`:
-
-```json
-{
-  "format": 1,
-  "lab": "kde",
-  "title": "Lab: Density Estimation",
-  "portal_url": "https://...",
-  "files": [
-    {"id": "code", "path": "lab.py", "alt": "lab.ipynb", "description": "All of the code"},
-    {"id": "scatter", "path": "plots/scatter.png", "description": "The points"}
-  ]
-}
-```
-
-`start` copies everything else in the folder too. It replaces `lab.json` and `RUBRIC.md` each time, since those
-are yours, and leaves any other file that is already there.
-
-### Parts and checks
-
-A lab with parts has `"format": 2`, and `parts` in place of `files`:
-
-```json
-"parts": [
-  {"id": "points", "title": "Points",
-   "files": [{"id": "code", "path": "lab.py"},
-             {"id": "scatter", "path": "results_final/scatter.png"}],
-   "checks": {"src": "checks.py", "function": "points", "time_limit": 120,
-              "items": [{"id": "n-points", "description": "There are 500 training points"}]}}
-]
-```
+A lab's checks are functions in its `checks.py`, which run on the student's computer:
 
 ```python
-# checks.py
 def points(checks):
     v = checks.run("lab.py")            # runs the program, and gives the variables it leaves
     checks.that("n-points", len(v["Xtr"]) == 500, f"there are {len(v['Xtr'])} points, not 500")
@@ -128,27 +81,3 @@ def points(checks):
   property, and not the answer itself.
 - Round the numbers in a note. The last digits differ between computers.
 - The checks have no points. The rubric does.
-
-### One question with several parts
-
-A lab can be one question that has parts of its own. Give the question's `labels`, and say which part each
-file and check is for:
-
-```json
-"parts": [
-  {"id": "kde", "title": "KDE", "labels": ["1", "2"],
-   "files": [{"id": "code", "path": "lab.py"},
-             {"id": "scatter", "path": "results_final/scatter.png", "parts": ["1"]},
-             {"id": "width", "path": "results_final/width.png", "parts": ["2"]}],
-   "checks": {"src": "checks.py", "function": "kde",
-              "items": [{"id": "n-points", "description": "There are 500 training points", "part": "1"},
-                        {"id": "best-width", "description": "The width is sensible", "part": "2"}]}}
-]
-```
-
-Then `--part 1` means part 1 of the question. `check` still runs the program and every check once, and shows only
-that part's. One record covers all of them, and `copy_results` copies the whole run. `check --part 1 --submit` looks
-only at the files and checks of part 1. What names no part is for all of them. A lab without checks can have
-`labels` and `parts` too, beside `files`. This needs version 0.3; an older one shows everything.
-
-`llmgrader_lab.rules` holds the rules for paths and links. The portal uses the same module.

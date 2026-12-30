@@ -5,15 +5,11 @@ downloads two files both called ``submission.zip``; without a course in the
 file, uploading the wrong one earns a plausible-looking score against questions
 they never answered.
 
-The delicate part is that the autograder verifies an Ed25519 signature over the
-exact ``results.json`` bytes, so the two writers of that file -- ``gradetests``
-here and ``buildResultsJson`` in ``static/js/dashboard.js`` -- have to agree
-character for character. A key in a different position is a submission that
-will not verify.
+``services/submission_results.py`` writes that file, for the portal and for
+``llmgrader_test run --gradescope`` alike.
 """
 
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -21,10 +17,9 @@ import pytest
 from llmgrader.services.gradetests import (
     SubmissionQuestion,
     _synthesized_course_block,
-    submission_results_json,
 )
+from llmgrader.services.submission_results import results_json
 
-DASHBOARD_JS = Path(__file__).resolve().parents[2] / "llmgrader" / "static" / "js" / "dashboard.js"
 AUTOGRADE_PY = Path(__file__).resolve().parents[2] / "llmgrader" / "gradescope" / "autograde.py"
 
 QUESTIONS = [
@@ -41,37 +36,22 @@ QUESTIONS = [
 
 
 def test_results_json_carries_the_course() -> None:
-    payload = json.loads(submission_results_json(QUESTIONS, "intro_prob"))
+    payload = json.loads(results_json(QUESTIONS, "intro_prob"))
     assert payload["course_id"] == "intro_prob"
 
 
 def test_a_package_with_no_course_writes_an_empty_string() -> None:
-    """Empty, not null: the portal writes "" when it has no course, and these
-    bytes are signed, so the two writers must not disagree on the spelling."""
-    raw = submission_results_json(QUESTIONS, "")
+    """Empty, not null: the autograder treats "" as no claim."""
+    raw = results_json(QUESTIONS, "")
     assert '"course_id": ""' in raw
     assert "null" not in raw
 
 
 def test_the_key_sits_between_output_and_tests() -> None:
-    """Key order is part of the signed bytes, not a matter of taste."""
-    raw = submission_results_json(QUESTIONS, "intro_prob")
+    """The order that a person reads the file in."""
+    raw = results_json(QUESTIONS, "intro_prob")
     assert list(json.loads(raw)) == ["score", "output", "course_id", "tests"]
     assert raw.index('"output"') < raw.index('"course_id"') < raw.index('"tests"')
-
-
-def test_the_front_end_writes_the_same_key_in_the_same_place() -> None:
-    """The two writers must stay in lockstep; this fails if one moves.
-
-    Read out of dashboard.js rather than asserted in prose, because the file
-    they have to match is the one that ships.
-    """
-    js = DASHBOARD_JS.read_text(encoding="utf-8")
-    match = re.search(r"return \{\s*(score:.*?)\n    \};", js, re.DOTALL)
-    assert match, "could not find the buildResultsJson return block"
-
-    keys = re.findall(r"^\s*(\w+):", match.group(1), re.MULTILINE)
-    assert keys == ["score", "output", "course_id", "tests"]
 
 
 # ---------------------------------------------------------------------------

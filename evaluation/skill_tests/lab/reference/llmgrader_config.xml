@@ -3,6 +3,7 @@
     <course_id>robotics</course_id>
     <name>ME 4510: Robotics</name>
     <semester>Spring 2027</semester>
+    <portal>https://robotics.example.edu</portal>
   </course>
 
   <units>

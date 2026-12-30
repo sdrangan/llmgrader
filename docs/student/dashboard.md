@@ -32,6 +32,11 @@ is a dispute or clarification needed.
 
 Now simply upload that zip file to gradescope.
 
+**Your course may have the portal sign grades.** Then the portal checks each grade before it makes the
+file. If it says that a grade is not signed, press **Grade** on that question again.
+
+If you answer [in your own editor](./local.md), `llmgrader_work submit` makes the zip instead.
+
 ## What happens next?
 
 An autograder on Gradescope will read your results and grade you.  The score should be

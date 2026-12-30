@@ -460,7 +460,8 @@ function createEmptyCachedGradeResult() {
         feedback: "",
         full_explanation: "",
         tokens_in: null,
-        tokens_out: null
+        tokens_out: null,
+        signed: null
     };
 }
 
@@ -2145,7 +2146,9 @@ async function gradeCurrentQuestion(allowMissing = false) {
                 feedback: statusData.feedback || "",
                 full_explanation: statusData.full_explanation || "",
                 tokens_in: statusData.tokens_in ?? null,
-                tokens_out: statusData.tokens_out ?? null
+                tokens_out: statusData.tokens_out ?? null,
+                // Shows the portal, when a submission is made, that it gave this grade.
+                signed: statusData.signed ?? null
             }, partToSave);
 
             if (liveStatus) {

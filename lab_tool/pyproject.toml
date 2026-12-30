@@ -1,7 +1,7 @@
 [project]
 name = "llmgrader-lab"
-version = "0.5.0"
-description = "Start a course lab, and check that it is ready to submit to LLM Grader"
+version = "0.6.0"
+description = "Answer course questions, labs and projects in your own editor, and have the LLM Grader portal grade them"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "PySilicon Research License" }      # the text is in LICENSE, a copy of the one above
@@ -13,8 +13,8 @@ dependencies = []          # Keep it empty: students install this in every cours
 Homepage = "https://github.com/sdrangan/llmgrader/tree/main/lab_tool"
 
 [project.scripts]
-llmgrader_lab = "llmgrader_lab.cli:main"
-llmgrader-lab = "llmgrader_lab.cli:main"
+llmgrader_work = "llmgrader_lab.cli:main"
+llmgrader-work = "llmgrader_lab.cli:main"
 
 [project.optional-dependencies]
 test = ["pytest"]
@@ -25,6 +25,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+llmgrader_lab = ["skills/*/SKILL.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

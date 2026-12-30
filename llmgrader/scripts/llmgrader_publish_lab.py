@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Write a lab's public files into the course's public repository.
+"""Write a unit's public files into the course's public repository.
 
+    llmgrader_publish_lab units/one/problems   # a unit that students answer in files
     llmgrader_publish_lab labs/kde --dry-run   # list what would be written
     llmgrader_publish_lab labs/kde
     llmgrader_publish_lab labs/kde --check     # exit 1 if the public copy is out of date
     llmgrader_publish_lab labs/kde --run-checks   # only try the lab's own checks
 
-Run it in the private solutions repository. It writes the list of files to
-submit, the rubric, the files that the lab gives to students, and the open
+Run it in the private solutions repository. It writes responses.xml, which says
+which file answers each question. Students start from it with llmgrader_work. For a
+lab it also writes the rubric, the files that the lab gives to students, and the open
 images. The solution, the grading notes and the other documents stay private.
 
 The public repository is the one that llmgrader_mcp_config.xml names in
@@ -32,7 +34,7 @@ from llmgrader.services.lab_publish import PublishError, make_plan, write_plan
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("lab", type=Path, help="the lab's folder, or its unit XML")
+    parser.add_argument("lab", type=Path, help="the unit's folder, or its XML")
     how = parser.add_mutually_exclusive_group()
     how.add_argument("--dry-run", action="store_true", help="write nothing; list what would be written")
     how.add_argument("--check", action="store_true", help="write nothing; exit 1 if the public copy is out of date")
@@ -92,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     for line in plan.withheld:
         print(f"  {line}")
     if plan.others:
-        print("\nAlso in the public folders, not from this lab, and left alone:")
+        print("\nAlso in the public folders, not from this unit, and left alone:")
         for line in plan.others:
             print(f"  {line}")
     if args.check:

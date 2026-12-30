@@ -8,16 +8,13 @@ has_children: false
 # Doing a Lab
 
 A **lab** is work that you do on your own computer, and not in the portal's answer box. You
-write code, run it, and save plots and results in a folder of your GitHub repository. Then
-you answer the question on the portal with **one link**, to that folder.
+write code, run it, and save plots and results in a folder. Then the grader reads that folder.
 
-**Some labs let you upload the folder or a zip instead.** The lab's page and its `RUBRIC.md` say
-so. Then you need no Git or GitHub: do steps 1 to 3 in any folder, run `copy_results` if the lab
-has checks, and follow [Submitting Files](./files.md). `llmgrader_lab check labs/kde --submit`
-says whether all is ready. Add `--upload` if your folder is on GitHub and you want to upload it
-anyway.
+**The lab's `RUBRIC.md` says where the files are read from.** This page follows a lab that is
+read from your GitHub repository. If yours can be uploaded, you need no Git or GitHub: work
+in any folder, and leave out the steps that commit and push.
 
-<img src="../images/labs/lab_flow.svg" alt="Write code from the starting files, run llmgrader_lab check, fix and repeat, then copy_results to keep a run. Push it to your public GitHub repository, paste the link into the portal and press Grade. Read the feedback, improve your work and push again" width="100%">
+<img src="../images/labs/lab_flow.svg" alt="Write code from the starting files, run llmgrader_work check, fix and repeat, then copy_results to keep a run. Push it to your public GitHub repository, paste the link into the portal and press Grade. Read the feedback, improve your work and push again" width="100%">
 
 This page follows part 1 of a small lab on density estimation. Yours will have other files,
 and the steps are the same.
@@ -30,7 +27,8 @@ and the steps are the same.
 - **A copy of the course repository** next to it. Your instructor gives you its
   address.
 - **The lab tool**, which needs Python 3.10 or later. Your course may already have
-  installed it with its other packages:
+  installed it with its other packages. See
+  [Answering in Your Own Editor](./local.md) for all that it does:
 
   ```bash
   pip install llmgrader-lab
@@ -56,14 +54,17 @@ Get the newest course material, then run `start` in **your own** repository:
 cd mycourse
 git pull
 cd ../mycourse-works
-llmgrader_lab start ../mycourse/labs/kde
+llmgrader_work start ../mycourse/labs/kde
 ```
 
-This makes `labs/kde`, with the lab's starting files and two files about grading:
-`RUBRIC.md` says what earns points, and `lab.json` lists the files to submit.
+This makes `labs/kde`, with the lab's starting files, `RUBRIC.md`, which says what earns points,
+and `questions.html`, which has the questions.
 
-If the instructor updates the lab, run the same commands again. They refresh those
-two files, and **never overwrite your work**.
+It also adds a skill for AI agents to your repository, in `.claude/skills/`. With it, you can
+[ask yours for help, or to have the lab graded](./local.md#ask-your-ai-agent).
+
+If the instructor updates the lab, run the same commands again. They refresh the rubric and
+the checks, and **never overwrite your work**.
 
 ## 2. Do the work
 
@@ -98,11 +99,11 @@ Many labs have checks that run your code and tell you early what is wrong. If th
 lists none, go on to step 4. Run them as often as you like:
 
 ```bash
-llmgrader_lab check labs/kde --part 1
+llmgrader_work check labs/kde points
 ```
 
 ```
-Part 1: Points
+1. Points
   [ok]  lab.py ran in 2.9 s
   [ok]  results/scatter.png
   [ok]  n-points: Xtr has 500 points
@@ -116,7 +117,7 @@ covariance. Fix it, and run the command again.
 
 - **You don't have to write part 2 first.** If your code stops there, part 1 is checked with
   what it had done by then.
-- Without `--part`, the command checks every part. A lab that has no parts never needs it.
+- Name a question by its name or number. Without one, the command checks all of them.
 
 ### What the checks can't tell you
 
@@ -135,42 +136,42 @@ Your code writes to `results/`, which is yours to play with. **`results_final/` 
 submit.** When you want to keep a run, copy it, and then commit and push:
 
 ```bash
-llmgrader_lab copy_results labs/kde --part 1
+llmgrader_work copy_results labs/kde points
 git add labs/kde
 git commit -m "KDE part 1"
 git push
-llmgrader_lab check labs/kde --part 1 --submit
+llmgrader_work grade labs/kde points --dry-run
 ```
 
-The last command makes sure that everything is there, committed, pushed and public. It ends
-with the link to paste:
+The last command is free. It makes sure that everything is there, committed, pushed and public:
 
 ```
-Files
+Points
   [ok]  lab.py
   [ok]  results_final/scatter.png
-
-Results
-  [ok]  Part 1: results_final is up to date, with 3 of 3 checks passed
-
-Repository
+  [ok]  results_final is up to date, with 3 of 3 checks passed
   [ok]  Everything is committed
   [ok]  Everything is pushed
   [ok]  The repository is public
-
-Ready to submit.
-Paste this link into the portal:
-
-  https://github.com/you/mycourse-works/tree/main/labs/kde
+  [ok]  The link that is sent: https://github.com/you/mycourse-works/tree/main/labs/kde
 ```
 
 **After any change to your code, run `check` and `copy_results` again.** The portal can tell
 that the results are from older code, and says so before it grades.
 
-In a lab without checks, skip `copy_results`, and run `llmgrader_lab check labs/kde` after
-you push.
+In a lab without checks, skip `copy_results`.
 
-## 5. Submit
+## 5. Have it graded
+
+```bash
+llmgrader_work grade labs/kde points
+```
+
+This asks first, since each grade is paid with your API key. Then it prints the feedback. When all of the
+questions are graded, `llmgrader_work submit labs/kde` makes the zip for Gradescope. See
+[Answering in Your Own Editor](./local.md#have-it-graded) for the key and the options.
+
+**You can use the portal's page instead:**
 
 1. Open the lab on the portal, and paste the link into the answer box.
 2. Press **Grade**. If a file is missing, the portal tells you which before it
@@ -202,7 +203,7 @@ In a lab that is one question:
   one part is only for that part.
 - **Files that only later parts need can wait.** If you grade part 1, the portal doesn't ask
   for part 2's plots. With All, it asks for every file.
-- **`--part 1` shows part 1's checks only.** Your code still runs once from start to finish, and
+- **`check labs/kde --part 1` shows part 1's checks only.** Your code still runs once from start to finish, and
   `copy_results` still copies the whole run, since one results file covers every part. Without
   `--part`, `check` shows all of the checks, part by part.
 
@@ -216,8 +217,8 @@ folder, and copy the address from your browser.
 
 | What you see | What to do |
 |---|---|
-| `llmgrader_lab` is not recognized, or not found | Run `python -m llmgrader_lab` in its place, such as `python -m llmgrader_lab check labs/kde` |
-| `is not a lab: it has no lab.json` | Give the lab's own folder, such as `../mycourse/labs/kde`, and run `git pull` in the course repository |
+| `llmgrader_work` is not recognized, or not found | Run `python -m llmgrader_lab` in its place, such as `python -m llmgrader_lab check labs/kde` |
+| `has no responses.xml` | Give the lab's own folder, such as `../mycourse/labs/kde`, and run `git pull` in the course repository |
 | `This is the course repository` | Go to your own repository, and run the command again |
 | `is private, or does not exist` | If the lab takes private repositories, choose **Private GitHub** and [save a token](./private.md). Otherwise, on GitHub, open your repository's **Settings**, and make it public under **Danger Zone** |
 | `GitHub tells capitals apart` | Run the `git mv` command that it shows, then commit and push |

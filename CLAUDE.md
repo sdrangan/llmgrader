@@ -64,7 +64,7 @@ llmgrader_fill_questions --check     # or: <deck> --solution <unit>/<question>, 
 # Check a unit, or ./llmgrader_config.xml and every unit it lists (free; images and config listing too)
 llmgrader_validate units/unit02_fsm/prob/fsm.xml
 
-# Write a lab's starting files, rubric and open images into the public repo (free; run in the solutions repo)
+# Publish a unit: responses.xml for students' own files, and a lab's starting files, rubric and open images (free; run in the solutions repo)
 llmgrader_publish_lab labs/kde --dry-run     # or --check; --public ../course without an MCP config
 llmgrader_publish_lab labs/kde --run-checks  # try the lab's own checks: runs the solution (--python for its environment)
 python example_repo/labs/kde/tests/make_results.py    # after a change to that lab's checks.py or submissions
@@ -284,7 +284,7 @@ older than 0.4.0 -- an editable install reports the version it was made with.
 ### Course URLs
 
 Course content is served only under `/c/<course_id>/` -- `/units`,
-`/unit/<name>`, `/grade`, `/reload`, `/pkg_assets`, `/api/sign`. Those routes
+`/unit/<name>`, `/grade`, `/reload`, `/pkg_assets`, `/api/submission/<unit>`. Those routes
 live on the `course` blueprint in `routes/api.py`; a `url_value_preprocessor`
 lifts the id onto `g` and a `before_request` resolves it to a `Grader`, or 404s.
 An unknown id is never a fall back to the default: serving the wrong course's
@@ -345,9 +345,9 @@ The model decides its provider (`provider_for`), never the caller, and each prov
 
 `llmgrader/services/gradetests.py` is the single place the grading-test logic lives: parsing `<unit_test>` files, checking them against a unit, and running them through the real `Grader`. The `llmgrader_test` console script and both pytest suites (`tests/services/test_gradetests_static.py`, `tests/live/test_course_cases.py`) sit on it and add nothing of their own.
 
-`run --gradescope` also lives there: it writes the submission zip a student would have downloaded, built from the graded cases instead of a portal session, so an uploaded autograder can be tested without answering questions by hand. The layout mirrors `downloadSubmission` in `llmgrader/static/js/dashboard.js` entry for entry — the autograder verifies its signature over the exact `results.json` bytes, so both text files are written as bytes rather than in text mode.
+`run --gradescope` also lives there: it writes the submission zip a student would have downloaded, built from the graded cases instead of a portal session, so an uploaded autograder can be tested without answering questions by hand. The layout mirrors the page's download (`llmgrader/static/js/dashboard.js`) entry for entry — the autograder verifies its signature over the exact `results.json` bytes, so both text files are written as bytes rather than in text mode.
 
-`results.json` carries `course_id` between `output` and `tests`. Key order is part of the signed bytes, so `submission_results_json` and `buildResultsJson` have to agree character for character; a test reads the key order back out of `dashboard.js` to keep them in step. The runner has no registry to ask, so it reads the id out of the package's `<course>` block — which is also why `_synthesize_package` carries the real course's identity into the stand-in package it builds around a loose unit file, rather than leaving a placeholder there. `gradescope/autograde.py` compares it against an optional `expected_course.txt` that `build_autograder --course-id` embeds; a submission with no `course_id` is accepted with a warning for one release. Everything the submission can be refused for (an ambiguous qtag, a missing `LLMGRADER_PRIVATE_KEY`, an unsafe target directory) is resolved in `plan_gradescope_submission` before any grading call.
+`results.json` carries `course_id` between `output` and `tests`. Key order is part of the signed bytes. One module writes the file, `services/submission_results.py`, for the portal's submission route and for the runner. The runner has no registry to ask, so it reads the id out of the package's `<course>` block — which is also why `_synthesize_package` carries the real course's identity into the stand-in package it builds around a loose unit file, rather than leaving a placeholder there. `gradescope/autograde.py` compares it against an optional `expected_course.txt` that `build_autograder --course-id` embeds; a submission with no `course_id` is accepted with a warning for one release. Everything the submission can be refused for (an ambiguous qtag, a missing `LLMGRADER_PRIVATE_KEY`, an unsafe target directory) is resolved in `plan_gradescope_submission` before any grading call.
 
 Which assertion elements a case may carry depends on the question's `<partial_credit>` mode, which lives in a different file, so `unit_test.xsd` is deliberately permissive and `check` carries roughly half the validation. The runner redirects `LLMGRADER_STORAGE_PATH` to a temp tree -- `Grader.__init__` clears the scratch dir it owns and writes a submission row per grade -- and looks token counts up by the synthetic `session_id` it passes, never by newest row. See `docs/admin/buildcourse/gradetests.md` for the instructor-facing contract.
 
@@ -671,6 +671,23 @@ question in IndexedDB, with the answer that names its hashes; `dashboard.js` add
 **A file list with `web_search`** is a warning in `unit_problems`, so that a portal loads the unit, and an
 error in `authoring_check`.
 
+**Answers in the student's own files** (`plans/local_answers.md`, `docs/student/local.md`). `llmgrader_work`, in the
+same package, answers typed questions, labs and projects from a folder with `responses.xml`: `start`, `check`,
+`copy_results`, `grade`, `submit`. `responses.xml` (`responses.py`) is the student's: it says what answers each question,
+is edited as text so that comments stay, and never holds a grade or a key. What a question takes, its files and its
+checks come from the portal's `/unit`, with a copy in `.llmgrader/` for `check` offline. That JSON is sorted, so the
+questions' order is in `qtags`. The tool is a client of the page's own routes, and students keep old versions of it, so
+those must stay compatible; `tests/services/test_work_tool.py` runs it against the real app and autograder. Keys and
+the GitHub token come from the environment, never an option, and are in no output or file; no redirect is followed.
+Nothing is paid for twice: a grade is kept with a hash of what was graded, and a job's id as soon as it starts. Model
+text is escaped before it is formatted. The students' skill, `skills/llmgrader-work`, ships in the tool, and `start` copies
+it into their repository. It tutors, and never refuses a student who is stuck.
+
+**Signed grades.** With `<digitalsign>` and `LLMGRADER_PRIVATE_KEY`, a finished job's result has `signed`, a record of
+the grade that the portal signed. `POST /c/<id>/api/submission/<unit>` takes a unit's grades, checks each record, works out the
+scores and returns `results.json`, `results.txt` and the signature. The page and the tool only put them in a zip. **Never add a
+route that signs text it is sent.** A record starts with a line that is not JSON, so it can't pass for a `results.json`.
+
 **Parts and checks** (`plans/lab_checks.md`) are in the tool: `runner.py` runs the author's
 checks and the student's code in one new process, and imports nothing but the standard library,
 before the lab's folder is on the path; `parts.py` saves the outcome in `results/` and copies it
@@ -679,8 +696,7 @@ the same outcome gives the same bytes. It is the student's file: evidence, never
 On the portal, `lab_submission.read_results` calls the record current, stale or missing before any
 paid call. Only a current one is sent, fenced as the student's text, and no item is met by a result
 alone. A lab's part is a question, named by its qtag's slug (`lab_documents.part_id`), or a part of
-its one question: then `part=` on `<file>` and `<check>` holds labels, which `lab.json` carries as
-`labels`. A run and its record always cover the whole question. `for_part` (portal) and `Part.only`
+its one question: then `part=` on `<file>` and `<check>` holds labels. A run and its record always cover the whole question. `for_part` (portal) and `Part.only`
 (tool) say what one part needs, and must agree. The build
 copies `checks.py` to `unit_documents/<unit>/_checks/`, to compare its hash.
 
@@ -690,7 +706,8 @@ files are returned as build inputs, which is what records the course repository'
 
 **Skeletons and publishing.** `services/lab_skeleton.py` turns an annotated
 solution into the students' file: hwdesign's `labkit` markers, plus notebooks,
-whose outputs never survive. `lab_documents.given_bytes` is what students get, and
+whose outputs never survive. `llmgrader_publish_lab` publishes any unit: one without labs is just
+`responses.xml`, in the folder that `lab_documents.published_folder` gives. `lab_documents.given_bytes` is what students get, and
 `question["given_files"]` what the grader is told they got: also in
 `STUDENT_EXCLUDED_FIELDS`. `services/lab_publish.py` works everything out and
 checks it before it writes a byte: every file in the lab's folder is settled, no

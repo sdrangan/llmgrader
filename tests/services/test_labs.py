@@ -288,8 +288,8 @@ def test_an_open_document_comes_with_the_question(client):
 def test_the_question_has_the_students_commands(client, monkeypatch):
     got = tool(client, "get_question", unit="Lab", qtag="Lab one")[0]["submission"]
     assert "course_repository" not in got
-    assert got["commands"]["start"] == "llmgrader_lab start ../COURSE_REPOSITORY/labs/a"
-    assert got["commands"]["check"] == "llmgrader_lab check labs/a"
+    assert got["commands"]["start"] == "llmgrader_work start ../COURSE_REPOSITORY/labs/a"
+    assert got["commands"]["check"] == "llmgrader_work check labs/a"
 
     from types import SimpleNamespace
     from llmgrader.coursemcp import content
@@ -299,16 +299,15 @@ def test_the_question_has_the_students_commands(client, monkeypatch):
     question = {"submission": {"sources": ["github"], "files": []}}
     got = content.lab_submission(grader, "Lab", question)
     assert got["course_repository"] == "https://github.com/ada/course"
-    assert got["commands"]["start"] == "llmgrader_lab start ../course/labs/a"
+    assert got["commands"]["start"] == "llmgrader_work start ../course/labs/a"
     assert "commands" not in content.lab_submission(grader, "Exam", question)
 
 
 def test_the_commands_name_the_folder_that_publishing_writes():
-    assert lab_documents.published_folder("solutions/labs/my lab/kde.xml") == "labs/my lab"
-    assert lab_documents.published_folder("kde.xml") is None
     assert lab_documents.student_commands("labs/my lab", "https://github.com/ada/c.git") == {
-        "install": "pip install llmgrader-lab", "start": 'llmgrader_lab start "../c/labs/my lab"',
-        "check": 'llmgrader_lab check "labs/my lab"'}
+        "install": "pip install llmgrader-lab", "start": 'llmgrader_work start "../c/labs/my lab"',
+        "check": 'llmgrader_work check "labs/my lab"', "grade": 'llmgrader_work grade "labs/my lab"',
+        "submit": 'llmgrader_work submit "labs/my lab"'}
 
 
 def test_a_tutor_document_comes_with_the_solution_and_its_instruction(client):
