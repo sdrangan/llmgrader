@@ -343,6 +343,43 @@ step response with two feedback-only items (a check at the limits and a units
 check), and its grading tests in `example_repo/unit3/tests/circuits_tests.xml`.
 
 
+## Hiding the Rubric Until Grading
+
+By default, students can get a question's rubric before they answer: from the
+[course MCP](../mcp/overview.md), and for a lab from its `RUBRIC.md`. To hide it, set `student` on
+`<rubrics>`:
+
+```xml
+<rubrics student="after_grading">
+  <item id="axes" point_adjustment="+2">...</item>
+</rubrics>
+```
+
+| | `always` (default) | `after_grading` |
+|---|---|---|
+| The page's data (`/unit`), and the copy that `llmgrader_work` keeps | has the rubric | doesn't. An admin still gets it |
+| `get_rubric` in the MCP | the items and the grading notes | the points of each part, and that the rubric is private |
+| `get_grading_prompt` and `score_grade` | a practice estimate | refused |
+| A published lab's `RUBRIC.md` | the items, with their conditions | only the points of each part |
+| The feedback on a grade | each item's label, points and result | the same |
+
+The question is scored as before. The one change to the prompt is a rule that tells the model not to quote
+or restate an item's condition or notes in what the student reads.
+
+**What it doesn't hide:**
+
+- **Any grade shows the labels**, even one on an empty answer. So write a `<display_text>` that
+  doesn't give the answer away.
+- The rule to the model is an instruction, and not a guarantee.
+- **The worked solution has its own setting.** A student's assistant can read it unless you write
+  [`<solution mcp="private">`](./labformat.md#the-solutions-level). So can it read `variation_guidance`, `open` and
+  `tutor` documents, and a lab's checks.
+- **What you published before.** Run `llmgrader_publish_lab` again. The old `RUBRIC.md` stays in the
+  public repository's history.
+
+[`<show_thinking>`](./unitxml.md) has no effect on students in such a question, since the thinking can
+quote the rubric. `llmgrader_validate` warns about it.
+
 ## Avoiding Double Counting
 
 Yes, double counting is a real risk.

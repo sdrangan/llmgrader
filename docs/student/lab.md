@@ -91,7 +91,8 @@ mu = np.array([[-1.5, 0], [1.5, 1]])
 
 **Get an estimate first, if you like.** Ask your own AI assistant to read
 `RUBRIC.md` and your files, and to say what would lose points. It costs you nothing
-on the portal. It is an estimate, and only the portal's score counts.
+on the portal. It is an estimate, and only the portal's score counts. In some labs, `RUBRIC.md` has only
+the points, because the instructor shows the rubric with a grade.
 
 ## 3. Check your code
 

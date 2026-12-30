@@ -299,7 +299,8 @@ must work out, write:
 ```
 
 The assistant is then told that the solution is private. It can still read the
-rubric and the grading notes, so don't put the answer in those. A practice
+rubric and the grading notes, so don't put the answer in those, or
+[hide them until grading](./rubrics.md#hiding-the-rubric-until-grading). A practice
 estimate from the student's own assistant is made without anything `private`, and
 says so.
 

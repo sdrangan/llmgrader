@@ -134,6 +134,12 @@ browser keeps polling, because one held-open request stops the portal's only
 worker. A stream's read timeout restarts at every event, so the caller holds
 each request to `timeout` itself.
 
+**A hidden rubric.** `<rubrics student="after_grading">` sets `rubric_student` on the question, which is absent
+otherwise. `prompt.rubric_hidden` is the one test of it: `/unit` drops `RUBRIC_FIELDS` for a non-admin, `get_rubric`
+returns `rubric_private`, `get_grading_prompt` and `score_grade` refuse, `lab_publish` writes only the points, and
+`students_see_thinking` wins over `<show_thinking>`. The prompt gains `HIDDEN_RUBRIC_RULES` and nothing else.
+`tests/services/test_hidden_rubric.py` fails for a course route or MCP tool that it does not list.
+
 ### Portal storage vs. course content
 
 `llmgrader/services/portal_storage.py` holds `PortalStorage`: the half of the

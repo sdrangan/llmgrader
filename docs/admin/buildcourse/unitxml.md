@@ -111,7 +111,7 @@ A question's points are set by its `<parts>`. A question typically contains:
 - `<show_thinking>` — optional: `true` lets students see a summary of Claude's thinking
 - `<tool>` — optional built-in tool request for the grader
 - `<preferred_model>` — optional model hint for the grader
-- `<rubrics>` — optional grading rubrics
+- `<rubrics>` — optional grading rubrics. `student="after_grading"` [hides them until a grade](./rubrics.md#hiding-the-rubric-until-grading)
 - `<grading_notes>` — instructor notes for the grader
 
 The `rubrics` and `grading_notes` elements are described in [Rubrics and Grading Notes](./rubrics.md).

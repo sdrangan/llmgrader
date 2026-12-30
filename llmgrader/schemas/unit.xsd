@@ -211,6 +211,14 @@
     <xs:attribute name="skill" type="xs:token" use="optional"/>
   </xs:complexType>
 
+  <!-- When students, and their AI assistants, may read a question's rubric. -->
+  <xs:simpleType name="rubricStudentEnum">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="always"/>
+      <xs:enumeration value="after_grading"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:complexType name="rubricGroupType">
     <xs:sequence>
       <xs:element name="id" type="xs:string" minOccurs="2" maxOccurs="unbounded"/>
@@ -272,6 +280,7 @@
             <xs:element name="item" type="rubricItemType"/>
             <xs:element name="group" type="rubricGroupType"/>
           </xs:choice>
+          <xs:attribute name="student" type="rubricStudentEnum" default="always"/>
         </xs:complexType>
       </xs:element>
     </xs:all>

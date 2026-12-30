@@ -376,10 +376,17 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         [student file: id] one the student submits.  documents says which of
         the first can be read, and with which tool.  [check: id] is a check that
         runs on the student's computer, listed in checks.
+
+        An instructor can show a rubric only with a grade; rubric_private then
+        says so, and get_grading_prompt and score_grade refuse the question.
         """
         log_call("get_rubric", course=course_id, unit=unit, qtag=qtag)
         grader = require_course(course_id)
         unit_name, tag, question = cc.resolve_question(grader, unit, qtag)
+        if cc.rubric_hidden(question):
+            return {"unit": unit_name, "qtag": tag, "parts": cc.parts_summary(question),
+                    "partial_credit": bool(question.get("partial_credit")),
+                    "rubric_private": cc.PRIVATE_RUBRIC_NOTE}
         items = [
             {
                 "id": item_id,
@@ -426,7 +433,7 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
             figures = cc.solution_figures(question, grader.soln_pkg)
             payload["solution"] = cc.tidy_html(question.get("solution", ""))
         else:
-            payload["solution_private"] = cc.PRIVATE_SOLUTION_NOTE
+            payload["solution_private"] = cc.private_solution_note(question)
         documents = cc.documents_at(question, "tutor")
         if documents:
             payload["documents"] = cc.document_contents(documents)
@@ -453,6 +460,7 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         log_call("get_grading_prompt", course=course_id, unit=unit, qtag=qtag, part=part)
         grader = require_course(course_id)
         unit_name, tag, question = cc.resolve_question(grader, unit, qtag)
+        cc.require_rubric(question, tag)
         label = cc.resolve_part(question, tag, part)
         prompt, mode, max_points = cc.grading_prompt(grader, question, label)
         figures = cc.solution_figures(question, grader.soln_pkg) if cc.solution_readable(question) else []
@@ -485,6 +493,7 @@ def _add_content_tools(mcp: MCPServer, require_course, public_url, code) -> None
         log_call("score_grade", course=course_id, unit=unit, qtag=qtag, part=part)
         grader = require_course(course_id)
         unit_name, tag, question = cc.resolve_question(grader, unit, qtag)
+        cc.require_rubric(question, tag)
         label = cc.resolve_part(question, tag, part)
         if isinstance(grade, str):
             # Some clients send an object argument as its JSON text.

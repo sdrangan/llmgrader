@@ -4,6 +4,22 @@ import textwrap
 from llmgrader.services.lab_documents import for_part
 
 
+#: ``<rubrics student="after_grading">``: students, and their assistants, do not
+#: get the rubric.  A grade still shows them each item's label, points and result.
+AFTER_GRADING = "after_grading"
+
+
+def rubric_hidden(question_dict: dict) -> bool:
+    """Whether a loaded question keeps its rubric from students."""
+    return question_dict.get("rubric_student") == AFTER_GRADING
+
+
+def rubric_hidden_in(question) -> bool:
+    """The same, of a ``<question>`` element."""
+    rubrics = question.find("rubrics")
+    return rubrics is not None and (rubrics.get("student") or "").strip() == AFTER_GRADING
+
+
 PROMPT_PREAMBLE = textwrap.dedent(
     """
     Your task is to grade a student's solution to an engineering problem.
@@ -536,6 +552,14 @@ added or changed: a rubric item that only given code would meet is not met. A
 student may also have rewritten a file from scratch, which is fine."""
 
 
+HIDDEN_RUBRIC_RULES = """\
+Students cannot read this rubric. "evidence", "full_explanation" and "feedback" are all
+shown to the student. In them, do not quote or restate the condition, instruction or
+notes of any rubric item, or list what an item requires. Say what is right or wrong in
+the student's own work instead. You may name an item by its display_text. This is only
+about what you write, and never changes a score."""
+
+
 CHECK_RULES = """\
 The instructor wrote checks that run on the student's own computer. "[check: name]"
 anywhere in this prompt means the check with that name here.
@@ -978,6 +1002,8 @@ class PromptBuilder:
                 max_points_part=max_points_part,
             )
         prompt += self._format_feedback_only_items(rubrics, part_label)
+        if rubrics and rubric_hidden(question_dict):
+            prompt += "\n\n" + HIDDEN_RUBRIC_RULES
 
         prompt += "\n\n--- QUESTION HTML ---\n" + question_text
         prompt += "\n\n--- REFERENCE SOLUTION HTML ---\n" + ref_solution

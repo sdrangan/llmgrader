@@ -27,7 +27,7 @@ from llmgrader.coursemcp.questions import CourseQuestions
 from llmgrader.services.grader import GraderRawResult, _build_message_content
 from llmgrader.services.lab_documents import part_option, student_commands
 from llmgrader.services.lab_rules import GITHUB, is_result
-from llmgrader.services.prompt import document_label
+from llmgrader.services.prompt import document_label, rubric_hidden
 from llmgrader.services.question_refs import QuestionRefs
 from llmgrader.services.unit_parser import DEFAULT_UNIT_TYPE
 
@@ -379,6 +379,13 @@ PRIVATE_SOLUTION_NOTE = (
     "and say so if they ask to see it."
 )
 
+PRIVATE_RUBRIC_NOTE = (
+    "The instructor shows what this question's rubric looks for only with a "
+    "grade, so the rubric and the grading prompt are not available here. Say so "
+    "if the student asks for them. Do help the student: from the question, its "
+    "parts and points, and the course's materials. Only the portal can grade it."
+)
+
 LEFT_OUT_NOTE = (
     "These are not available to an assistant, and the portal's grader has them. "
     "Tell the student that this estimate is less exact because of it."
@@ -417,11 +424,11 @@ WAYS_TO_SUBMIT = {
 HOW_TO_USE_COMMANDS = (
     "Run these in the student's own folder for the course, with the course "
     "repository beside it. start copies the lab's starting files and its "
-    "rubric, and never overwrites the student's work. check says what is "
+    "RUBRIC.md, and never overwrites the student's work. check says what is "
     "missing, {before}. grade, which costs the student money, has the portal "
     "grade it and brings back the feedback. submit writes the zip that the "
     "student uploads to Gradescope. They save time and are not required. "
-    "RUBRIC.md in the lab's folder has the rubric, for an assistant that "
+    "RUBRIC.md in the lab's folder has {rubric}, for an assistant that "
     "reads the student's files."
 )
 BEFORE_GITHUB = "after the student commits and pushes"
@@ -474,7 +481,10 @@ def lab_submission(grader, unit_name: str, question: dict) -> dict:
         if repo:
             submission["course_repository"] = repo
         submission["commands"] = {**student_commands(folder, repo, part, results=results),
-                                  "how_to_use": HOW_TO_USE_COMMANDS.format(before=BEFORE_FILES if uploads else BEFORE_GITHUB)}
+                                  "how_to_use": HOW_TO_USE_COMMANDS.format(
+                                      before=BEFORE_FILES if uploads else BEFORE_GITHUB,
+                                      rubric="the points of each part, and not this question's rubric"
+                                      if rubric_hidden(question) else "the rubric")}
     if results:
         submission["how_to_use_results"] = (ONE_OF_THE_PARTS if part else "") + (
             HOW_TO_USE_RESULTS_FILES if uploads else HOW_TO_USE_RESULTS)
@@ -485,6 +495,19 @@ def lab_submission(grader, unit_name: str, question: dict) -> dict:
     if question.get("checks"):
         submission["checks"] = check_entries(question)
     return submission
+
+
+def private_solution_note(question: dict) -> str:
+    """The note, without sending an assistant to a rubric that it cannot read."""
+    if rubric_hidden(question):
+        return PRIVATE_SOLUTION_NOTE.replace("the question, the rubric and", "the question and")
+    return PRIVATE_SOLUTION_NOTE
+
+
+def require_rubric(question: dict, qtag: str) -> None:
+    """Refuse a practice grade where it would show a hidden rubric."""
+    if rubric_hidden(question):
+        raise ToolError(f"No practice grade for {qtag!r}. {PRIVATE_RUBRIC_NOTE}")
 
 
 LESS_EXACT = "The portal's grader has it, so this estimate is less exact."

@@ -48,7 +48,7 @@ Once connected, your assistant can:
 
 - **list the units and their problems**, and open any problem with its figures;
 - **read the rubric** the portal grades a problem against, including the common
-  mistakes it looks for;
+  mistakes it looks for, unless your instructor shows it only with a grade;
 - **read the worked solution**, to check your reasoning or give you a hint;
 - **list the course materials** -- lecture slides, class demos, labs, and
   whatever else your instructor publishes, such as handouts -- unit by unit;

@@ -361,7 +361,7 @@ It writes into your clone of the public repository, and commits nothing:
 | File | What it is |
 |---|---|
 | `labs/kde/responses.xml` | The questions and the portal's address, for the student's tool |
-| `labs/kde/RUBRIC.md` | How to submit, the question, the points and the rubric, for the student's own assistant |
+| `labs/kde/RUBRIC.md` | How to submit, the question, the points and the rubric, for the student's own assistant. Without the rubric of a question that [hides it until grading](./rubrics.md#hiding-the-rubric-until-grading) |
 | `labs/kde/lab.py`, ... | What `student` gives them |
 | `labs/kde/checks.py` | For a lab with checks: your checks as they are |
 | `docs/labs/kde/images/` | The `open` images, for the lab's page |
