@@ -204,6 +204,13 @@ def _of_parts(names: list[str]) -> str:
     return f" (part{'s' * (len(names) > 1)} {', '.join(names)})" if names else ""
 
 
+def _from_the_terminal(portal_url: str, commands: dict[str, str]) -> list[str]:
+    """How to have the lab graded without the page. The tool finds the portal by its address in lab.json."""
+    return [f"**Or stay in the terminal.** `{commands['grade']}` has the portal grade it and shows the feedback. It uses your "
+            "own API key, and asks before it does. `--create_submission` also writes the zip for Gradescope. Or ask your AI "
+            "agent: \"Submit this for grading and give me the feedback.\"", ""] if portal_url else []
+
+
 def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts: list[dict],
             labels: list[str], sources: list[str]) -> str:
     """*labels* are the parts of a lab that is one question."""
@@ -223,6 +230,7 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts:
             "any change to your code.",
             f"5. Commit and push. Then `{commands['submit']}` says whether all is there, and prints the link to your folder.",
             f"6. Paste the link to your folder on GitHub into the {page}'s page on {where}, and press Grade.", "",
+            *_from_the_terminal(portal_url, commands),
             *(["**You can do one part at a time.** Add its number or name to a command:", "",
                *(f"- `--part {n}`, or `--part {p['id']}`: {p['title']}" for n, p in enumerate(parts, start=1)), ""]
               if len(parts) > 1 else by_label),
@@ -232,8 +240,9 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts:
             f"3. Commit and push. Then `{commands['check']}` says what is missing, and prints the link to your folder.",
             f"4. Paste the link to your folder on GitHub into the lab's page on {where}, and press Grade.",
             "",
+            *_from_the_terminal(portal_url, commands),
             *by_label,
-            f"The two commands are optional. Get them with `{commands['install']}`. They expect the course repository to "
+            f"The commands are optional. Get them with `{commands['install']}`. They expect the course repository to "
             "be cloned beside yours."]
     return "\n".join([
         "## How to do this lab, and submit it", "",
@@ -279,7 +288,8 @@ def _how_to_upload(portal_url: str, files: list[dict], commands: dict[str, str],
     out += [f"   - {ways[s]}" for s in sources]
     out += ["", "Then press Grade. **After any change, submit it again:** "
             + ", or ".join((["choose the folder or the zip again"] if any(s in lab_rules.UPLOADS for s in sources) else [])
-                           + (["push, and press Grade again"] if any(s in lab_rules.LINKS for s in sources) else [])) + ".", ""]
+                           + (["push, and press Grade again"] if any(s in lab_rules.LINKS for s in sources) else [])) + ".", "",
+            *_from_the_terminal(portal_url, commands)]
     if len(parts) > 1:
         out += ["**You can do one part at a time.** Add its number or name to a command:", "",
                 *(f"- `--part {n}`, or `--part {p['id']}`: {p['title']}" for n, p in enumerate(parts, start=1)), ""]

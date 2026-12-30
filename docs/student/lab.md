@@ -62,6 +62,9 @@ llmgrader_lab start ../mycourse/labs/kde
 This makes `labs/kde`, with the lab's starting files and two files about grading:
 `RUBRIC.md` says what earns points, and `lab.json` lists the files to submit.
 
+It also adds a skill for AI agents to your repository, in `.claude/skills/`. With it, you can ask yours to
+[submit the lab for grading](./terminal.md#ask-your-ai-agent).
+
 If the instructor updates the lab, run the same commands again. They refresh those
 two files, and **never overwrite your work**.
 
@@ -171,6 +174,9 @@ In a lab without checks, skip `copy_results`, and run `llmgrader_lab check labs/
 you push.
 
 ## 5. Submit
+
+**You can stay in the terminal:** `llmgrader_lab grade labs/kde` has the portal grade it and prints the
+feedback. See [Grading from the Terminal](./terminal.md). On the portal's page:
 
 1. Open the lab on the portal, and paste the link into the answer box.
 2. Press **Grade**. If a file is missing, the portal tells you which before it

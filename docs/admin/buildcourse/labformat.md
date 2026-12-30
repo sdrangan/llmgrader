@@ -45,6 +45,9 @@ selects the first, so **put the one that you recommend first**.
   For a repository it has the link, and you can't open a private one.
 - The questions of one lab must all have the same `sources`.
 - Students need `llmgrader-lab` 0.4 or later for uploads, and 0.5 for private repositories.
+- With 0.6, `llmgrader_lab grade` has the portal grade a lab [from the terminal](../../student/terminal.md).
+  It needs the portal's address, which `llmgrader_publish_lab` writes to `lab.json`. It makes the zip for
+  Gradescope only if the unit has no other required questions, so give such a lab a unit of its own.
 - Change the question's text too, if it tells students to push.
 
 ### Trying it yourself

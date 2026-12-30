@@ -308,7 +308,7 @@ def test_the_commands_name_the_folder_that_publishing_writes():
     assert lab_documents.published_folder("kde.xml") is None
     assert lab_documents.student_commands("labs/my lab", "https://github.com/ada/c.git") == {
         "install": "pip install llmgrader-lab", "start": 'llmgrader_lab start "../c/labs/my lab"',
-        "check": 'llmgrader_lab check "labs/my lab"'}
+        "check": 'llmgrader_lab check "labs/my lab"', "grade": 'llmgrader_lab grade "labs/my lab"'}
 
 
 def test_a_tutor_document_comes_with_the_solution_and_its_instruction(client):

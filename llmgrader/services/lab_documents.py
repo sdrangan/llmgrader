@@ -673,7 +673,8 @@ def student_commands(folder: str, repo: str = "", part: str | None = None, resul
             "start": f"llmgrader_lab start {quoted(f'../{course}/{folder}')}",
             "check": f"llmgrader_lab check {where}",
             **({"copy_results": f"llmgrader_lab copy_results {where}",
-                "submit": f"llmgrader_lab check {where} --submit"} if results else {})}
+                "submit": f"llmgrader_lab check {where} --submit"} if results else {}),
+            "grade": f"llmgrader_lab grade {where}"}
 
 
 # ------------------------------------------------------------- in the package

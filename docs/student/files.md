@@ -49,6 +49,7 @@ which you make once: see [Private Repositories](./private.md).
 - **If the question has checks,** run `llmgrader_lab check` and then `copy_results` before you
   submit. The page then also sends what the checks found, and any file of your own that your
   code imports. `llmgrader_lab check <folder> --submit` tells you whether everything is ready.
+  `llmgrader_lab grade <folder>` also [has it graded](./terminal.md), without this page.
 
 **What happens to your files:** the portal passes them to the AI model that grades them. It does
 not keep those that you upload, or those from a private repository: only their names, sizes and

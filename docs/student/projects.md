@@ -15,3 +15,5 @@ are encouraged to iterate with an AI tool to develop plans.  The plans are grade
 Instead of uploading your plan, you may be asked for a link to your public GitHub
 project repository. (If the question lists the files to hand in, see
 [Submitting Files](./files.md) instead.) The LLM grader provides OpenAI a web_search tool to inspect your GitHub and provide feedback.  Claude models can't do this yet, so choose an OpenAI model for these questions.
+
+You can also have your project graded [from the terminal](./terminal.md#a-project), or ask your AI agent to do it.

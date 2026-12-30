@@ -36,6 +36,13 @@ version. Read "Upgrading" for every version between yours and the new one.
   to choose. `--upload` leaves out the Git checks for a folder that is on GitHub.
 - `llmgrader-lab` 0.5.0: `check` does not call a private repository a mistake if the lab allows one.
 - `RUBRIC.md` and the MCP's `get_question` say how each lab can be submitted.
+- **Students can have their work graded from the terminal.** `llmgrader-lab` 0.6.0 has `llmgrader_lab grade`, which
+  checks a lab, has the portal grade it, and prints the progress and the feedback. `--feedback feedback.html` writes
+  a page, and `--create_submission` the zip for Gradescope. With `--question` and the question's address, it grades an
+  open project from its GitHub link. Keys come from the environment only, and work that did not change is not graded twice.
+- **A skill for the students' AI agents,** `llmgrader-submit`. `llmgrader_lab start` and `agent_setup` copy it into the
+  student's repository, so that they can say "Submit this for grading and give me the feedback."
+- `RUBRIC.md` and `get_question` name the `grade` command too.
 
 ### Upgrading
 
@@ -50,6 +57,8 @@ version. Read "Upgrading" for every version between yours and the new one.
   tool still asks for a public repository.
 - If `llmgrader_validate` now reports a question with both a file list and `web_search`, remove one of the two.
   Until then, `llmgrader_upload` refuses the course.
+- **For grading from the terminal:** list `llmgrader-lab>=0.6` in the course's `requirements.txt`, and publish each lab
+  again, so that its `RUBRIC.md` names the command. The zip needs a unit with no required questions outside the lab.
 - Run `llmgrader_agent_setup` in the course to get the new authoring skill.
 - The portal now needs Flask 3.1 or later.
 - Before students upload, change the portal's start command, or one slow upload holds up every page:

@@ -417,8 +417,9 @@ WAYS_TO_SUBMIT = {
 HOW_TO_USE_COMMANDS_FILES = (
     "Run these in the student's own folder for the course, with the course "
     "repository beside it. start copies the lab's starting files and its "
-    "rubric, and never overwrites the student's work. The last command says "
-    "what is missing, and how to submit. They save time and are not required. "
+    "rubric, and never overwrites the student's work. submit, or else check, says "
+    "what is missing, and how to submit. grade, "
+    "which costs the student money, has the portal grade it from the terminal. They save time and are not required. "
     "RUBRIC.md in the lab's folder has the rubric, for an assistant that reads "
     "the student's files."
 )
@@ -427,7 +428,8 @@ HOW_TO_USE_COMMANDS = (
     "Run these in the student's own repository, with the course repository "
     "cloned beside it. start copies the lab's starting files and its rubric, "
     "and never overwrites the student's work. check, after they commit and "
-    "push, says what is missing and prints the link to paste. They save time "
+    "push, says what is missing and prints the link to paste. grade, which "
+    "costs the student money, has the portal grade it from the terminal. They save time "
     "and are not required. RUBRIC.md in the lab's folder has the rubric, for "
     "an assistant that reads the student's files."
 )

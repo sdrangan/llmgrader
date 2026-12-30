@@ -1,8 +1,9 @@
 # Plan: grade a lab or a project from the terminal
 
-**Status: proposed (2026-12-30). Nothing is built.** Sundeep asked for a command that grades on the
-portal without copy and paste, with `--feedback feedback.html` and `--create_submission`. The decisions
-below are open. Projects were added the same day, at his request. It extends `lab_documents.md`,
+**Status: steps 1 and 2 are built (2026-12-30), in `llmgrader-lab` 0.6.0. Step 3 is not, and needs a plan of its
+own.** Sundeep agreed to decisions 1 and 2 that day. Not done yet: a blind run of the skill, a try with a real private
+repository, and a real grade from the terminal. Sundeep asked for a command that grades on the
+portal without copy and paste, with `--feedback feedback.html` and `--create_submission`. Projects were added the same day, at his request. It extends `lab_documents.md`,
 `lab_checks.md`, `file_submissions.md` and step 8 of `claude_provider.md`.
 
 ## The command
@@ -26,6 +27,7 @@ llmgrader_lab grade labs/kde --create_submission    # and submission.zip, for Gr
 | `--upload` | As for `check`: send the files, where the lab also takes a GitHub link |
 | `--regrade` | Grade again even if nothing changed |
 | `--yes` | Do not ask before a paid grade |
+| `--dry-run` | The free checks, and what would be graded. For the skill |
 | `--question URL` | A project: the question's address on the portal. See "Projects" |
 | `--message TEXT` | A project: text to send with the link |
 
@@ -115,7 +117,7 @@ A part's id is the slug of its question's qtag, which matches the two. A lab pub
 ## `--feedback`
 
 One HTML file, which opens without the portal: for each question the score, the feedback, the full
-explanation, the model, the time, and the files with their hashes. The model's text is escaped first
+explanation, the model, the time, and what was submitted: the link and commit, or the uploaded files. The model's text is escaped first
 and then formatted by a small converter, since it can quote anything in the student's files. The tool
 keeps having no dependencies.
 
@@ -198,16 +200,16 @@ is that a real fine-grained token works, which needs one try with a private repo
 ## The student's keys
 
 This holds for the API key and the GitHub token. Each goes to the portal, as it does from the browser. But here a file, `lab.json`, or a pasted
-`--question` says where the portal is. So the tool sends it only over HTTPS (or to this computer), names the host, and asks the
-first time it meets one. It is never printed or saved, follows no redirect, and each provider's key is
+`--question` says where the portal is. So the tool sends it only over HTTPS (or to this computer), names the host each time, and
+asks before it sends anything paid. With `--yes` nobody is asked, so the skill has the agent read the host in a dry run. It is never printed or saved, follows no redirect, and each provider's key is
 sent only for that provider's models.
 
 ## Decisions
 
 | | Question | Recommended |
 |---|---|---|
-| 1 | A unit with required questions outside the lab: refuse to make the zip, or make it with zeros? | **Refuse**, and say to use the portal. A course that wants the zip gives a lab its own unit |
-| 2 | Are grades in a plain file on the student's disk acceptable? | **Yes, for now.** They are already in the browser's storage, and `/api/sign` signs whatever it is sent, so a signature does not prove a score today either. This does make editing one easier. Closing the gap means the portal signs each grade as it gives it, a separate change that covers the page too |
+| 1 (agreed) | A unit with required questions outside the lab: refuse to make the zip, or make it with zeros? | **Refuse**, and say to use the portal. A course that wants the zip gives a lab its own unit |
+| 2 (agreed) | Are grades in a plain file on the student's disk acceptable? | **Yes, for now.** They are already in the browser's storage, and `/api/sign` signs whatever it is sent, so a signature does not prove a score today either. This does make editing one easier. Closing the gap means the portal signs each grade as it gives it, a separate change that covers the page too |
 | 3 | Private repositories and Claude for projects: have the portal read the repository, in place of web search? | **Yes, as step 3**, with a plan of its own. Steps 1 and 2 do not wait for it |
 
 ## Known limits
@@ -222,7 +224,6 @@ sent only for that provider's models.
 |---|---|
 | 1 | `grade` for labs, private ones included, and for projects by link; progress and thinking; saved grades; `--feedback` |
 | 2 | `--create_submission`, the skill, the student docs page, `RUBRIC.md` and `get_question` commands |
-
 | 3 | The portal reads a project's repository: Claude, private repositories, plots, one fixed commit. A portal change, with some paid trials |
 
 Students need this only weeks from now, so the order is free. Steps 1 and 2 ship as one version of `llmgrader-lab`: without the zip, a student would have to pay again on the

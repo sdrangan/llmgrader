@@ -671,6 +671,15 @@ question in IndexedDB, with the answer that names its hashes; `dashboard.js` add
 **A file list with `web_search`** is a warning in `unit_problems`, so that a portal loads the unit, and an
 error in `authoring_check`.
 
+**Grading from the terminal** (`plans/lab_grade_cli.md`, `docs/student/terminal.md`). `llmgrader_lab grade` in the tool
+is a client of the page's own routes: `portal.py` makes the requests, `grade.py` decides what is graded, `grades.py`
+keeps grades in `.llmgrader/` and writes the zip (a third writer of `results.json`, held to `dashboard.js` and
+`gradetests` by `tests/services/test_lab_grade_cli.py`), and `feedback.py` prints them. Students keep old versions of
+the tool, so those routes must stay compatible. Keys and the GitHub token come from the environment, never an option,
+and are in no output or file; no redirect is followed. Nothing is paid for twice: a grade is kept with a hash of what
+was graded, and a job's id as soon as it starts. Model text is escaped before it is formatted. The students' skill,
+`skills/llmgrader-submit`, ships in the tool, and `start` copies it into their repository.
+
 **Parts and checks** (`plans/lab_checks.md`) are in the tool: `runner.py` runs the author's
 checks and the student's code in one new process, and imports nothing but the standard library,
 before the lab's folder is on the path; `parts.py` saves the outcome in `results/` and copies it

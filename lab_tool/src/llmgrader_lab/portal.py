@@ -1,0 +1,189 @@
+"""The course portal, as the student's browser talks to it: the same requests, and no others.
+
+It uses only the standard library. Every request is short, since the portal answers one at a time: a grade
+is started, and then asked about until it is done.
+"""
+from __future__ import annotations
+
+import http.client
+import http.cookiejar
+import json
+import secrets
+import ssl
+import sys
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import quote, unquote, urlsplit
+
+from . import __version__
+
+#: What the portal puts in a grade when no API key could be used.
+NO_KEY = "__START_API_KEY_WALKTHROUGH__"
+LOCAL = ("localhost", "127.0.0.1", "::1")
+TIMEOUT = 60        # seconds for one answer. The portal can be starting up
+
+
+class PortalError(Exception):
+    """The portal could not be used. The message is for the student."""
+
+    def __init__(self, message: str, status: int = 0, body: dict | None = None):
+        super().__init__(message)
+        self.status = status            # of HTTP, or 0 if there was no answer
+        self.body = body or {}
+
+
+@dataclass(frozen=True)
+class Address:
+    """A question's address on a portal: https://<host>/c/<course>/q/<unit>/<question>."""
+    base: str
+    course: str
+    unit: str
+    question: str
+
+    @property
+    def host(self) -> str:
+        return urlsplit(self.base).netloc
+
+    @property
+    def course_url(self) -> str:
+        return f"{self.base}/c/{quote(self.course, safe='')}"
+
+
+def parse_address(url: str) -> Address:
+    try:
+        parts = urlsplit(url.strip())
+        host, _ = parts.hostname, parts.port
+    except ValueError:
+        parts, host = urlsplit(""), None
+    head, _, rest = parts.path.partition("/c/")
+    names = [unquote(p) for p in rest.strip("/").split("/")]
+    if not host or parts.username or len(names) != 4 or names[1] != "q" or not all(names):
+        raise PortalError(f"'{url}' is not the address of a question on the portal. It looks like "
+                          "https://<portal>/c/<course>/q/<unit>/<question>. Open the question there, and copy its link")
+    if parts.scheme != "https" and not (parts.scheme == "http" and host in LOCAL):
+        raise PortalError(f"The portal's address starts with {parts.scheme}://, and your API key is only sent over https://")
+    return Address(f"{parts.scheme}://{parts.netloc}{head}", names[0], names[2], names[3])
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect could take a key to another host."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class Portal:
+    """One course on a portal. *hidden* are the keys and tokens that must never be printed or saved."""
+
+    def __init__(self, address: Address, hidden: tuple[str, ...] = ()):
+        self.address = address
+        self.hidden = tuple(h for h in hidden if h)
+        # The portal knows a session by its cookie, and shows Claude's thinking only to the one that asked.
+        self.opener = urllib.request.build_opener(
+            _NoRedirect, urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def clean(self, value: Any) -> Any:
+        """*value* without any key, in case an answer repeats one."""
+        if isinstance(value, str):
+            for h in self.hidden:
+                value = value.replace(h, "[hidden]")
+            return value.encode("utf-8", "replace").decode("utf-8")     # half of an emoji cannot be saved
+        if isinstance(value, dict):
+            return {k: self.clean(v) for k, v in value.items()}
+        return [self.clean(v) for v in value] if isinstance(value, list) else value
+
+    def request(self, url: str, body: bytes | None = None, content_type: str = "application/json") -> dict:
+        host = self.address.host
+        request = urllib.request.Request(url, data=body, headers={
+            "User-Agent": f"llmgrader-lab/{__version__}", "Accept": "application/json",
+            **({"Content-Type": content_type} if body is not None else {})})
+        try:
+            with self.opener.open(request, timeout=TIMEOUT) as answer:
+                status, raw = answer.status, answer.read()
+        except urllib.error.HTTPError as e:
+            with e:
+                status = e.code
+                try:
+                    raw = e.read()
+                except (OSError, http.client.HTTPException):
+                    raw = b""
+        except (OSError, http.client.HTTPException) as e:
+            reason = getattr(e, "reason", e)
+            hint = ""
+            if isinstance(reason, ssl.SSLCertVerificationError) and sys.platform == "darwin":
+                hint = ". On a Mac, open Applications > Python 3.x, and run 'Install Certificates.command' once"
+            raise PortalError(self.clean(f"Could not reach {host}: {reason or type(e).__name__}{hint}")) from None
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            data = self.clean(data)
+        if status >= 300:
+            says = data.get("error") if isinstance(data, dict) else None
+            raise PortalError(str(says or f"{host} answered {status}"), status, data if isinstance(data, dict) else None)
+        if not isinstance(data, dict):
+            raise PortalError(f"{host} did not answer as an LLM Grader portal does", status)
+        return data
+
+    def course_url(self, *path: str) -> str:
+        return "/".join([self.address.course_url, *(quote(p, safe="") for p in path)])
+
+    def question(self) -> tuple[str, str]:
+        """``(unit's name, qtag)`` of the address."""
+        try:
+            d = self.request(self.course_url("api", "question", self.address.unit, self.address.question))
+            return str(d["unit"]), str(d["qtag"])
+        except KeyError:
+            raise PortalError(f"{self.address.host} is an older portal, which this command cannot use") from None
+
+    def unit(self, name: str) -> dict:
+        """The unit as the page gets it: its questions under ``items``, by qtag."""
+        d = self.request(self.course_url("unit", name))
+        if not isinstance(d.get("items"), dict):
+            raise PortalError(f"{self.address.host} sent no questions for {name}")
+        return d
+
+    def models(self) -> dict:
+        return self.request(f"{self.address.base}/api/models")
+
+    def start(self, fields: dict, files: dict[str, bytes] | None = None) -> str:
+        """Start a grade, and return the job's id. With *files*, ``{path: bytes}``, they are uploaded."""
+        if files is None:
+            body, kind = json.dumps(fields).encode(), "application/json"
+        else:
+            body, kind = form({**fields, "paths": list(files)}, list(files.values()))
+        for again in (False, True):
+            try:
+                return str(self.request(self.course_url("grade", "jobs"), body, kind)["job_id"])
+            except PortalError as e:
+                job = e.body
+                if e.status == 409 and all(job.get(k) == fields[k] for k in ("unit", "qtag", "part_label")):
+                    return str(job["job_id"])
+                # The answer was lost, and the job may have started. Asking once more in the same session
+                # gets that job, and not a second one.
+                if e.status or again:
+                    raise
+            except KeyError:
+                raise PortalError(f"{self.address.host} did not say which job it started") from None
+        raise AssertionError
+
+    def job(self, job_id: str) -> dict:
+        return self.request(self.course_url("grade", "jobs", job_id))
+
+    def sign(self, unit: str, results: str) -> str:
+        return str(self.request(self.course_url("api", "sign", unit),
+                                json.dumps({"results_json": results}).encode())["signature"])
+
+
+def form(fields: dict, files: list[bytes]) -> tuple[bytes, str]:
+    """A form as the page sends an upload: the fields as JSON in ``payload``, then each file."""
+    edge = secrets.token_hex(24)
+    out = [f'--{edge}\r\nContent-Disposition: form-data; name="payload"\r\n\r\n'.encode(),
+           json.dumps(fields).encode(), b"\r\n"]
+    for data in files:
+        out += [f'--{edge}\r\nContent-Disposition: form-data; name="file"; filename="file"\r\n'
+                "Content-Type: application/octet-stream\r\n\r\n".encode(), data, b"\r\n"]
+    return b"".join([*out, f"--{edge}--\r\n".encode()]), f"multipart/form-data; boundary={edge}"

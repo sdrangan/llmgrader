@@ -2,7 +2,8 @@
 
 For students in a course that grades labs with
 [LLM Grader](https://github.com/sdrangan/llmgrader). It copies a lab's starting files into
-your repository, runs the lab's own checks on your code, and tells you whether your work is ready to submit.
+your repository, runs the lab's own checks on your code, tells you whether your work is ready to submit, and has
+the course's portal grade it.
 
 It needs Python 3.10 or later, and [Git](https://git-scm.com/) for a lab that you submit from GitHub. Your course may install it for you.
 
@@ -68,6 +69,23 @@ again. You can submit a run in which some checks failed.
 
 You can check part 1 before you write part 2. If your code stops at a part that is not finished, the checks use
 what it had done by then.
+
+## Have it graded
+
+```bash
+llmgrader_lab grade labs/kde --feedback feedback.html
+llmgrader_lab grade labs/kde --create_submission
+```
+
+This checks your work, has the course's portal grade it, and prints the feedback. The second line also writes
+`submission.zip`, to upload to Gradescope. Grading uses your own API key, from `OPENAI_API_KEY` or
+`ANTHROPIC_API_KEY`. The command asks first, and does not grade work again that has not changed.
+
+For a project, run it in your repository with `--question` and the question's address on the portal.
+
+`start` also adds a skill to your repository for AI agents such as Claude Code, so that you can say "Submit this for
+grading and give me the feedback." For a project, `llmgrader_lab agent_setup` adds it. See
+[Grading from the Terminal](https://sdrangan.github.io/llmgrader/docs/student/terminal.html).
 
 If `llmgrader_lab` is not found, use `python -m llmgrader_lab`. A longer guide is
 [Doing a Lab](https://sdrangan.github.io/llmgrader/docs/student/lab.html).

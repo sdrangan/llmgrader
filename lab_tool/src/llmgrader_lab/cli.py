@@ -1,4 +1,4 @@
-"""llmgrader_lab start | check | copy_results"""
+"""llmgrader_lab start | check | copy_results | grade | agent_setup"""
 from __future__ import annotations
 
 import argparse
@@ -9,14 +9,15 @@ import sys
 import unicodedata
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__, parts, rules
+from . import __version__, parts, rules, skill
 from .rules import FINAL, LAB_FILE, RESULTS, Lab, Part, RuleError
 
 #: Written by the instructor, so `start` refreshes them. All else is the student's.
 OWNED = (LAB_FILE, "RUBRIC.md")
-SKIP = {RESULTS, "__pycache__", ".ipynb_checkpoints", ".git", ".DS_Store"}
+SKIP = {RESULTS, "__pycache__", ".ipynb_checkpoints", ".git", ".DS_Store", ".llmgrader", ".claude"}
 
 
 #: What a private repository needs on the portal.
@@ -127,6 +128,8 @@ def start(source: Path, dest: Path | None) -> int:
         print("\nAlready there, and left alone:")
         for k in kept:
             print(f"  {k}")
+    print()
+    add_skill(here or dest)
     if here is None and not lab.uploads:
         print("\nNote: this folder is not in a git repository yet. It has to be in one, on GitHub, to submit.")
     if any(runs(p) for p in lab.parts):
@@ -134,6 +137,32 @@ def start(source: Path, dest: Path | None) -> int:
     else:
         print(f"\nWhen you are done, {'commit, push, and run' if by_git(dest, lab) else 'run'}:\n"
               f"  llmgrader_lab check {shown(dest)}")
+    return 0
+
+
+def add_skill(root: Path) -> None:
+    """Copy the skill for the student's AI agent. A lab can be done without it, so nothing here stops one."""
+    try:
+        path, state = skill.install(root)
+    except OSError as e:
+        print(f"The skill for your AI agent could not be copied: {e}")
+        return
+    print({"new": f"Added a skill for your AI agent, in {shown(path)}. You can ask it: \"Submit this for grading and give "
+                  "me the feedback.\"",
+           "updated": f"Updated the skill for your AI agent, in {shown(path)}",
+           "same": f"The skill for your AI agent is up to date, in {shown(path)}",
+           "edited": f"Left alone, since it was edited: {shown(path)}. To get the new one, delete it and run this again"}[state])
+
+
+def agent_setup(folder: Path) -> int:
+    folder = folder.expanduser().resolve()
+    if not folder.is_dir():
+        raise Stop(f"{folder} is not a folder")
+    try:
+        root = top(folder)
+    except Stop:
+        root = None         # no Git, and no need of it
+    add_skill(root or folder)
     return 0
 
 
@@ -426,9 +455,18 @@ def check_results(folder: Path, lab: Lab, number: int, part: Part, label: str = 
     return True, f"{label}{FINAL} is up to date, with {passed} of {len(results.results)} checks passed"
 
 
-def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], whole: bool,
-                     label: str = "", upload: bool = False) -> int:
-    """Look at the files, and at git unless they are uploaded, and run nothing."""
+@dataclass
+class Ready:
+    """What stands in the way of submitting, and how it would be submitted."""
+    bad: int                # things to fix
+    sure: bool              # False if something could not be checked
+    upload: bool
+    link: str | None
+
+
+def look(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], whole: bool,
+         label: str = "", upload: bool = False) -> Ready:
+    """Look at the files, and at git unless they are uploaded. Print what was found, and run nothing."""
     if label:
         chosen = [(n, p.only(label)) for n, p in chosen]
     wanted = lab.files if whole else chosen[0][1].files
@@ -445,26 +483,32 @@ def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], who
             show(rows)
     if any(not ok and FINAL in msg for ok, msg in files):
         print(f"\nThe files in {FINAL} are copied there by: llmgrader_lab copy_results {shown(folder)}")
-
     rows = [ok for ok, _ in (*files, *results, *repo)]
-    bad = rows.count(False)
-    if bad:
-        print(f"\n{bad} thing{'s' * (bad > 1)} to fix. Then run this again.")
+    return Ready(rows.count(False), None not in rows, upload, link)
+
+
+def check_submission(folder: Path, lab: Lab, chosen: list[tuple[int, Part]], whole: bool,
+                     label: str = "", upload: bool = False) -> int:
+    ready = look(folder, lab, chosen, whole, label, upload)
+    if ready.bad:
+        print(f"\n{ready.bad} thing{'s' * (ready.bad > 1)} to fix. Then run this again.")
         return 1
-    print("\nReady to submit." if None not in rows else "\nNothing to fix, but not everything could be checked.")
-    if upload:
+    print("\nReady to submit." if ready.sure else "\nNothing to fix, but not everything could be checked.")
+    if ready.upload:
         folders, zips = (s in lab.sources for s in rules.UPLOADS)
         print(f"On the portal, {'choose this folder' if folders else 'choose a zip of this folder'}:\n\n  {folder}\n")
         if folders and zips:
             print("You can also make a zip of it, and choose that.")
         print("The portal takes only the files that it needs. After any change, choose it again there.")
     else:
-        print(f"Paste this link into the portal:\n\n  {link}\n")
+        print(f"Paste this link into the portal:\n\n  {ready.link}\n")
     if len(lab.parts) == 1 and lab.parts[0].labels:
         print(f"There, choose Part = {label} for feedback on this part, or All for the final grade." if label
               else "There, choose Part = All for the final grade.")
     if lab.portal_url:
-        print(f"The portal: {lab.portal_url}")
+        part = (f'"{label}"' if " " in label else label) or (chosen[0][0] if not whole and len(lab.parts) > 1 else "")
+        print(f"The portal: {lab.portal_url}\nOr have it graded from here: llmgrader_lab grade {shown(folder)}"
+              + (f" --part {part}" if part else "") + (" --upload" if upload else ""))
     print("This checks that the files are there. It does not check that the answers are right.")
     return 0
 
@@ -526,6 +570,26 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("copy_results", help=f"copy your last results to {FINAL}, to be submitted")
     p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="your lab's folder (default: this one)")
     p.add_argument("--part", help="one part of the lab, by its number or name (default: all)")
+    p = sub.add_parser("grade", help="have the course portal grade your work, and show its feedback",
+                       description="Checks that your work is ready, has the course portal grade it, and shows the "
+                       "feedback. Grading uses your API key, from OPENAI_API_KEY or ANTHROPIC_API_KEY. Work that has "
+                       "not changed since its last grade is not graded again.")
+    p.add_argument("folder", type=Path, nargs="?", help="your lab's folder, or your project's (default: this one)")
+    p.add_argument("--question", metavar="URL", help="for a project: the question's address on the portal. Your "
+                   "repository's link is sent as the answer")
+    p.add_argument("--message", default="", help="for a project: text to send with the link")
+    p.add_argument("--part", help="one part, by its number or name (default: all)")
+    p.add_argument("--model", help="simple, standard or complex, or a model's id (default: the question's own)")
+    p.add_argument("--timeout", type=float, help="seconds that one grade may take (default: 120, or 300 for a project)")
+    p.add_argument("--feedback", type=Path, metavar="FILE", help="also write the feedback as a page, such as feedback.html")
+    p.add_argument("--create_submission", "--create-submission", type=Path, nargs="?", metavar="FILE",
+                   const=Path("submission.zip"), help="also write the zip to upload to Gradescope (default: submission.zip)")
+    p.add_argument("--upload", action="store_true", help="for a lab that takes uploads: send the files, and not a link")
+    p.add_argument("--regrade", action="store_true", help="grade again, and pay again, even if nothing changed")
+    p.add_argument("--dry-run", action="store_true", help="say what would be graded, with which model, and stop")
+    p.add_argument("--yes", action="store_true", help="do not ask before a paid grade")
+    p = sub.add_parser("agent_setup", help="copy the skill for your AI agent into this repository")
+    p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="a folder of your repository (default: this one)")
     a = ap.parse_args(argv)
     # A Windows terminal may not have every letter of a title or a file's name.
     for stream in (sys.stdout, sys.stderr):
@@ -536,6 +600,11 @@ def main(argv: list[str] | None = None) -> int:
             return start(a.lab, a.folder)
         if a.command == "copy_results":
             return copy_results(a.folder, a.part)
+        if a.command == "agent_setup":
+            return agent_setup(a.folder)
+        if a.command == "grade":
+            from . import grade         # here, since it uses this module
+            return grade.main(a)
         return check(a.folder, a.part, a.submit, a.upload)
     except (Stop, RuleError) as e:
         print(e, file=sys.stderr)
