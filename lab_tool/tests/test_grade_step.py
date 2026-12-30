@@ -1,4 +1,5 @@
 """A grade step of a lab in steps (plans/lab_steps.md), as a student runs it: python lab_build.py --grade <step>."""
+import io
 import os
 import subprocess
 import sys
@@ -36,8 +37,10 @@ def lab(loose, capsys):
 
 
 def run(d, *options, **how):
+    # A process of its own has none of conftest's changes. So it must not reach GitHub, where stu/works does not exist.
+    offline = {"HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9"}
     return subprocess.run([sys.executable, "lab_build.py", *options], cwd=d, stdin=subprocess.DEVNULL,
-                          capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"}, **how)
+                          capture_output=True, text=True, encoding="utf-8", env={**os.environ, **offline, "PYTHONIOENCODING": "utf-8"}, **how)
 
 
 def test_a_grade_is_only_given_when_it_is_asked_for(lab, fake):
@@ -101,6 +104,14 @@ def test_it_asks_before_a_payment(lab, fake):
     assert "Traceback" not in run(lab, "--grade", "grade_points", "--debug").stderr
 
 
+def test_an_input_that_only_looks_like_a_terminal(monkeypatch):
+    """As NUL does on Windows."""
+    monkeypatch.setattr("sys.stdin", type("Nul", (io.StringIO,), {"isatty": lambda self: True})(""))
+    with pytest.raises(grade.Stop, match="Nothing was graded. To go on without being asked, add --yes"):
+        grade.agreed(1)
+    assert grade.lower_is_wanted("Points", {"points": 2, "max_points": 2}, {"points": 1, "max_points": 2}) is False
+
+
 def test_work_that_fails_a_check_can_be_graded(lab, fake):
     put(lab, points=POINTS.replace("[1, 2, 3, 4, helper.LAST]", "[1, 2]"))
     done = run(lab, "--grade", "grade_points", "--yes")
@@ -118,7 +129,9 @@ def test_a_lab_on_github_has_to_be_pushed_first(world, fake, capsys):
     put(d, points=POINTS.replace("os.urandom(8)", "bytes(8)"))
     run(d, "--grade", "grade_points", "--yes")
     push(d)
-    assert run(d, "--grade", "grade_points", "--yes").returncode == 0 and len(fake.started) == 1
+    done = run(d, "--grade", "grade_points", "--yes")
+    assert done.returncode == 0 and len(fake.started) == 1
+    assert "Could not tell whether the repository is public" in done.stdout
 
 
 @pytest.mark.parametrize("change, why", [

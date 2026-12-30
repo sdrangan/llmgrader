@@ -1,6 +1,7 @@
 """The portal with a lab in steps (plans/lab_steps.md). The results come from the student's tool itself."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -289,7 +290,9 @@ def test_from_the_published_lab_to_a_grade(mine, client, model, capsys):  # noqa
 
 def test_a_grade_step_against_the_real_portal(mine, client, model):  # noqa: F811
     def run(*options):
-        return subprocess.run([sys.executable, "lab_build.py", *options], cwd=mine, stdin=subprocess.DEVNULL,
+        # CI does not install the tool for these tests.
+        env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "lab_tool/src")}
+        return subprocess.run([sys.executable, "lab_build.py", *options], cwd=mine, stdin=subprocess.DEVNULL, env=env,
                               capture_output=True, text=True, encoding="utf-8")
 
     done = run()

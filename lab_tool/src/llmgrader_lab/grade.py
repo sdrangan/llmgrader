@@ -257,11 +257,23 @@ def same(saved: dict, ready: Ready) -> bool:
     return saved.get("mark") == ready.mark and not ready.mark.startswith(UNKNOWN)
 
 
-def agreed(paid: int) -> bool:
+def asked(question: str) -> bool | None:
+    """The answer, or None if nobody can give one. On Windows, an input from nowhere (NUL) says that it is a terminal."""
     if not sys.stdin.isatty():
-        raise Stop("Nothing was graded. To go on without being asked, add --yes")
+        return None
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        print()
+        return None
+
+
+def agreed(paid: int) -> bool:
     what = f"{paid} paid grade{'s' * (paid > 1)}. " if paid else ""
-    return input(f"{what}Go on? [y/N] ").strip().lower() in ("y", "yes")
+    answer = asked(f"{what}Go on?")
+    if answer is None:
+        raise Stop("Nothing was graded. To go on without being asked, add --yes")
+    return answer
 
 
 def points(grade: dict) -> str:
@@ -438,9 +450,7 @@ def copy_grades(names: list[str], yes: bool) -> int:
 
 
 def lower_is_wanted(title: str, old: dict, new: dict) -> bool:
-    if not sys.stdin.isatty():
-        return False
-    return input(f"  {title}: replace {points(old)} with {points(new)}? [y/N] ").strip().lower() in ("y", "yes")
+    return bool(asked(f"  {title}: replace {points(old)} with {points(new)}?"))
 
 
 def copy_files(grades: Grades, final: Grades, grade: dict) -> bool:
