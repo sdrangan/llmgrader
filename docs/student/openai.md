@@ -1,53 +1,50 @@
 ---
-title: API Keys and Models
+title: Get an API Key
 parent: Student Guide
-nav_order: 2
+nav_order: 1
 has_children: false
 ---
 
-# API Keys and Models
+# Get an API Key
 
-The grader runs on AI models from two companies: OpenAI's GPT models and
-Anthropic's Claude models. You need a key from **one** of them. If you add
-both, you can choose between them.
+The grader runs on AI models from two companies: OpenAI's GPT models and Anthropic's Claude models. You need a key from **one** of
+them, for official grades in any way of working. A [chat](./mcp.md) about the course needs none.
 
-## OpenAI key
+It costs little: **a routine question is a small fraction of a cent** with OpenAI's default model. See [what it costs](#what-this-costs-you).
 
-* Go to the [API keys page](https://platform.openai.com/account/api-keys) of
-  OpenAI's platform. **Log in**, or create an account.
-* Create a key and copy it. It starts with `sk-`.
-* In the grader, open **File → Preferences**, paste the key in the **OpenAI API
-  Key** box and click **Save**.
+## 1. Make a key
 
-## Claude key
+**From OpenAI:** open the [API keys page](https://platform.openai.com/account/api-keys), and log in or create an account. Create a key, and copy it. It
+starts with `sk-`.
 
-* Go to the [Claude Console](https://platform.claude.com/). **Log in**, or
-  create an account.
-* Open **API keys**, create a key and copy it. It starts with `sk-ant-`.
-* In the grader, open **File → Preferences**, paste the key in the **Claude API
-  Key** box and click **Save**.
+**From Anthropic:** open the [Claude Console](https://platform.claude.com/), and log in or create an account. Open **API keys**, create a key, and copy it. It
+starts with `sk-ant-`. Grading uses API credits in the Console, not a claude.ai subscription.
 
-Grading uses API credits in the Console, not a claude.ai subscription.
+## 2. Save it where you work
 
-**Important notes**
-- Your key is never stored on the server. It stays in your browser (in local
-  storage) and is sent only with your grading requests, so the model can run.
-  The server does not save, log, or retain it.
-- Costs are typically low. You can follow what you spend on your OpenAI
-  dashboard or in the Claude Console.
-- Your answers go to the company whose model grades them. See
-  [Data Privacy](../overview/dataprivacy.md).
+| You work | Where to save it |
+|---|---|
+| On the portal | **File → Preferences**. Paste it in the box for that company, and press **Save** |
+| In your repo, by hand | Run `llmgrader_work set_key`. See [Set Up Your Repository](./repo.md#4-save-your-api-key) |
+| With an agent, on your computer | Ask it to run `set_key`, and paste the key in the window that opens |
+| With an agent, in the cloud | In the settings of your cloud environment. See [In the cloud](./claude.md#in-the-cloud) |
+
+Save it in each place that you use. If you save a key from both companies, you can choose between their models.
+
+{: .warning }
+**A key is like a password for your money.** Never paste it into a chat, and never put it in a file of your repository.
+
+**Where it goes:** the key is sent with your own grading requests to the course portal, which uses it to call the model. The portal does not save or log it.
+Your answers go to the company whose model grades them. See [Data Privacy](../overview/dataprivacy.md).
 
 ## Which model to use?
 
-To the right of the **Grade** button, a **gear box** opens a preferences dialog
-where you can pick the model. Most of the time you should not have to: your
-instructor can pin the right model to each question, and the dialog is there
-for the exceptions.
+Usually you don't choose: your instructor sets how hard each question is, and you get a model of the company that you have a key for.
 
-**Default models from** in the same dialog sets whose models your questions
-start with. If you have only a Claude key, it is Claude. If your instructor
-chose one particular model for a question, you get that model.
+To choose one yourself:
+
+- **On the portal,** press the **gear** to the right of **Grade**. **Default models from** in the same dialog sets whose models your questions start with.
+- **In your repo,** add `--model standard` to `grade`, or name a model. See [the options](./local.md#have-it-graded).
 
 ### OpenAI models
 
@@ -112,6 +109,4 @@ you would have to grade several thousand questions to spend a dollar. A project
 outline on Sol with a web search is the expensive case at roughly **2 cents per
 grading**, because the search results are billed as input.
 
-Your key is never stored on the server: it stays in your browser and is sent
-with the grading request only. Monitor spend on your OpenAI dashboard
-or in the Claude Console.
+You can follow what you spend on your OpenAI dashboard or in the Claude Console.

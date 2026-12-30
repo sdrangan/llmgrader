@@ -1,69 +1,95 @@
 ---
-title: Doing a Unit with Claude
+title: Do a Unit with an Agent
 parent: Student Guide
-nav_order: 3.9
+nav_order: 3
 has_children: false
 ---
 
-# Doing a Unit with Claude
+# Do a Unit with an Agent
 
-If your course has a **starter repository**, you can do a whole unit by talking to Claude Code: start it, write your answers, have
-them graded by the course portal, and make the file for Gradescope. Your answers and grades are ordinary files that you keep.
+With an agent such as Claude Code, you do a whole unit by asking: start it, answer the questions, have them graded, and make the file for
+Gradescope. Your answers and grades are ordinary files in your repo. You can open and edit them yourself, or go on
+[by hand](./local.md) at any time.
 
-| Where | Official grades | What you need |
-|---|---|---|
-| Claude Code on your computer, in a repository or in a plain folder | Yes | Python 3.10 or later, and your own API key |
-| [Claude Code in the cloud](#in-the-cloud) | Yes | A GitHub account, and your own API key |
-| A Claude chat | No, only help and practice estimates | The [course connector](./mcp.md) |
+This page uses Claude Code. Other agents that can run commands can do the same, if they read the skill in `.claude/skills/`.
 
-**Follow your course's rules on using AI.**
+## Before you start
 
-## Once: make your own copy
+1. [Make your own private repo](./repo.md#1-make-your-own-repo).
+2. [Get an API key](./openai.md). The agent does not grade your work: the course portal does, with your key.
+3. Open your repo in [Claude Code](https://claude.com/claude-code):
+   * **On your computer:** clone your repo, and open its folder.
+   * **In the cloud:** open [claude.ai/code](https://claude.ai/code), and choose your repo. Nothing has to be installed. See
+     [In the cloud](#in-the-cloud).
 
-Your course's website has the address of the starter.
+## A whole unit
 
-1. Open it on GitHub, and select **Use this template → Create a new repository**.
-2. Choose **Private**, and create it. Your answers will be in it.
+This is a shortened example. Yours will read differently.
 
-{: .warning }
-**Don't fork it.** A fork of a public repository can't be private, so your classmates could read your answers.
+**Start the unit**
 
-If you prefer a terminal, make an empty private repository on GitHub first, and then:
+> **You:** I would like to start the unit 1 problems.
+>
+> **Claude:** I installed the course tool, and got a copy of the class repo. Unit 1 is in `units/one/problems`. Two questions are required: Derivative and Chain
+> rule. Shall we start with Derivative?
 
-```bash
-git clone https://github.com/<course>/<starter>.git mycourse-work
-cd mycourse-work
-git remote set-url origin https://github.com/<you>/mycourse-work.git
-git push -u origin main
-```
+> **You:** Yes, show me the question.
+>
+> **Claude:** Let z = x y². Find ∂z/∂x and ∂z/∂y, and say in a sentence how you got each.
 
-**Without a GitHub account,** select **Code → Download ZIP**, and unpack it. Typed answers work in the same way there.
+**Answer it**
 
-## Do a unit
+> **You:** I'm stuck. How do I start?
+>
+> **Claude:** For ∂z/∂x, treat y as if it were a number, such as 3. Then z is 9x. What is its derivative? The other one works in the same way.
 
-Open your copy in Claude Code, and say what you want:
+> **You:** My answer is: ∂z/∂x = y², since y is constant, and ∂z/∂y = 2y, since x is constant. Add it.
+>
+> **Claude:** I added it to `derivative.md`, in your words.
 
-| You say | What happens |
-|---|---|
-| "I would like to start the unit 1 problems." | Claude installs the tool, gets the course repository, and makes the unit's folder |
-| "Which is the first required problem?" | It shows you the question |
-| "I'm stuck. How do I start?" | It helps you |
-| "My answer is ... Add it." | It goes in the question's file. You can also write it there yourself |
-| "Before we grade it, what do you think?" | Claude's own view. It is free, and not a grade |
-| "OK, grade it." | The course portal grades it, and you see the score and the feedback |
-| "Keep that grade." | It is copied to `grades_final/`. Only those grades count |
-| "Make the submission." | It makes `grades_final/submission.zip` |
+You can also write in the file yourself, and add images. See [Write your answers](./local.md#write-your-answers).
 
-**Then upload the zip to Gradescope yourself.** Until then, nothing is handed in.
+**Ask what it thinks**
 
-Each grade is paid for with your own API key, and Claude grades only when you ask. The files, the grades and the commands are explained in
-[Answering in Your Own Editor](./local.md).
+> **You:** Before we grade it, what do you think?
+>
+> **Claude:** This is my view, and not a grade. The first one looks right. Look at the second again: where did the x go?
+
+**Have it graded**
+
+> **You:** Let's see what the grader says. Grade it.
+>
+> **Claude:** The portal gave 2 of 4 points. The derivative in x is right. In the derivative in y, the constant factor x is missing.
+
+> **You:** It should be 2xy. Fix that, and grade it again.
+>
+> **Claude:** 4 of 4 points. Shall I keep this grade as the one that counts?
+
+> **You:** Yes.
+>
+> **Claude:** It is in `grades_final/`. Shall I commit and push?
+
+**Hand it in**
+
+> **You:** We did all the required questions. Make the submission.
+>
+> **Claude:** Both required questions have full points. The file is `units/one/problems/grades_final/submission.zip`. Nothing is handed in until you
+> upload it to Gradescope.
+
+Then [upload the file](./dashboard.md#upload-the-file) yourself.
+
+## Good to know
+
+- **Each grade costs money,** paid with your key, and usually less than a cent. The agent grades only when you ask.
+- **What the agent thinks is not a grade.** Only the portal's score counts, and they can differ.
+- **The next grade replaces the last one,** so say when you want to keep one.
+- **It asks before it commits or pushes.**
+- **For a lab,** say "start lab 1". See [Do a Lab](./lab.md).
 
 ## Your API key
 
-**Never paste a key into the chat.** See [API Keys and Models](./openai.md) for how to get one.
-
-**On your computer,** ask Claude to run `set_key`. It opens a window where you paste the key, once for this computer.
+**Never paste a key into the chat.** On your computer, ask Claude to run `set_key`. It opens a window where you paste the key, once for this
+computer, and Claude doesn't see it.
 
 ### In the cloud
 
@@ -79,7 +105,7 @@ Claude can ask you for it with a form. If no form appears, add it yourself in th
 | Before the key | Nothing: no `Bearer` |
 
 - **Use an environment of your own.** Everyone who uses the same environment can spend the key.
-- **Commit and push your work,** after each answer and each grade that you keep. Claude offers to do it. What is not pushed is lost with the computer.
+- **Commit and push your work,** after each answer and each grade that you keep. What is not pushed is lost with the computer.
 
 ## If something goes wrong
 
@@ -88,4 +114,5 @@ Claude can ask you for it with a form. If no form appears, add it yourself in th
 | The portal can't be reached, in the cloud | Save the key as above, which also allows the portal. Then wait a minute |
 | "With no key of yours" | The key is not saved, or is for the other company. In the cloud, check the header's name |
 | The tool warns that your repository is public | On GitHub: **Settings → General → Change visibility** |
-| The unit is not found | Ask Claude to update its copy of the course repository |
+| The unit is not found | Ask Claude to update its copy of the class repo |
+| Claude doesn't know what to do with "start the unit" | Your repo has no skill yet. Say: "Install `llmgrader-lab`, and run `llmgrader_work agent_setup`" |

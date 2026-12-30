@@ -1,7 +1,7 @@
 ---
 title: Studying with Your Own AI
 parent: Student Guide
-nav_order: 6
+nav_order: 9
 has_children: false
 ---
 # Studying with Your Own AI (Course MCP)
@@ -23,6 +23,12 @@ not from whatever it remembers about the topic in general.
 
 ---
 
+{: .note }
+**This is for discussion, and gives no official grades.** Your assistant can estimate your score, with the portal's own instructions for the grader, but it can't have your answer
+graded or hand it in. For that, use [the portal, or your own repo](./index.md). Then come back here whenever you want to talk something through.
+
+---
+
 ## What is an MCP?
 
 The **Model Context Protocol (MCP)** is an open standard that lets an AI
@@ -37,8 +43,7 @@ A few things follow from that:
 - **The portal only answers lookups.** It hands your assistant course material;
   your assistant does the explaining.
 - **Nothing you do through the MCP is graded.** Graded work is still answered
-  and submitted through the portal, as described in
-  [How to Answer and Grade Questions](./grade.md).
+  and submitted in one of the [other ways](./index.md).
 
 ---
 

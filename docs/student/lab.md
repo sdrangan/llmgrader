@@ -1,18 +1,27 @@
 ---
-title: Doing a Lab
+title: Do a Lab
 parent: Student Guide
-nav_order: 4
+nav_order: 6
 has_children: false
 ---
 
-# Doing a Lab
+# Do a Lab
 
 A **lab** is work that you do on your own computer, and not in the portal's answer box. You
 write code, run it, and save plots and results in a folder. Then the grader reads that folder.
 
-**The lab's `RUBRIC.md` says where the files are read from.** This page follows a lab that is
-read from your GitHub repository. If yours can be uploaded, you need no Git or GitHub: work
-in any folder, and leave out the steps that commit and push.
+**The lab's `RUBRIC.md` says where the files are read from:**
+
+| It says | Where to work |
+|---|---|
+| Choose the folder, or a zip | In [your own private repo](./repo.md), as for the questions. The grader gets the files from your computer, so leave out the steps that push |
+| Paste the link to a **private** folder on GitHub | In your own private repo. The portal needs [a token](./private.md) |
+| Paste the link to the folder on GitHub, and nothing else | In a separate **public** repo, only for such labs. Keep your answers and grades out of it |
+
+This page follows a lab of the last kind, since it has the most steps.
+
+**With an agent,** say "start lab 1", "check it" and "grade it". It runs the commands on this page. See
+[Do a Unit with an Agent](./claude.md).
 
 <img src="../images/labs/lab_flow.svg" alt="Write code from the starting files, run llmgrader_work check, fix and repeat, then copy_results to keep a run. Push it to your public GitHub repository, paste the link into the portal and press Grade. Read the feedback, improve your work and push again" width="100%">
 
@@ -21,25 +30,16 @@ and the steps are the same.
 
 ## What you need
 
-- **[Git](https://git-scm.com/)** and a [GitHub](https://github.com/) account.
-- **A public repository of your own** for your work in the course, such as
-  `mycourse-works`. Some labs also take [a private one](./private.md).
-- **A copy of the course repository** next to it. Your instructor gives you its
-  address.
-- **The lab tool**, which needs Python 3.10 or later. Your course may already have
-  installed it with its other packages. See
-  [Answering in Your Own Editor](./local.md) for all that it does:
-
-  ```bash
-  pip install llmgrader-lab
-  ```
+Do [Set Up Your Repository](./repo.md) first. For the lab on this page, also make a **public** repository, such as `mycourse-labs`, and clone it
+beside the others.
 
 Your folders look like this:
 
 ```
 courses/
-  mycourse/            the course repository: read it, don't change it
-  mycourse-works/      yours
+  mycourse/            the class repo: read it, don't change it
+  mycourse-work/       yours, private: answers and grades
+  mycourse-labs/       yours, public: only for labs that need it
 ```
 
 {: .warning }
@@ -53,7 +53,7 @@ Get the newest course material, then run `start` in **your own** repository:
 ```bash
 cd mycourse
 git pull
-cd ../mycourse-works
+cd ../mycourse-labs
 llmgrader_work start ../mycourse/labs/kde
 ```
 
@@ -154,7 +154,7 @@ Points
   [ok]  Everything is committed
   [ok]  Everything is pushed
   [ok]  The repository is public
-  [ok]  The link that is sent: https://github.com/you/mycourse-works/tree/main/labs/kde
+  [ok]  The link that is sent: https://github.com/you/mycourse-labs/tree/main/labs/kde
 ```
 
 **After any change to your code, run `check` and `copy_results` again.** The portal can tell
@@ -169,8 +169,9 @@ llmgrader_work grade labs/kde points
 ```
 
 This asks first, since each grade is paid with your API key. Then it prints the feedback. When all of the
-questions are graded, `llmgrader_work copy_grades labs/kde` keeps the grades, and `llmgrader_work submit labs/kde` makes the zip for Gradescope. See
-[Answering in Your Own Editor](./local.md#have-it-graded) for the key and the options.
+questions are graded, `llmgrader_work copy_grades labs/kde` keeps the grades, and `llmgrader_work submit labs/kde` makes the zip for Gradescope. In a public repo, don't
+commit `grades_final/`: it has your grades and feedback. See
+[Do a Unit by Hand](./local.md#have-it-graded) for the key and the options.
 
 **You can use the portal's page instead:**
 

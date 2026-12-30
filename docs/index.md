@@ -135,7 +135,7 @@ answers**.
 ## The documentation
 
 - [**Overview**](./overview/): how LLM Grader works, privacy and academic integrity
-- [**Student Guide**](./student/): answering questions, the course MCP and Gradescope
+- [**Student Guide**](./student/): four ways to work (the portal, your own repo, your repo with an agent, a chat), and Gradescope
 - [**Administrator Guide**](./admin/): building, deploying and running a course
 - [**Analytics**](./analytics/): the grading and MCP usage databases
 - [**Developer Guide**](./developer/): working on the `llmgrader` code

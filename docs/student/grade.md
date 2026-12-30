@@ -1,17 +1,21 @@
 ---
-title: How to Answer and Grade Questions
+title: Do a Unit on the Portal
 parent: Student Guide
-nav_order: 1
+nav_order: 5
 ---
 
-# How to Answer and Grade Questions
+# Do a Unit on the Portal
 
-## Pre-requisites
+On the portal, you type your answer into a box on a web page, and get feedback in seconds. There is nothing to install.
 
-Before using the LLM grader, you will need to [register an OpenAI or Claude API key](./openai.md).  Loading the key takes just a moment and lets you control your own usage and costs — nothing is stored on the server, and you can turn it off anytime.
+You need:
 
-Your instructor should provide you with the URL where they have deployed the class. Typically, this website is on `render.com`. For example, the Introduction to Hardware Design class at NYU uses this [render web portal](https://llmgrader-e6o7.onrender.com/).
+- **The portal's address,** from your instructor.
+- **[An API key](./openai.md),** which you save in the page once.
 
+Your answers and grades are kept **in that one browser**. They are not on your other devices, and they are gone if you clear its data, so
+[save them to a file](#saving-and-loading-your-work) now and then. For long answers, or for a whole course,
+[your own repo](./repo.md) may suit you better.
 
 ## Selecting a Course
 
@@ -39,16 +43,15 @@ if you bookmark the page, the bookmark takes you straight back to that course,
 and a link you send a classmate opens the course you were in.
 
 ## Grade View
-Once you have set an API key and a course URL, go to the **Grade View** where you'll spend most of your time.  To open it, select **File → Switch View → Grade**.  In this view, you can read the question, write your answer, and get instant feedback from the LLM grader.
-No mystery, no hidden steps — just a clean loop of *try → grade → improve*.
+Select **File → Switch View → Grade**.  Here you read the question, write your answer, and get feedback.
 
 - Select a unit from the **Unit** dropdown.
 - Select a question from the **Question** dropdown.  Questions whose name begins with an asterisk (`*`) are **required**; on desktop, the `* = required` legend beside the dropdown is there to remind you.
 
-  Required means that, if you are an NYU student in the class, you will have to submit a solution for that problem — see the [dashboard](./dashboard.md) for submitting solutions on Gradescope.  Every student, though — in the NYU class or just trying out the portal — is free and encouraged to try any problem for practice.  On desktop, once you open a question, the badge above the **Feedback** panel also shows whether it is `required` or `optional`.
+  Required questions count when you [submit on Gradescope](./dashboard.md), if your course uses it.  You can do any of the others for practice.  On desktop, once you open a question, the badge above the **Feedback** panel also shows whether it is `required` or `optional`.
 - In the **Question** panel (left side on desktop, or the **Question** tab on mobile), you will see the problem and any diagrams or code snippets.
 - Below the question, the **Your Solution** panel contains a composer where you enter your answer.  You can write in plain English, math, or short code fragments — whatever the question calls for.  The grader is flexible, but clearer answers usually get clearer feedback.
-- Some questions, such as a **lab**, are answered with files: a folder, a zip file or a link to GitHub.  See [Submitting Files](./files.md) and [Doing a Lab](./lab.md).
+- Some questions, such as a **lab**, are answered with files: a folder, a zip file or a link to GitHub.  See [Submitting Files on the Portal](./files.md) and [Do a Lab](./lab.md).
 
 ## The Solution Composer
 
@@ -75,7 +78,7 @@ Attached images are sent to the LLM along with your text, so the grader can see 
 
 ### Grading
 
-Once you have typed your answer (and optionally attached images), click the **Grade** button in the composer.  Within a few seconds (typically 5-10 seconds) you will see a response in the **Feedback** panel (on the right in desktop view and on a tab in mobile view).  
+Once you have typed your answer (and optionally attached images), click the **Grade** button in the composer.  Usually within 5 to 10 seconds, you will see a response in the **Feedback** panel (on the right in desktop view and on a tab in mobile view).
 
 
 While you wait, a line under your answer counts the seconds.  With a Claude model it also says what the grader is doing, such as "Writing the feedback" or "Checking rubric item 2 of 5".
@@ -103,4 +106,7 @@ The file is downloaded to your Downloads folder.  You can store it anywhere and 
 
 ---
 
-If you're ready to see how you're doing across the whole assignment, head over to the [Dashboard](./dashboard.md). When you're satisfied with your answers, follow the instructions there for submitting to Gradescope.
+## See all of your scores
+
+Select **File → Switch View → Dashboard** for a table of the questions and your points on each. When you are done, make the file for Gradescope there. See
+[Submit on Gradescope](./dashboard.md).

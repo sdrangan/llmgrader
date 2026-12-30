@@ -1,19 +1,26 @@
 ---
-title: Project Grading
+title: Have a Project Graded
 parent: Student Guide
-nav_order: 5
+nav_order: 7
 has_children: false
 ---
 
-# Project Grading
+# Have a Project Graded
 
-The stronger models can provide feedback on complex projects.  For example, 
-the project component of the NYU HW design class is using the LLM grader as part of
-an [AI-based workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html) where students
-are encouraged to iterate with an AI tool to develop plans.  The plans are graded with the LLM grader.
+Some questions ask for a whole project, such as a plan or a program in a GitHub repository. The question says what to give:
 
-Instead of uploading your plan, you may be asked for a link to your public GitHub
-project repository. (If the question lists the files to hand in, see
-[Submitting Files](./files.md) instead.) The LLM grader provides OpenAI a web_search tool to inspect your GitHub and provide feedback.  Claude models can't do this yet, so choose an OpenAI model for these questions.
+- **A link to your repository.** The grader reads it on the web, so **the repository has to be public**. Make one just for the project, and keep your answers to
+  other questions out of it. Only OpenAI's models can do this today, so you need an OpenAI key.
+- **A list of files.** Then it works like a [lab](./lab.md), or [upload the files on the portal](./files.md).
+- **Text,** such as a plan. Answer it like any other question.
 
-You can also have your project graded [from your own computer](./local.md), or ask your AI agent to do it.
+| You work | How to answer with a link |
+|---|---|
+| On the portal | Paste it in the answer box, and press **Grade** |
+| In your repo | Put it in `<link>` in the unit's [`responses.xml`](./local.md#write-your-answers) |
+| With an agent | Say "The link to my project is ..., grade it" |
+
+**After a push, wait about 5 minutes** before you have it graded. GitHub can give the grader older files until then.
+
+For example, the hardware design class at NYU has students develop a project plan with an AI tool, and improve it with the grader's feedback, in an
+[AI-based workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html).

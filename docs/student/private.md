@@ -1,7 +1,7 @@
 ---
 title: Private Repositories
 parent: Student Guide
-nav_order: 3.7
+nav_order: 11
 has_children: false
 ---
 
