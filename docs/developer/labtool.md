@@ -9,7 +9,7 @@ has_children: false
 
 `lab_tool/` is `llmgrader-lab`, a package of its own with the command that
 students run, `llmgrader_work`: `start`, `check`, `copy_results`, `grade`, `copy_grades`, `submit`, `set_key` and `agent_setup`. See
-[Answering in Your Own Editor](../student/local.md) and [Doing a Lab](../student/lab.md) for what they do. It has no dependencies, since
+[Do a Unit by Hand](../student/local.md) and [Do a Lab](../student/lab.md) for what they do. It has no dependencies, since
 students install it in every course.
 
 The rules for paths, links and file types are in

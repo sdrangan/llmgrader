@@ -368,12 +368,12 @@ It writes into your clone of the public repository, and commits nothing:
 
 The lab's page on the course site is yours to write, and the question can
 [link to it](#1-the-student-reads-the-question). Point students to
-[Doing a Lab](../../student/lab.md), which explains the two repositories and the
+[Do a Lab](../../student/lab.md), which explains the two repositories and the
 submission.
 
 **Students can use a small tool,** `llmgrader-lab`. `llmgrader_work start` copies the
 lab into their repository, `check` says what is missing, `grade` has the portal grade the work, and
-`submit` makes the zip for Gradescope: see [Answering in Your Own Editor](../../student/local.md).
+`submit` makes the zip for Gradescope: see [Do a Unit by Hand](../../student/local.md).
 List `llmgrader-lab>=0.8` in your course's `requirements.txt`, so that
 nobody has to install it separately. `RUBRIC.md` and the course MCP give students
 these commands with the lab's own folder in them.

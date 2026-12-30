@@ -8,7 +8,7 @@ has_children: false
 # A Starter Repository for Students
 
 With a starter repository, a student opens Claude Code, says "I would like to start the unit 1 problems", and goes from there to a graded
-submission. What they do is in [Doing a Unit with Claude](../../student/claude.md).
+submission. What they do is in [Do a Unit with an Agent](../../student/claude.md).
 
 It is a small public repository that each student copies into a **private** one of their own. It has no question, solution or rubric: those come from your
 course repository and the portal, so students always get the current ones.

@@ -33,8 +33,8 @@ llmgrader_work submit units/one/problems              # make the zip that you up
 Don't put your answers in a public repository, where classmates could read them.
 
 If `llmgrader_work` is not found, use `python -m llmgrader_lab`. The guides are
-[Answering in Your Own Editor](https://sdrangan.github.io/llmgrader/docs/student/local.html) and
-[Doing a Lab](https://sdrangan.github.io/llmgrader/docs/student/lab.html).
+[Do a Unit by Hand](https://sdrangan.github.io/llmgrader/docs/student/local.html) and
+[Do a Lab](https://sdrangan.github.io/llmgrader/docs/student/lab.html).
 
 ## `responses.xml`
 

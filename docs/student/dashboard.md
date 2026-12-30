@@ -1,44 +1,51 @@
 ---
-title: Using the Dashboard and Submitting on Gradescope
+title: Submit on Gradescope
 parent: Student Guide
-nav_order: 3
+nav_order: 8
 has_children: false
 ---
 
-# Submitting Your Answers on Gradescope
+# Submit on Gradescope
 
-## Dashboard
+**A grade is not a submission.** If your course collects work on Gradescope, you make one zip file for each unit, and upload it there.
+A required question without a grade counts as 0.
 
-If you select the **File->Select View->Dashboard**, you will be directed to
-a dashboard page with a table of the problems and the points you have received
-on each problem.  You can track your progress here.
+## Make the file
 
-## Submitting your answers for Gradescope
+Make it in the place where you had the unit graded:
 
-If you are an NYU student taking the class,  the **required** column indicates
-if the problem is to be submitted for grading.  You should know how to do
-all the problems for the midterm and final.  But, we only grade a subset.
+| You worked | Do this | The file |
+|---|---|---|
+| On the portal | **File → Switch View → Dashboard**, check your points, and press **Download Submission** | In your browser's downloads |
+| In your repo | `llmgrader_work submit units/one/problems` | `grades_final/submission.zip`, in the unit's folder |
+| With an agent | Say "Make the submission" | The same |
+| In a chat | A chat has no official grades. Answer in one of the other ways first | |
 
-Once you are satisfied with your results on the required problem, click the
-**Download submission** button on the top right.  This selection will create a zip file with:
+- **On the portal,** use the same browser that you had the work graded in.
+- **In your repo,** only the grades that you [copied to `grades_final/`](./local.md#keep-the-grades-that-count) go into the file.
 
-- A JSON file of the results on all submitted problems
-- Any images you attached to your answers (included automatically)
-- The files of your last graded upload to each question, in `files/`, if you
-  [uploaded a folder or a zip](./files.md). They come from this browser, so download
-  from the one that you graded in
-- A text version of the file that can be read by a human grader, if there
-is a dispute or clarification needed.
+## Upload the file
 
-Now simply upload that zip file to gradescope.
+1. Open the assignment on [Gradescope](https://www.gradescope.com/).
+2. Upload the zip as it is. Don't unpack or change it.
+3. Wait for the autograder, and check that the score is the one that you expect.
 
-**Your course may have the portal sign grades.** Then the portal checks each grade before it makes the
-file. If it says that a grade is not signed, press **Grade** on that question again.
+If you improve your work later, make a new file and upload it again, for as long as the assignment is open.
 
-If you answer [in your own editor](./local.md), `llmgrader_work submit` makes the zip instead.
+## What happens next
 
-## What happens next?
+An autograder reads your scores from the file. It calls no AI model, and **does not grade your work again**, so the score is the one that you
+already saw.
 
-An autograder on Gradescope will read your results and grade you.  The score should be
-identical to the value on the dashboard.  The Gradescope grader **does not** regrade
-the problems -- it has no access to the LLM.  It simply reads the results from the JSON file.
+**What is in the file:** your scores and feedback, your answers with their images, and the files that you handed in for labs. There is also a text version
+that a person can read, if you have a question about a grade.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| The portal says that a grade is not signed | Press **Grade** on that question again. Many courses have the portal sign each grade, so that it can't be changed |
+| The portal says that uploaded files are missing | Your browser keeps them. Download from the one that you graded in, or have the question graded again |
+| `have a grade that is not in grades_final` | Run `llmgrader_work copy_grades`, then `submit` again |
+| Gradescope says that the file is for another course or unit | Check that you uploaded it to the right assignment |
+| A question has 0 | It has no grade in that file. Have it graded where you did the others, and make the file again |

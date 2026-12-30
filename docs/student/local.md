@@ -1,77 +1,89 @@
 ---
-title: Answering in Your Own Editor
+title: Do a Unit by Hand
 parent: Student Guide
-nav_order: 3.2
+nav_order: 4
 has_children: false
 ---
 
-# Answering in Your Own Editor
+# Do a Unit by Hand
 
-You don't have to type your answers on the portal's page. If your course supports it, you can write them in
-files on your own computer, in any editor, and have them graded from there. It works for typed questions,
-[labs](./lab.md) and [projects](./projects.md):
+You write your answers in files, in any editor, and run a few commands. This works for typed questions, [labs](./lab.md) and
+[projects](./projects.md). It is the same grader as on the portal's page, and it costs the same.
+
+First [set up your repository](./repo.md), once. Then, for each unit:
 
 ```bash
 llmgrader_work start ../mycourse/units/one/problems     # make your folder
 # write your answers
+llmgrader_work check units/one/problems                 # see what is missing. Free
 llmgrader_work grade units/one/problems                 # get your grades and feedback
 llmgrader_work copy_grades units/one/problems           # keep them as the ones that count
 llmgrader_work submit units/one/problems                # make the zip for Gradescope
 ```
 
-It is the same grader as on the page, and it costs the same. **The command asks before each paid grade,** and
-doesn't grade an answer again that has not changed.
+An [agent](./claude.md) runs the same commands, on the same files, so you can change between the two whenever you like.
 
-## Once: install it and set your API key
+## An example
 
-You need Python 3.10 or later, and a copy of your course's repository. Your course may have installed the tool
-already:
+This is the question from [Do a Unit with an Agent](./claude.md#a-whole-unit). Run everything from the top of your own repo.
+What the commands print is shortened here.
+**1. Start the unit.** `units` shows what there is:
 
-```bash
-pip install --upgrade llmgrader-lab
+```
+$ llmgrader_work units ../mycourse
+Unit 1: Calculus Review
+  ../mycourse/units/one/problems
+
+$ llmgrader_work start ../mycourse/units/one/problems
+  new       responses.xml
+  new       warm-up.md
+  new       derivative.md
+  new       chain-rule.md
+  questions questions.html
 ```
 
-You need a key from OpenAI or Anthropic. See [API Keys and Models](./openai.md) for how to get one. Then save it, once for
-this computer:
+**2. Answer.** Open `questions.html` in your browser. The question *Derivative* goes in `derivative.md`:
 
-```bash
-llmgrader_work set_key
+```
+Treat $y$ as a constant: $\partial z/\partial x = y^2$.
+Treat $x$ as a constant: $\partial z/\partial y = 2y$.
 ```
 
-Paste the key, and press Enter. Nothing is shown while you type. The key is saved in the folder `.llmgrader` in your home folder, outside
-your repositories, and it is there in every later session. To save another key, run the command again.
-`llmgrader_work set_key --remove` deletes it.
+**3. Have it graded.** It names the model, and asks before it spends anything:
 
-**Or use an environment variable,** `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. A saved key comes first.
+```
+$ llmgrader_work grade units/one/problems derivative
+Derivative: 2 of 4 points
 
-| | For this terminal | For good |
-|---|---|---|
-| Windows (PowerShell) | `$env:OPENAI_API_KEY = "..."` | **Settings → Edit environment variables for your account** |
-| Mac, Linux | `export OPENAI_API_KEY="..."` | Add that line to `~/.zshrc` or `~/.bashrc` |
+  The derivative in x is right. For the derivative in y, the constant factor x is
+  missing: treat x as a number, and it stays in front.
+```
 
-Restart VS Code after you change a variable. Its terminals keep the ones that were set when it started. Claude Code also reads
-`ANTHROPIC_API_KEY`, and can charge your chats to it. A key saved with `set_key` is used only for grading.
+**4. Improve it,** to `2xy`, and run the same command again: `Derivative: 4 of 4 points`.
 
-The key goes to your course's portal with your own request, as it does from the page. The command names the
-portal before it asks. It never prints the key, or puts it in your work folder.
+**5. Keep the grade:**
+
+```
+$ llmgrader_work copy_grades units/one/problems derivative
+  [ok]  Derivative: 4 of 4 points
+```
+
+**6. When all required questions are done,** make the file for Gradescope:
+
+```
+$ llmgrader_work submit units/one/problems
+  [ok]  Derivative: 4 of 4
+  [ok]  Chain rule: 4 of 4
+
+For Gradescope: units/one/problems/grades_final/submission.zip
+Nothing is handed in yet. Upload this file to the assignment on Gradescope.
+```
+
+The rest of this page explains each step.
 
 ## Start a unit
 
-Make a folder for your work beside the course's repository, and run `start` in it:
-
-```
-courses/
-  mycourse/            the course repository: read it, don't change it
-  mycourse-work/       yours
-```
-
-```bash
-cd mycourse-work
-llmgrader_work units ../mycourse                      # the units, and where each one is
-llmgrader_work start ../mycourse/units/one/problems
-```
-
-This makes `units/one/problems` with:
+`start` makes the same folder in your repo, with:
 
 | File | What it is |
 |---|---|
@@ -80,11 +92,7 @@ This makes `units/one/problems` with:
 | `responses.xml` | Which file, folder or link answers each question |
 | A lab's files | Its starting files, and `RUBRIC.md` |
 
-Run the same command again if the course changes. It adds what is new, and **never overwrites your work**.
-
-{: .warning }
-**Don't put your answers in a public repository.** Your classmates could read them there. You need no Git for
-typed answers. If you use GitHub, make the repository private. The tool warns you if it is public.
+If the course changes, run `git pull` in the class repo, and the same command again. It adds what is new, and **never overwrites your work**.
 
 ## Write your answers
 
@@ -179,7 +187,7 @@ llmgrader_work submit units/one/problems
 ```
 
 This is free. It lists your score on each question, says what is not graded or has changed since its grade, and writes
-`grades_final/submission.zip`. **Upload that file to the assignment on Gradescope.** A required question without a grade counts as 0.
+`grades_final/submission.zip`. **Upload that file to the assignment on [Gradescope](./dashboard.md#upload-the-file).** A required question without a grade counts as 0.
 The command stops if you have a grade that you did not copy.
 
 - **The portal signs each grade.** It refuses one that was changed, so don't edit the files in `grades_final/`.
@@ -187,21 +195,8 @@ The command stops if you have a grade that you did not copy.
 
 ## Ask your AI agent
 
-`start` adds a skill for agents such as Claude Code. Open yours in your work folder, and say things like:
-
-> I would like to start the unit 1 problems.
-
-> I am stuck on the derivative question. How do I start?
-
-> Grade this and give me the feedback.
-
-It helps you with the work, sets up `responses.xml`, and explains the feedback. It asks before it commits or pushes
-anything, and grades once for each time that you ask. **Follow your course's rules on using AI.**
-
-[Doing a Unit with Claude](./claude.md) goes through a whole unit, on your computer or in the cloud.
-
-**Never paste an API key or a token into the chat.** Ask the agent to run `set_key`: it opens a window where you paste the key, and
-the agent doesn't see it.
+`start` adds a skill for agents such as Claude Code. Open yours in your repo, and ask it to do any of this. See
+[Do a Unit with an Agent](./claude.md).
 
 ## If something goes wrong
 

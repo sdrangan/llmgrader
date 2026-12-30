@@ -1,11 +1,11 @@
 ---
-title: Submitting Files
+title: Submitting Files on the Portal
 parent: Student Guide
-nav_order: 3.5
+nav_order: 10
 has_children: false
 ---
 
-# Submitting Files
+# Submitting Files on the Portal
 
 Some questions are answered with files, such as your code and a plot, and not in the answer
 box. The question lists the files, and where each one has to be in your folder. Names must
@@ -30,7 +30,7 @@ that the question needs are taken out and sent. The zip can't have a password.
 ## A link to GitHub
 
 Push your folder to a **public** repository, and paste the link to the folder. See
-[Doing a Lab](./lab.md).
+[Do a Lab](./lab.md).
 
 ## A private repository on GitHub
 

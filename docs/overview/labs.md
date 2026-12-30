@@ -98,4 +98,4 @@ before students see it.
 
 - **Instructors:** [Writing a Lab](../admin/buildcourse/labs.md) walks through this example,
   with the files behind it.
-- **Students:** [Doing a Lab](../student/lab.md).
+- **Students:** [Do a Lab](../student/lab.md).

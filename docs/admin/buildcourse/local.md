@@ -9,7 +9,7 @@ has_children: false
 
 Students can answer a unit in files on their own computer, in any editor, instead of typing on the portal's page. It works
 for typed questions, [labs](./labs.md) and projects, in any mix. What students do is in
-[Answering in Your Own Editor](../../student/local.md).
+[Do a Unit by Hand](../../student/local.md).
 
 Nothing changes in your unit. You publish one small file, `responses.xml`, and students start from it.
 
