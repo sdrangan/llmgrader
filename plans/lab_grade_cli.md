@@ -1,8 +1,9 @@
-# Plan: grade a lab from the terminal
+# Plan: grade a lab or a project from the terminal
 
 **Status: proposed (2026-12-30). Nothing is built.** Sundeep asked for a command that grades on the
-portal without copy and paste, with `--feedback feedback.html` and `--create_submission`. The three
-decisions below are open. It extends `lab_documents.md`, `lab_checks.md` and `file_submissions.md`.
+portal without copy and paste, with `--feedback feedback.html` and `--create_submission`. The decisions
+below are open. Projects were added the same day, at his request. It extends `lab_documents.md`,
+`lab_checks.md`, `file_submissions.md` and step 8 of `claude_provider.md`.
 
 ## The command
 
@@ -25,6 +26,8 @@ llmgrader_lab grade labs/kde --create_submission    # and submission.zip, for Gr
 | `--upload` | As for `check`: send the files, where the lab also takes a GitHub link |
 | `--regrade` | Grade again even if nothing changed |
 | `--yes` | Do not ask before a paid grade |
+| `--question URL` | A project: the question's address on the portal. See "Projects" |
+| `--message TEXT` | A project: text to send with the link |
 
 The key comes from `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, whichever the model needs. There is no
 option for it, since options stay in the shell's history.
@@ -42,7 +45,7 @@ of the files it was given. A question whose files have not changed is not graded
 `--create_submission` after a last grade is free. The folder has its own `.gitignore`, and is never
 submitted.
 
-## No change to the portal or to courses
+## Labs need no change to the portal or to courses
 
 The routes needed are there already, none asks for a sign-in, and `lab.json` has `portal_url`, the
 address of the lab's first question:
@@ -79,10 +82,72 @@ writer of the format, so a test holds it to `gradetests.submission_results_json`
 - **A part of the lab was never graded.** It counts as 0, as on the portal, but the tool names it and
   asks first.
 
-## The student's key
+## Projects
 
-The key goes to the portal, as it does from the browser. But here a file, `lab.json`, says where the
-portal is. So the tool sends it only over HTTPS (or to this computer), names the host, and asks the
+An open project has no template and no file list: the model reads what it wants in the student's
+repository, commit history included. So **nothing is copied or uploaded**, and large outputs do not
+matter. The tool sends the repository's link as the answer, which is what a student pastes today:
+
+```bash
+llmgrader_lab grade --question https://<portal>/c/introwireless/q/project/proposal --feedback feedback.html
+```
+
+It runs in the student's repository, with no `lab.json`. The course puts the command in the project's
+instructions. The tool:
+
+1. takes the link from the git remote;
+2. checks, for free, that everything is committed and pushed, and that the portal can read the
+   repository;
+3. warns if the last push is under five minutes old, since GitHub can serve old files for that long, and
+   an earlier project grade lost points that way;
+4. sends the link and any `--message`, waits, and saves the grade with the commit. The same commit is
+   not graded again without `--regrade`.
+
+The default timeout is longer than for a lab: one project took Claude 47 s in the probe.
+
+**With today's portal** this works for public repositories and OpenAI models only. The tool says so
+before a paid call.
+
+### Claude, and private repositories: the portal reads the repository
+
+Neither works for projects today, and one change would give both.
+
+- **Claude** is refused for `web_search` questions (`supports_web_search=False`). It was tried on
+  2026-12-27 (`claude_provider.md`, section 12): it could not open GitHub folder pages, or addresses
+  that it built itself, and scored a good outline 0/20. Given the files' addresses, it scored 20/20 and
+  19.5/20. That fix is step 8 there, and is not built.
+- **A private repository** cannot be read by either provider's web search, which runs on the provider's
+  servers without the student's access. **The token must never go to the model**, in a prompt or in an
+  address.
+
+So instead of web search, the portal would give the model three tools of its own: `list_files`,
+`read_file` and `list_commits`. The portal runs them on the grade job's thread, with the student's token
+if there is one, and the model sees only the results. This is the open project that
+`file_submissions.md` left room for. It also shows the model plots, and fixes one commit for the whole
+grade. It would replace step 8's `web_fetch` for repository questions.
+
+To settle in its own plan: a cap on files, characters and calls, and so on cost; leaving out data and
+generated files from the listing (one test folder has 1,777 files); GitHub's limit on anonymous API
+calls, which a class shares; how a question asks for it in the XML; and keeping private file text out of
+`raw_prompt`, as for labs.
+
+## A GitHub token
+
+Passed as the API key is, from the environment, never as an option: `LLMGRADER_GITHUB_TOKEN`. The tool
+does not use `GITHUB_TOKEN` if it finds one, since that often opens all of a student's repositories. The
+docs ask for a fine-grained token: one repository, Contents read-only, with an expiry date.
+
+**For labs the portal is ready.** The tool sends `source: private-github` and
+`github_token: {repository, token}`, as the page does, if the lab allows that source. The portal checks
+that the token is for the linked repository, uses it, and keeps it nowhere. What is still not confirmed
+is that a real fine-grained token works, which needs one try with a private repository.
+
+**For projects** it needs the change above.
+
+## The student's keys
+
+This holds for the API key and the GitHub token. Each goes to the portal, as it does from the browser. But here a file, `lab.json`, or a pasted
+`--question` says where the portal is. So the tool sends it only over HTTPS (or to this computer), names the host, and asks the
 first time it meets one. It is never printed or saved, follows no redirect, and each provider's key is
 sent only for that provider's models.
 
@@ -92,7 +157,7 @@ sent only for that provider's models.
 |---|---|---|
 | 1 | A unit with required questions outside the lab: refuse to make the zip, or make it with zeros? | **Refuse**, and say to use the portal. A course that wants the zip gives a lab its own unit |
 | 2 | Are grades in a plain file on the student's disk acceptable? | **Yes, for now.** They are already in the browser's storage, and `/api/sign` signs whatever it is sent, so a signature does not prove a score today either. This does make editing one easier. Closing the gap means the portal signs each grade as it gives it, a separate change that covers the page too |
-| 3 | Private GitHub repositories? | **Later.** Such a student can use `--upload` if the lab takes one, or the portal |
+| 3 | Private repositories and Claude for projects: have the portal read the repository, in place of web search? | **Yes, as step 3**, with a plan of its own. Steps 1 and 2 do not wait for it |
 
 ## Known limits
 
@@ -104,10 +169,12 @@ sent only for that provider's models.
 
 | | What |
 |---|---|
-| 1 | `grade`, saved grades, `--feedback` |
+| 1 | `grade` for labs, private ones included, and for projects by link; saved grades; `--feedback` |
 | 2 | `--create_submission`, the student docs page, `RUBRIC.md` and `get_question` commands |
 
-They ship as one version of `llmgrader-lab`: without the zip, a student would have to pay again on the
+| 3 | The portal reads a project's repository: Claude, private repositories, plots, one fixed commit. A portal change, with some paid trials |
+
+Steps 1 and 2 ship as one version of `llmgrader-lab`: without the zip, a student would have to pay again on the
 portal to hand in the work.
 
 ## Tests
@@ -121,3 +188,5 @@ All free, with a fake model behind a real local portal:
 - A marked key is in no output, file or error, and is not sent over HTTP or after a redirect.
 - HTML in the feedback is shown as text.
 - A unit with other required questions gives no zip.
+- A project sends the same request as pasting the link; unpushed work and an unchanged commit send none.
+- A marked GitHub token is in no output, file or error, and is sent only for its own repository.
