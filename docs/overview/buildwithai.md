@@ -1,7 +1,7 @@
 ---
 title: Build Your Course with AI
 parent: Overview
-nav_order: 1
+nav_order: 6
 has_children: false
 ---
 

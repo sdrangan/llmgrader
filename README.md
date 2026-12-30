@@ -10,8 +10,9 @@ built for the assignments traditional autograders cannot handle: multi-step
 derivations, design tradeoffs, approximations, and open-ended justification.
 
 Instructors define questions, reference solutions, and rubrics as structured XML.
-Students answer in a web portal and get immediate, rubric-referenced feedback, so
-they can iterate in a *try → grade → improve* loop.  Final grades still flow
+Students answer in a web portal, in files of their own, or by asking an AI agent
+such as Claude Code. They get immediate, rubric-referenced feedback, so they can
+iterate in a *try → grade → improve* loop.  Final grades still flow
 through Gradescope and your LMS.
 
 The tool is currently used in

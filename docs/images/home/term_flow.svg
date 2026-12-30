@@ -3,7 +3,7 @@
      role="img" aria-labelledby="t d">
   <title id="t">A term with LLM Grader</title>
   <desc id="d">Five stages. Build: you and an agent write questions, solutions and rubrics, and an AI
-    tests them. Practice: homework and labs on the portal with instant feedback and unlimited tries. Study:
+    tests them. Practice: homework and labs with instant feedback and unlimited tries. Study:
     students' own AI reads your problems, rubrics and slides. Exam: handwritten on paper, graded
     against the same rubric. Gradescope: homework scores and exam feedback land in your gradebook.
     Your rubric is used in the first four. Analytics loop back from the end to Build:

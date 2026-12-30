@@ -1,7 +1,7 @@
 ---
 title: The Course MCP
 parent: Overview
-nav_order: 5
+nav_order: 3
 has_children: false
 ---
 

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" width="600" height="380"
+     font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+     role="img" aria-labelledby="t d">
+  <title id="t">Three ways to work, one grader</title>
+  <desc id="d">A student answers on the web page, in their own files, or by talking to their own AI agent. All three go
+    to the same grader, which uses the instructor's rubric.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+    </marker>
+    <style>
+      .box  { stroke-width: 2; }
+      .name { font-size: 23px; font-weight: 700; }
+      .line { font-size: 18px; fill: #374151; }
+      .flow { stroke: #4b5563; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="600" height="380" fill="#ffffff"/>
+  <rect class="box" x="20" y="24"  width="290" height="96" rx="14" fill="#dfe3fc" stroke="#4f5bd5"/>
+  <rect class="box" x="20" y="142" width="290" height="96" rx="14" fill="#fff3d1" stroke="#d39200"/>
+  <rect class="box" x="20" y="260" width="290" height="96" rx="14" fill="#ede9fe" stroke="#8b5cf6"/>
+  <g text-anchor="middle">
+    <text class="name" x="165" y="66"  fill="#252e7a">The web page</text>
+    <text class="line" x="165" y="96">type, or attach a photo</text>
+    <text class="name" x="165" y="184" fill="#7a5200">Their own files</text>
+    <text class="line" x="165" y="214">any editor, a few commands</text>
+    <text class="name" x="165" y="302" fill="#4c1d95">Their own AI agent</text>
+    <text class="line" x="165" y="332">“Let's start unit 1”</text>
+  </g>
+  <path class="flow" d="M310,72 C365,72 365,166 408,170"/>
+  <path class="flow" d="M310,190 H408"/>
+  <path class="flow" d="M310,308 C365,308 365,214 408,210"/>
+  <rect class="box" x="412" y="124" width="168" height="132" rx="14" fill="#dcf3d6" stroke="#3c9a46"/>
+  <g text-anchor="middle">
+    <text class="name" x="496" y="166" fill="#1d5626">One grader</text>
+    <text class="line" x="496" y="200">your rubric,</text>
+    <text class="line" x="496" y="226">signed grades</text>
+  </g>
+</svg>
