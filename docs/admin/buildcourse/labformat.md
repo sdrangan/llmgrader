@@ -240,7 +240,7 @@ Next:   write_draw
 ```
 
 [`example_repo/labs/kde_steps`](https://github.com/sdrangan/llmgrader/tree/main/example_repo/labs/kde_steps) is the KDE lab
-in steps, to compare with `labs/kde`. Students read [Do a Lab in Steps](../../student/labsteps.md), and need `llmgrader-lab` 0.10 or later, and your portal has to be newer than release 0.9.0.
+in steps, to compare with `labs/kde`. To make one with an agent, start from [Build a Lab in Steps](./labsteps.md). Students read [Do a Lab in Steps](../../student/labsteps.md), and need `llmgrader-lab` 0.10 or later, and your portal has to be newer than release 0.9.0.
 
 | | One program | Steps |
 |---|---|---|

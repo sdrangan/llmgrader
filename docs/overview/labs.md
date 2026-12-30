@@ -104,5 +104,5 @@ before students see it.
 ## Try it
 
 - **Instructors:** [Writing a Lab](../admin/buildcourse/labs.md) walks through this example,
-  with the files behind it.
+  with the files behind it. [Build a Lab in Steps](../admin/buildcourse/labsteps.md) divides it into small steps.
 - **Students:** [Do a Lab](../student/lab.md).

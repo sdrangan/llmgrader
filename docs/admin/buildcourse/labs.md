@@ -24,6 +24,9 @@ Use one when the answer is too big for a box:
 | A project with files you can name in advance: code, results and a write-up | A lab, with a part for each milestone |
 | A project whose files you can't name in advance | A question with [`<tool>web_search</tool>`](./unitxml.md#-tool-element-optional), which cannot see plots |
 
+A long lab, or one with a slow or a hardware step, can run in steps: see
+[Build a Lab in Steps](./labsteps.md). This page comes first, since most of it is the same.
+
 A lab adds three things to an ordinary question:
 
 - **Starting files.** Students begin with your program, with the parts they write taken out.
@@ -247,7 +250,7 @@ The grader sees which checks passed, as evidence. In the rubric, you say which f
 
 ## A longer lab: run it in steps
 
-A lab can also run [in steps](./labformat.md#a-lab-in-steps). You divide it into small steps, with an instruction for each thing that the student does, and checks between them. A
+A lab can also run in steps, and [Build a Lab in Steps](./labsteps.md) makes one with an agent. You divide it into small steps, with an instruction for each thing that the student does, and checks between them. A
 student runs `python lab_build.py --through points_check` to do the first ones. A failed check holds back only what uses its variables, and an
 edit to part 3 leaves the results of part 1 as they are. It suits a lab of several parts, or one that captures data
 from hardware. A short lab is simpler as one program.
