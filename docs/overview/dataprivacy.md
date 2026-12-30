@@ -49,7 +49,7 @@ Authentication is **optional** and intended primarily for administrative access.
 
 ### What is not stored
 
-- Student API keys. Keys entered by students are sent with each request from the browser but are never written to disk on the server.
+- Student API keys. A key is sent with each of the student's own grading requests, from their browser, their computer or their cloud environment, and is never written to disk on the server.
 - Students' GitHub tokens. A student who submits from a private repository saves a token for it in their own browser. It is sent with that student's own request, used to read the listed files from GitHub, and never stored, logged or passed to an AI provider.
 - Files that a student uploads, or that come from a private repository. The database keeps each file's name, size and hash. The feedback may quote a line. For a public repository, the text of the files is stored with the grading record.
 - Student progress or prior submission history between sessions. Each session starts fresh.

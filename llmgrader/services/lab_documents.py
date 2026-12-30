@@ -681,6 +681,7 @@ def student_commands(folder: str, repo: str = "", part: str | None = None, resul
             "check": f"llmgrader_work check {where}",
             **({"copy_results": f"llmgrader_work copy_results {where}"} if results else {}),
             "grade": f"llmgrader_work grade {where}",
+            "copy_grades": f"llmgrader_work copy_grades {where}",
             "submit": f"llmgrader_work submit {quoted(folder)}"}
 
 

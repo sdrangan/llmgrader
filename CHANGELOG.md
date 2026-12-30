@@ -6,6 +6,8 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- A lab's `RUBRIC.md` and the course MCP's `get_question` name `copy_grades`, the step between grading and the zip. Publish
+  your labs again to update theirs.
 - **The course-authoring skill sets up students' own files**: the public class repository, publishing a unit, and the
   template that students copy. Run `llmgrader_agent_setup` in a course repository to get it. The admin guide has a new
   section, How Students Will Work.

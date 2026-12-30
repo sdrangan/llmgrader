@@ -43,15 +43,16 @@ rubric items that grade the wrong way.
 
 Students answer on the portal, typing their work or attaching a photo of it, and
 get feedback on every rubric item in seconds. Then they fix their work and try
-again, as many times as they need.
-[An example, two attempts](./overview/homework.md)
+again, as many times as they need. They can also work in files of their own, or ask an agent
+such as Claude Code to take them through a unit, with the same grader.
+[An example, two attempts](./overview/homework.md) · [four ways for students to work](./student/)
 
 ### Grade labs and coding projects, not only answers
 
 <img src="./images/labs/notebook_graded.png" alt="An excerpt of a student's notebook, lab.ipynb: a loop that calls gaussian_kde with bw_method set to each width, and the three density plots it makes, spiky, smooth and one wide blob. Below it, the grade: Partial, 3 of 4. The code gets 1 of 2, because bw_method is a data-dependent factor and not the kernel's standard deviation. The plots get 2 of 2" width="560">
 
-**New.** Students write programs or notebooks, make plots on their own computer, push them
-to GitHub, and give the portal one link. Tests that you write tell them at once when a
+**New.** Students write programs or notebooks, make plots on their own computer, and hand in
+the folder, or a link to it on GitHub. Tests that you write tell them at once when a
 number is wrong. Then the grader reads the code *and looks at the plots*. Above, the plots
 look right and get full credit. But in SciPy, `bw_method` is not the width that the question
 asks for. The instructor's test flagged the number, and the grader found the reason in the

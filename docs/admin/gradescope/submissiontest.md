@@ -12,10 +12,9 @@ has_children: false
 After you upload `autograder.zip`, Gradescope offers to test it against a
 student submission. That is a genuinely useful check — it is the only way to
 see the score Gradescope will actually display before a student sees it — but
-the only thing that counts as a submission is the zip the portal's **Download
-submission** button produces. Getting one means opening the portal, answering
-every required question in the unit, waiting for each to grade, and
-downloading.
+it needs a submission: the zip from the portal's **Download Submission**, or from
+a student's `llmgrader_work submit`. Getting one means answering
+every required question in the unit, and waiting for each to grade.
 
 If you have already written [grading test cases](../buildcourse/gradetests.md)
 for the unit, you have those answers written down. `llmgrader_test run

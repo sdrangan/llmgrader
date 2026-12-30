@@ -271,6 +271,7 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts:
         steps.append("Commit and push.")
     steps += [f"`{commands['grade']}` has the portal grade it, and shows the feedback. It uses your own API key, and asks "
               "before it does.",
+              f"`{commands['copy_grades']}` keeps that grade as the one that counts. The next grade does not replace it.",
               f"`{commands['submit']}` writes the zip that you upload to Gradescope."]
     out = ["## How to do this lab, and submit it", ""]
     for n, step in enumerate(steps, start=1):
