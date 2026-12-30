@@ -18,11 +18,13 @@ you may want to do next, and most can wait until you need them.
    rubrics, and test how they grade.
 3. **[Putting It Online](./deploy/)**: a portal for your students, on
    render.com with Google sign-in, and uploading the course to it.
-4. **[Homework in Gradescope](./gradescope/)**: an assignment for each unit
+4. **[How Students Will Work](./students/)**: on the portal's page, in their own
+   files, with an agent, or in a chat, and what each needs from you.
+5. **[Homework in Gradescope](./gradescope/)**: an assignment for each unit
    whose autograder records the scores students earned on the portal.
-5. **[Grading Scanned Exams](./gsexams/)** (new): grade a paper exam scanned
+6. **[Grading Scanned Exams](./gsexams/)** (new): grade a paper exam scanned
    into Gradescope, and return the feedback there.
-6. **[Course MCP](./mcp/overview.md)** (optional): let students connect their
+7. **[Course MCP](./mcp/overview.md)** (optional): let students connect their
    own AI assistant to the course material.
-7. **[Reference](./reference/)**: the file formats, the checker, and how to
+8. **[Reference](./reference/)**: the file formats, the checker, and how to
    write a course by hand.

@@ -21,8 +21,6 @@ grade the way you intend. None of it needs a portal.
   find unclear questions and rubric items
 - [Writing a Lab](./labs.md): programs, plots and projects that students do on
   their own computer and submit from GitHub, with an example worked through
-- [Answers from Students' Own Files](./local.md): let students answer any unit in
-  their own editor
 - [Creating HTML and PDF Files](./htmlnotes.md): questions and solutions as
   pages to check or hand out
 - [Printing a Unit as an Exam](./print.md): a title page, answer pages and
@@ -30,4 +28,5 @@ grade the way you intend. None of it needs a portal.
 
 The unit and configuration files themselves are described in the
 [Reference](../reference/). When the course is ready for students, go on to
-[Putting It Online](../deploy/).
+[Putting It Online](../deploy/). Labs, and answers in students' own files, also
+need a public repo: see [How Students Will Work](../students/).

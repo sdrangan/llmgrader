@@ -201,9 +201,12 @@ in front of students. **Stop** and give them the path of the zip.
 Tell the instructor, in their terms:
 
 - the portal URL, and the course URL, `/c/<course_id>/`, to give students;
-- that students bring their own OpenAI key, entered in the portal;
+- that students bring their own OpenAI or Claude key, entered in the portal;
 - how to add the next unit: ask you to "write unit 2 from hw2.pdf and its
   solutions", in the course repo;
+- optionally, other ways for students to work, in their own files or with an
+  agent: `docs/admin/students/index.md`. The authoring skill does these;
+- what to try before they announce it: `docs/admin/students/launch.md`;
 - optionally, the course MCP, which lets students' own assistants read the
   course: `docs/admin/mcp/deploy.md`.
 

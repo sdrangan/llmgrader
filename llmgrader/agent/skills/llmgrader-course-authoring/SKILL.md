@@ -1,6 +1,6 @@
 ---
 name: llmgrader-course-authoring
-description: Start an LLM Grader course and write its content -- the course skeleton and llmgrader_config.xml, unit XML questions, solutions, rubrics and grading notes -- then validate, build the solution package and preview it. Use when the instructor asks to create, start or set up a new LLM Grader course or a skeleton of one; to write a unit from their homework and solutions; to write, draft, add, fix or revise a question, part, rubric item or grading note; to make a question or lab answered with files, uploaded or from GitHub; to add a unit or image to the course; to check or validate unit XML; to build, rebuild or preview the course package; or to release, publish or upload the course to the portal.
+description: Start an LLM Grader course and write its content -- the course skeleton and llmgrader_config.xml, unit XML questions, solutions, rubrics and grading notes -- then validate, build the solution package and preview it. Use when the instructor asks to create, start or set up a new LLM Grader course or a skeleton of one; to write a unit from their homework and solutions; to write, draft, add, fix or revise a question, part, rubric item or grading note; to make a question or lab answered with files, uploaded or from GitHub; to add a unit or image to the course; to let students answer in their own files or with an agent, or make the template repository they copy; to check or validate unit XML; to build, rebuild or preview the course package; or to release, publish or upload the course to the portal.
 ---
 
 # Authoring LLM Grader course content
@@ -64,6 +64,7 @@ Then go to the phase:
 | A new question, or a change to a question, solution, rubric or grading notes | [question.md](question.md) |
 | A question that students answer with files, or a change to where the files may come from | [files.md](files.md) |
 | A lab: files, with starting files, checks, reference documents or parts | [lab.md](lab.md) |
+| Students to answer in their own files, or with an agent; the class's public repository; the template that students copy | [students.md](students.md) |
 | A new unit, an image, a config change, a package build, a local preview | [package.md](package.md) |
 | A question or its solution on the course's HTML slides | [package.md](package.md#questions-on-html-slides) |
 | Grading tests, or to know how a rubric really grades (paid grading calls) | The `llmgrader-grading-tests` skill |
@@ -119,8 +120,8 @@ go-ahead. A go-ahead covers what it was given for, and nothing larger.
    for it, you may release to the portal, but only when the instructor asks
    for a release ([release.md](release.md)). Otherwise uploading is theirs,
    in a browser, and so is uploading an autograder to Gradescope. Never ask
-   for the portal's upload token. Adding a solution to the public slides, or publishing a lab
-   ([lab.md](lab.md)), counts too: it stays in that repository's git history.
+   for the portal's upload token. Adding a solution to the public slides, publishing a lab or a unit
+   ([lab.md](lab.md)), or writing the students' template ([students.md](students.md)) counts too: it stays in that repository's git history.
 
 Every stop is one of three kinds: before money is spent, before students
 see something, or at a judgment that's the instructor's. If you reach such a

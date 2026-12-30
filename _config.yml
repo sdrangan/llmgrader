@@ -39,6 +39,15 @@ kramdown:
 # Optional: GitHub repo link
 github_repo_url: "https://github.com/sdrangan/llmgrader"
 
+# Boxes: {: .note } or {: .warning } on the line before a paragraph
+callouts:
+  note:
+    title: Note
+    color: blue
+  warning:
+    title: Important
+    color: red
+
 just_the_docs:
   favicon: "/assets/images/favicon.png"
   color_scheme: light
