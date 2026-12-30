@@ -1,6 +1,6 @@
 # Plan: a lab in steps
 
-**Status: agreed in discussion with Sundeep (2026-12-30), not built.** It extends `lab_checks.md` and
+**Status: step 1 is built (2026-12-30), the rest is not. See "State of the steps".** Agreed in discussion with Sundeep. It extends `lab_checks.md` and
 replaces its section "Left out: a build DAG". A lab without steps works as it does now.
 
 ## The need
@@ -30,7 +30,9 @@ The student, in `points.py`:
 class Points:
     def draw(self):
         """Draw the points, and split them into halves for training and test"""
-        # TODO: set self.Xtr and self.Xts, 500 by 2
+        # TODO: 500 points in each, and 2 columns
+        self.Xtr = ...
+        self.Xts = ...
 
     def plot(self):
         """Scatter plot of the training points"""
@@ -91,6 +93,7 @@ python lab_build.py --through points_check      # up to this step
 python lab_build.py                             # everything
 python lab_build.py --keep-going                # also what uses a failed result
 python lab_build.py --redo capture              # run it again, though its files are current
+python lab_build.py --debug                     # stop at an error, for a debugger
 python lab_build.py --grade grade_points        # have it graded. Paid
 ```
 
@@ -101,14 +104,14 @@ python lab_build.py --grade grade_points        # have it graded. Paid
     [FIX] cluster-shape: the left cluster should be tilted. ...
 [wait]  plot_points: uses Xtr, so fix points_check first
 [skip]  grade_points: to have it graded, add --grade grade_points
-[TODO]  fit: it has not set anything yet
+[TODO]  fit: set self.density
 ```
 
 | Mark | Meaning |
 |---|---|
 | `[ok]` | It ran without an error. This does not say that the result is right |
 | `[FIX]` | It raised an error, a check failed, or a file it should make is not there |
-| `[TODO]` | It set nothing, returned nothing and has no files |
+| `[TODO]` | It is not written yet: it did nothing, or it left `self.x = ...` in place |
 | `[wait]` | It uses a variable that is not set, or that a failed step or check is about |
 | `[saved]` | A step with `needs`, whose files are current |
 | `[skip]` | A grade step that was not asked for |
@@ -180,8 +183,8 @@ It runs if a file in `files` is missing, or is older than a file in `needs`, as 
 
 - **The file with the step's own code is always one of its needs.** In `BuildDag` the author adds it as a `SourceStep`, and
   can forget it. So a slow method belongs in a file of its own, where an edit to another method does not repeat it.
-- **It passes results on in files only.** When it is skipped, its method does not run, so a variable that it sets would be
-  missing. If it sets one, the tool reports a mistake in the lab. The next step reads the file, and is quick.
+- **It takes and passes on results in files only.** When it is skipped, its method does not run, so a variable that it sets
+  would be missing, and a change to one that it reads would go unnoticed. The tool gives `[FIX]` for either. The next step reads the file, and is quick.
 - `needs` without `files` is an error, since nothing could then be current.
 - If the step fails, the tool deletes its files. Half a capture must not look current.
 - A need is a file of the lab, or one that an earlier step makes in `results/`. If that step runs again, its file is newer,
@@ -316,6 +319,18 @@ show that a lab without steps still works. Nothing from a course's private repos
   could be marked as scored by a check.
 - **Steps written inside a notebook.**
 
-## Still to settle
+## State of the steps
 
-Whether watching attributes works well with the VS Code debugger. Try it early in step 1, since it could change the design.
+**Step 1 is built:** `lab_tool/src/llmgrader_lab/steps.py`, with `Lab`, `LabStep`, `FunctionStep`, `Checks`, `Config` and
+`load`. The version of the tool is not raised yet, so nothing is on PyPI. What it settled:
+
+- **The debugger works.** Tried with the real `debugpy`, driven as VS Code does it: at a breakpoint `self` looks as usual and
+  every variable can be opened. A read by a debugger is told apart by the files on the stack, so it holds nothing back.
+- **`--debug` lets an error through.** The tool catches the errors of a step, so a debugger would otherwise not stop at one.
+- **A skeleton can name what to set.** If it has `self.Xtr = ...`, with the three dots as they are, an unwritten step says
+  `[TODO] draw: set self.Xtr`. Use this in place of a comment.
+- **A step that prints something has done something,** and is not a `[TODO]`. Raising `NotImplementedError` is one.
+- Objects are watched only while a step runs, and are ordinary again after it.
+- A variable that no step has set gives `[wait]` if a step of the same object is not done, and `[FIX]` with the line if all
+  are, since the name is then wrong.
+- Not seen: a change inside an object that is neither an array, a list, a dict nor a set, such as `self.data.x = 1`.

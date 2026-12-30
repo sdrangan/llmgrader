@@ -22,6 +22,9 @@ The tool is a client of the portal, and uses the routes that the page uses: `/un
 working.** `tests/services/test_work_tool.py` publishes a unit, and runs the tool on it against the real app and the
 real autograder.
 
+`steps.py` runs a lab in steps, from the author's build file. It is the first part of
+[`plans/lab_steps.md`](../../plans/lab_steps.md), and the other commands do not use it yet.
+
 The students' skill is `lab_tool/src/llmgrader_lab/skills/llmgrader-work/SKILL.md`.
 
 ## Testing it
