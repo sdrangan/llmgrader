@@ -77,9 +77,11 @@ def used(folder: Path, item: dict, label: str) -> dict[str, bytes]:
     try:
         for f in item["submission"]["files"]:
             paths = [rules.clean_path(p) for p in (f["path"], f.get("alt")) if p]
+            if label != "all" and not rules.used_by(label, *f.get("parts", [])):
+                continue        # if the checks ran on it, it is sent with the modules below
             listed.update(paths)
             path = next((p for p in paths if exact(folder, p)), None)
-            if path and (label == "all" or rules.used_by(label, *f.get("parts", []))):
+            if path:
                 found[path] = (folder / path).read_bytes()
         checks = item.get("checks")
         if checks:

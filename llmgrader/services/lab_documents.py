@@ -151,12 +151,13 @@ def read_submission(question: ET.Element) -> dict | None:
 
 
 def read_checks(question: ET.Element) -> dict | None:
-    """A question's ``<checks>``, or None."""
+    """A question's ``<checks>``, or None. It has ``function``, or ``steps`` for a lab in steps."""
     elem = question.find("checks")
     if elem is None:
         return None
     limit = (elem.get("time_limit") or "").strip()
-    return {"src": (elem.get("src") or "").strip(), "function": (elem.get("function") or "").strip(),
+    return {"src": (elem.get("src") or "").strip(),
+            **{k: elem.get(k).strip() for k in ("function", "steps") if (elem.get(k) or "").strip()},
             **({"time_limit": int(limit)} if limit.isdigit() else {}),
             "items": [{"id": (c.get("id") or "").strip(), "description": _line(c),
                        **({"part": ", ".join(parts)} if (parts := _named_parts(c)) else {})}
@@ -434,13 +435,25 @@ def _part_problems(parts: list[dict]) -> list[str]:
 
 def _checks_problems(checks: dict, question: ET.Element) -> list[str]:
     problems = []
+    if ("function" in checks) == ("steps" in checks):
+        problems.append("needs function=, a function in src, or steps=, the build file of a lab in steps. "
+                        + ("It has both." if "steps" in checks else "It has neither."))
     if question.find("submission") is None:
         problems.append("needs a <submission>: the checks run on the files that a student submits.")
-    try:
-        if lab_rules.clean_path(checks["src"]) != checks["src"] or not checks["src"].endswith(".py"):
-            problems.append(f"src '{checks['src']}' must be a Python file in the lab's folder.")
-    except lab_rules.RuleError as exc:
-        problems.append(f"src: {exc}.")
+    for name in ("src", "steps"):
+        path = checks.get(name)
+        if path is None:
+            continue
+        try:
+            if lab_rules.clean_path(path) != path or not path.endswith(".py"):
+                problems.append(f"{name} '{path}' must be a Python file in the lab's folder.")
+        except lab_rules.RuleError as exc:
+            problems.append(f"{name}: {exc}.")
+    if "steps" in checks:
+        if checks["steps"] == checks["src"]:
+            problems.append("steps= is the build file, and src= the file with the check methods. They are two files.")
+        problems += [f"'{p}' is a notebook, and a lab in steps imports the student's code. Ask for .py files."
+                     for p in sorted(submitted_paths(question)) if p.lower().endswith(".ipynb")]
     problems += [f"<check id=\"{c['id']}\"> needs a description, which students and the grader see."
                  for c in checks["items"] if not c["description"]]
     problems += [f"'{p}' is in {lab_rules.RESULTS}/, which is made again on every run and never committed. "
@@ -449,24 +462,41 @@ def _checks_problems(checks: dict, question: ET.Element) -> list[str]:
     return problems
 
 
-def checks_source(checks: dict, unit_path: Path) -> Path:
-    """The file that holds a question's checks, once it is known to have them."""
-    source = Path(unit_path).resolve().parent / checks["src"]
-    if not source.is_file():
-        raise DocumentError(f"<checks>: src '{checks['src']}' does not exist.")
-    try:
-        tree = ast.parse(source.read_bytes())
-    except (SyntaxError, ValueError) as exc:
-        raise DocumentError(f"<checks>: '{checks['src']}' is not a Python program that can be read: {exc}.") from exc
-    if checks["function"] not in {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}:
-        raise DocumentError(f"<checks>: '{checks['src']}' has no function named '{checks['function']}'.")
-    return source
+def checks_files(checks: dict) -> list[str]:
+    """The author's files. Their hashes together are the version of the checks: see ``CheckSpec.sources``."""
+    return [checks[k] for k in ("src", "steps") if k in checks]
 
 
-def _all_checks(root: ET.Element) -> dict[str, dict]:
-    """``{src: checks}``, each file once."""
-    found = [c for c in map(read_checks, root.findall("question")) if c]
-    return {c["src"]: c for c in found}
+def checks_sources(checks: dict, unit_path: Path) -> dict[str, Path]:
+    """The files that hold a question's checks, once they are known to have them."""
+    sources, trees = {}, {}
+    for key in ("src", "steps"):
+        if key not in checks:
+            continue
+        name = checks[key]
+        sources[name] = Path(unit_path).resolve().parent / name
+        if not sources[name].is_file():
+            raise DocumentError(f"<checks>: {key} '{name}' does not exist.")
+        try:
+            trees[key] = ast.parse(sources[name].read_bytes())
+        except (SyntaxError, ValueError) as exc:
+            raise DocumentError(f"<checks>: '{name}' is not a Python program that can be read: {exc}.") from exc
+    if "steps" in checks:
+        # The tool finds the lab by this call.
+        if not any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "main"
+                   for n in ast.walk(trees["steps"])):
+            raise DocumentError(f"<checks>: '{checks['steps']}' does not end with lab.main().")
+    elif checks.get("function") not in {n.name for n in trees["src"].body if isinstance(n, ast.FunctionDef)}:
+        raise DocumentError(f"<checks>: '{checks['src']}' has no function named '{checks.get('function')}'.")
+    return sources
+
+
+def all_checks_sources(root: ET.Element, unit_path: Path) -> dict[str, Path]:
+    """The files of all of a unit's checks, each once."""
+    found = {}
+    for checks in filter(None, map(read_checks, root.findall("question"))):
+        found |= checks_sources(checks, unit_path)
+    return found
 
 
 def _source_problems(sources: list[str]) -> list[str]:
@@ -605,7 +635,7 @@ def file_problems(unit_path: Path, *, default_root: Path) -> tuple[list[str], li
         checks = read_checks(question)
         if checks:
             try:
-                checks_source(checks, unit_path)
+                checks_sources(checks, unit_path)
             except DocumentError as exc:
                 errors.append(f"{unit_path}: /unit/question[@qtag='{question.get('qtag')}']: {exc}")
         total = sum(tokens.get(ref, 0) for kind, ref in question_refs(question) if kind == "doc")
@@ -708,11 +738,11 @@ def copy_documents(unit_path: Path, unit_file: str, package: Path, *, default_ro
         folder.mkdir(parents=True, exist_ok=True)
         (folder / d.package_name).write_bytes(data)
         sources += files
-    for src, checks in _all_checks(root).items():
-        try:
-            source = checks_source(checks, unit_path)
-        except DocumentError as exc:
-            raise DocumentError(f"{unit_path}: {exc}") from exc
+    try:
+        of_checks = all_checks_sources(root, unit_path)
+    except DocumentError as exc:
+        raise DocumentError(f"{unit_path}: {exc}") from exc
+    for src, source in of_checks.items():
         target = folder / CHECKS_DIR / src
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
@@ -725,23 +755,25 @@ def document_sources(unit_path: Path, default_root: Path) -> list[Path]:
     repository = repository_root(Path(unit_path), default_root)
     root = ET.parse(unit_path).getroot()
     return ([f for d in _graded_documents(root) for f in document_files(d, Path(unit_path), repository)]
-            + [checks_source(c, Path(unit_path)) for c in _all_checks(root).values()])
+            + list(all_checks_sources(root, Path(unit_path)).values()))
 
 
 def load_checks(root: ET.Element, xml_path: str, package: str) -> dict[str, dict]:
     """``{qtag: checks}`` for a unit of a built package. ``hash`` is of the author's
-    file, to tell whether a student ran the checks as they are now."""
+    files, to tell whether a student ran the checks as they are now."""
     folder = Path(package) / _package_folder(os.path.relpath(xml_path, package)) / CHECKS_DIR
     loaded = {}
     for question in root.findall("question"):
         checks = read_checks(question)
         if not checks:
             continue
-        path = folder / checks["src"]
-        if not path.is_file():
-            raise DocumentError(f"the checks '{checks['src']}' are not in the package. Build it with create_soln_pkg.")
+        hashes = []
+        for name in checks_files(checks):
+            if not (folder / name).is_file():
+                raise DocumentError(f"the checks '{name}' are not in the package. Build it with create_soln_pkg.")
+            hashes.append(lab_rules.file_hash(name, (folder / name).read_bytes()))
         loaded[question.get("qtag")] = {**checks, "part": part_id(question),
-                                        "hash": lab_rules.file_hash(checks["src"], path.read_bytes())}
+                                        "hash": lab_rules.checks_hash(hashes)}
     return loaded
 
 

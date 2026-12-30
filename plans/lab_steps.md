@@ -226,7 +226,9 @@ new one. When a step is skipped, they stay.
   of each question.
 - A check that is in the XML and never reported is a failed check. One that is reported and not in the XML is the
   author's mistake.
-- An older `llmgrader-lab` asks for `function`, does not find it, and says to upgrade.
+- An `llmgrader-lab` before 0.9.0 asks for `function`, does not find it, and stops with "The lab's list of files cannot be
+  read (KeyError('function'))". It does not say to upgrade, and that can't be changed in a released version. So the lab's page
+  should ask for 0.9.0.
 
 ### `llmgrader_work check`
 
@@ -335,8 +337,7 @@ show that a lab without steps still works. Nothing from a course's private repos
   are, since the name is then wrong.
 - Not seen: a change inside an object that is neither an array, a list, a dict nor a set, such as `self.data.x = 1`.
 
-**Step 2 is built:** `llmgrader_work check` and `copy_results` in the tool (`runner.run_steps`, `parts.run_steps`). The portal
-does not read `steps=` yet, so no unit can use it. What it settled:
+**Step 2 is built:** `llmgrader_work check` and `copy_results` in the tool (`runner.run_steps`, `parts.run_steps`). What it settled:
 
 - **The build file ends with `lab.main()`,** which is how the runner finds the lab and its `params`.
 - **One run writes the record of every question** that is answered in the folder. Its time limit is the longest of theirs.
@@ -352,3 +353,14 @@ does not read `steps=` yet, so no unit can use it. What it settled:
 - Not seen: a file that a method opens and no step names in `needs`, and the order of draws from one global random
   generator. Give each part its own seed.
 - A record says when a step was skipped, so a second `check` can differ from the copy in `results_final/`. Both are current.
+
+**Step 3 is built:** a unit can say `<checks src="checks.py" steps="lab_build.py">`, and the portal grades it. What it settled:
+
+- The portal and the tool use the same `Results.out_of_date`, so they agree on what an edit puts out of date. A test takes a
+  lab from its published folder to a grade, with the student's tool and the real portal.
+- **The validator reads the build file and never runs it.** It asks for a call of `lab.main()`, since the tool finds the lab by it.
+- The grader is told two more things for a lab in steps: "not reached" says nothing about that check, and one mistake must not
+  count several times; and a step that did not run again is no fault.
+- `llmgrader_publish_lab` already publishes the build file with `checks.py`. The rest of "Publishing" is step 5.
+- A needed file that is not Python, such as `radio.json`, is compared by the tool and not by the portal, which reads only the
+  listed files and `.py` modules. List it in `<submission>` if it matters.

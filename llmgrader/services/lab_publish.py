@@ -155,8 +155,8 @@ def _check_all_settled(unit: Path, root: ET.Element, documents: list[Document]) 
     patterns = [*DEFAULT_IGNORE, *filter(None, ((e.text or "").strip() for e in root.findall("documents/ignore")))]
     if lab_documents.lab_parts(root):
         patterns += RESULT_FOLDERS
-    checks = filter(None, map(lab_documents.read_checks, root.findall("question")))
-    listed = {unit, *((folder / d.src).resolve() for d in documents if not d.repo), *((folder / c["src"]).resolve() for c in checks)}
+    checks = [f for c in map(lab_documents.read_checks, root.findall("question")) if c for f in lab_documents.checks_files(c)]
+    listed = {unit, *((folder / d.src).resolve() for d in documents if not d.repo), *((folder / f).resolve() for f in checks)}
     unlisted = [rel for p in sorted(folder.rglob("*")) if p.is_file() and p.resolve() not in listed
                 and not _ignored(rel := p.relative_to(folder).as_posix(), patterns)]
     if unlisted:
@@ -336,7 +336,7 @@ def _rubric(title: str, questions: list[ET.Element], documents: list[Document], 
         hidden = rubric_hidden_in(question)
         if checks:
             out += ["", "### Checks", "",
-                    f"These run on your computer, from `{checks['src']}`. They are evidence for the grader, and give no "
+                    f"These run on your computer, from `{checks.get('steps') or checks['src']}`. They are evidence for the grader, and give no "
                     "points by themselves." + ("" if hidden else " `[check: name]` in the rubric is one of them."), "",
                     *(f"- `{c['id']}`: {c['description']}{_of_parts([c['part']] if 'part' in c else [])}"
                       for c in checks["items"])]
@@ -591,7 +591,7 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
         rubric = _rubric(title, questions, documents, public_paths, open_texts, course.question, repo,
                          lab_documents.student_commands(folder, repo or public.name, results=bool(parts)), parts,
                          lab_sources)
-        for src in sorted({c["src"] for q in questions if (c := lab_documents.read_checks(q))}):
+        for src in sorted({f for q in questions if (c := lab_documents.read_checks(q)) for f in lab_documents.checks_files(c)}):
             text = (unit.parent / src).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
             add(f"{folder}/{src}", text.encode("utf-8"), "the lab's checks, as they are")
             texts[f"{folder}/{src}"] = text

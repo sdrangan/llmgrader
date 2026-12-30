@@ -244,7 +244,8 @@ def read_results(checks: dict | None, files: list[SubmittedFile],
     if not checks:
         return None
     part = lab_rules.Part(checks["part"], "", (), lab_rules.CheckSpec(
-        checks["src"], checks["function"], tuple(lab_rules.Check(c["id"], c["description"]) for c in checks["items"])))
+        checks["src"], checks.get("function", ""), tuple(lab_rules.Check(c["id"], c["description"]) for c in checks["items"]),
+        steps=checks.get("steps", "")))
     report = CheckReport(part.record)
     data = read(part.record)
     if data is None:

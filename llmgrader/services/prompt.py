@@ -573,8 +573,17 @@ anywhere in this prompt means the check with that name here.
   "full_explanation"."""
 
 
-def _checks_section(items: list[dict], report=None) -> str:
+#: Added for a lab in steps (plans/lab_steps.md).
+STEP_RULES = """\
+- The lab runs in steps. "not reached" means that an earlier step failed, so nothing is
+  known of that check. Look for the cause, and do not count one mistake several times.
+- A note can say that a step did not run again. Its files were kept from an earlier run
+  of the same code, such as a measurement. That is allowed, and is not a mistake."""
+
+
+def _checks_section(checks: dict, report=None) -> str:
     """The author's checks, and what a ``lab_submission.CheckReport`` says of them."""
+    items, rules = checks["items"], CHECK_RULES + ("\n" + STEP_RULES if checks.get("steps") else "")
     of = {c["id"]: f" (part {c['part']})" if c.get("part") else "" for c in items}
     about = "\n".join(f"[check: {c['id']}]{of[c['id']]} {c['description']}" for c in items)
     if report is None:
@@ -586,7 +595,7 @@ def _checks_section(items: list[dict], report=None) -> str:
     else:
         found = ("There are no results for this version of the work, so nothing is known of any check. Judge the "
                  "work from its files. The missing results cost no points by themselves.")
-    return "\n\n".join([CHECK_RULES, about, found])
+    return "\n\n".join([rules, about, found])
 
 
 def _given_section(given: list[dict]) -> str:
@@ -1025,6 +1034,6 @@ class PromptBuilder:
             prompt += student_soln
         if checks:
             prompt += "\n\n--- RESULTS OF THE CHECKS ---\n" + _checks_section(
-                checks["items"], submission.checks if submission is not None else None)
+                checks, submission.checks if submission is not None else None)
 
         return prompt, max_points_part
