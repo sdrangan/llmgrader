@@ -139,6 +139,9 @@ def run(a: Namespace, work: Work, chosen: list[Question], named: bool) -> int:
     if left:
         print(f"Not ready, so not graded: {', '.join(q.title for q in left)}")
     if not tasks:
+        if a.dry_run:       # else a student learns that there is no key only after the first answer
+            print("To grade, there is " + (" and ".join(k.where for k in mine.values()) if mine else
+                                           f"no key of yours yet. It works only if your class has one. {keys.how()}"))
         print("Nothing was graded.")
         return 1
 

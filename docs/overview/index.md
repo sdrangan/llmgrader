@@ -7,71 +7,48 @@ has_children: true
 
 # Overview
 
-LLM Grader grades open-ended technical work, such as derivations, sketches,
-designs and code, against a rubric you write. This section walks through one
-term with it, a page per stage, and then covers what to weigh before adopting it.
+LLM Grader grades open-ended technical work, such as derivations, sketches, designs and code, on a rubric that you write. The idea behind it is
+simple: **students practice openly, with any AI they like, and then show what they know in an exam.**
+
+This section has a page for each part, and then what to weigh before you adopt it.
 
 ---
 
-## A term with LLM Grader
+## Practice
 
-### Before the term: build and test the course
+**[Feedback in seconds, on your rubric](./homework.md).** Students type their work or attach a photo, and see which rubric items they met and what is
+missing. They try again as often as they like.
 
-You describe the problems you want, and a coding agent writes the questions,
-worked solutions, figures and rubrics in LLM Grader's format, checks them and
-builds the course. Before students see a problem, an AI can answer it blind,
-from the question alone, and be graded, which finds the wording that misleads
-and the rubric items that grade the wrong way.
-**[Build Your Course with AI](./buildwithai.md)**
+**[Students choose how they work](./waystowork.md)** (new). On the web page, in their own files, or with an agent such as Claude Code. The grader is the same.
 
-### Each week: homework with instant feedback
+**[A study partner that knows your course](./mcp.md).** The course's problems, rubrics, solutions, slides and code are open to the AI that each student
+already uses, through an MCP connector.
 
-Students answer on the portal, typed or as a photo of their work, and get
-rubric-based feedback in seconds: which items they met, and what is missing.
-They try again as often as they like. They can also work in files of their own, or
-with an agent such as Claude Code: see the [four ways to work](../student/). When they are done, one file uploaded to
-Gradescope records the score.
-**[Homework with Instant Feedback](./homework.md)** ·
-**[Gradescope Integration](./gsexams.md)**
+**[Labs and coding projects](./labs.md)** (new). Your tests tell students early when a number is wrong. Then the grader reads the code and looks at the plots.
 
-### Bigger assignments: labs and coding projects
+## Show what you know
 
-For work that doesn't fit in an answer box, students write code and make plots on
-their own computer, and hand in the folder, or a link to it on GitHub. Tests that
-you write tell them early when a number is wrong. Then the grader reads the code
-and looks at the plots, against your rubric.
-**[Labs and Coding Projects](./labs.md)** (new)
+**[Handwritten exams](./paperexams.md).** You scan a paper exam into Gradescope as usual. LLM Grader removes the names, sorts the pages by question, and grades
+each answer on your rubric, while you review and adjust. Feedback goes back to each student in Gradescope.
 
-### Between classes: students study with their own AI
+## For the instructor
 
-The course's problems, rubrics, solutions, slides and code are published to
-the AI assistant each student already uses, such as Claude or ChatGPT, through
-an MCP connector. The assistant coaches from the course's own material, and
-the course pays nothing for the chat.
-**[The Course MCP](./mcp.md)**
+**[Build and test your course with an agent](./buildwithai.md).** You describe the problems, and an agent writes the questions, solutions, figures and rubrics.
+Before students see a problem, an AI can answer it from the question alone. That finds wording that misleads, and rubric items that grade the wrong way.
 
-### The exam: handwritten, graded against the same rubrics
-
-Students sit a paper exam. You scan it into Gradescope as usual. LLM Grader
-removes the names, sorts every page by question, and grades each answer
-against your rubric on your computer, while you review a sample and adjust the
-rubric. Feedback cards go back to each student in Gradescope.
-**[Grading Handwritten Paper Exams](./paperexams.md)** ·
-**[Gradescope Integration](./gsexams.md)**
-
-### During the term and beyond: learn from every attempt
-
-Every homework attempt is kept, without names: the answer, the feedback, the
-score for each rubric item, and the version of the rubric that graded it.
-The course MCP logs which questions and materials students' assistants open,
-without their words. Ready-made queries show activity by day and unit, how
-often students open a solution compared with its rubric, and which searches
-found nothing. A SQL box answers the rest, such as which problems take the most
-tries or which rubric items students miss most, and any result exports as CSV.
-Each term's rubrics come out sharper than the last.
-**[Analytics](../analytics/index.md)**
+**[Grades in Gradescope](./gsexams.md), and [data to improve](../analytics/index.md).** Homework scores and exam feedback go into your gradebook. Every homework
+attempt is kept, without a name, so you can see which problems take the most tries and which rubric items students miss.
 
 ---
+
+## Is it for you?
+
+**It fits well if** you want students to practice on open-ended problems with quick feedback, your exams are supervised, and homework can count for little.
+
+**Look at something else if** homework has to be secure. LLM Grader doesn't watch students, lock their browser or detect AI. For scores that show what a
+student did alone, without an exam, use a tool made for controlled assessment.
+
+**It needs some work from you.** Your course is a set of files, in a repository. An agent can write and run most of it, but the rubrics are yours to judge.
 
 ## Evaluating it
 
@@ -79,8 +56,8 @@ Each term's rubrics come out sharper than the last.
   and what is stored.
 - **[Data Privacy](./dataprivacy.md)**: what is sent to the grading model and
   what is kept.
-- **[Academic Integrity](./academicintegrity.md)**: why homework feedback is
-  formative, and how signed submissions keep scores honest.
+- **[Academic Integrity](./academicintegrity.md)**: what a homework score
+  means, and what a signature does and doesn't prove.
 
 **Cost.** Grading runs on OpenAI or Claude models, on an API key you supply or each
 student supplies. A homework answer costs from a fraction of a cent to a few
@@ -97,6 +74,7 @@ an MS course at NYU, and has graded more than 10,000 answers. The table is for F
 | Feature | Status |
 | --- | --- |
 | Homework on the portal, with Gradescope autograders | Used for every homework, all term |
+| Homework in students' own files, or with an agent | New; not yet used in a class |
 | Building courses with an agent, and blind AI tests | In use for writing the course's units |
 | Analytics | In use; the MCP usage log and the ready-made queries are new |
 | The course MCP | Live, and new this term |

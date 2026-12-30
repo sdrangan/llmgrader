@@ -1,7 +1,7 @@
 ---
 title: Labs and Coding Projects
 parent: Overview
-nav_order: 2.5
+nav_order: 4
 has_children: false
 ---
 
@@ -55,6 +55,13 @@ The code computes all three densities correctly, so **every test passed**. But t
 all the same. The grader saw it, and found the line of code to fix:
 
 <img src="../images/labs/feedback.png" alt="The portal's feedback: Partial, 2 of 4. The code computes the KDE correctly, 2 of 2. The plots get 0 of 2, because every panel plots density[1], the width-0.25 density. Your own run of the lab's checks passed 3 of 3" width="100%" style="border: 1px solid #d0d7de;">
+
+### Together, they find what looks right and isn't
+
+In another test submission, a notebook, the plots look right, and get full credit. But in SciPy, `bw_method` is not the width that the question asks for.
+The instructor's test flagged the number, and the grader found the reason in the code:
+
+<img src="../images/labs/notebook_graded.png" alt="An excerpt of a student's notebook, lab.ipynb: a loop that calls gaussian_kde with bw_method set to each width, and the three density plots it makes, spiky, smooth and one wide blob. Below it, the grade: Partial, 3 of 4. The code gets 1 of 2, because bw_method is a data-dependent factor and not the kernel's standard deviation. The plots get 2 of 2" width="600">
 
 ---
 
