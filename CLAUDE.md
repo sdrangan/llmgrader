@@ -694,7 +694,8 @@ has no terminal, so `set_key` opens a window, and the agent never sees the key.
 `grades/` has the last grade of each question and is ignored by Git; `grades_final/` has those that count, is meant to be committed, and
 is written only by `copy_grades` and `submit` (`grades.py`). Nothing is paid for twice: a grade is kept with a hash of what was graded, and a job's id as soon as it starts. Model
 text is escaped before it is formatted. The students' skill, `skills/llmgrader-work`, ships in the tool, and `start` copies
-it into their repository. It tutors, and never refuses a student who is stuck.
+it into their repository. It tutors, and never refuses a student who is stuck. The instructor's
+`agent_guidelines.md`, in the public course repository, is the one file whose instructions it follows, and only on how to help; `start` never copies it.
 
 **The starter and cloud sessions** (`plans/student_starter.md`). `services/starter.py` writes the public repository that students copy, never fork. A copy
 gets no later change, so nothing that can go out of date goes in; `README.md` and `CLAUDE.md` are the instructor's after the first time. The skill in

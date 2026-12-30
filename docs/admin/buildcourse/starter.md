@@ -54,6 +54,7 @@ The address of your public course repository comes from the `<code repo=...>` of
 `--repo https://github.com/you/mycourse`. `--no-connector` leaves out `.mcp.json`.
 
 **3. Read it, then commit and push it.** `README.md` and `CLAUDE.md` are yours from now on, and are never written again. Your rules on using AI belong in both.
+How the agent should help with one lab or unit goes in [`agent_guidelines.md`](../students/guidelines.md), in your class repo.
 
 **4. On GitHub,** turn on **Settings → General → Template repository**. That gives students the button **Use this template**.
 
