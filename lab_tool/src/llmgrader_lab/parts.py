@@ -23,6 +23,7 @@ class Run:
     ran: list[tuple[str, float]] = field(default_factory=list)
     printed: str = ""                       # the end of the code's output, if it stopped
     problem: str = ""                       # why nothing was saved
+    mistake: bool = False                   # the author's own files are why
     steps: dict[str, tuple[str, str]] = field(default_factory=dict)     # of a lab in steps: the state, and why
     grades: list[list] = field(default_factory=list)                    # its grade steps: name, question, part
     stopped: str = ""                       # why it did not get to its last step
@@ -162,7 +163,7 @@ def _outcome(lines: list[dict], late: bool, time_limit: int) -> tuple[Run, dict 
     out = Run(ran=[(x["ran"], x["seconds"]) for x in lines if "ran" in x])
     mistake = next((x["lab_error"] for x in lines if "lab_error" in x), None)
     if mistake:
-        return Run(problem=f"The lab's own checks have a mistake: {mistake}. Please tell your instructor"), None, None
+        return Run(problem=f"The lab's own checks have a mistake: {mistake}. Please tell your instructor", mistake=True), None, None
     end = next((x for x in lines if "done" in x), None)
     stopped = next((x["stopped"] for x in lines if "stopped" in x), None)
     out.printed = next((x["printed"] for x in lines if "printed" in x), "")

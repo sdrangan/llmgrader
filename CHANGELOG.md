@@ -6,6 +6,9 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **Fixes from the first lab converted to steps** (`llmgrader-lab` 0.10.1). `check` says when the lab's files are not the portal's version, in place of "tell
+  your instructor". A step that made no plot says to return the figure, and a waiting step names only the step that sets the variable.
+  `llmgrader_publish_lab` warns of files that students still get and the lab no longer publishes. `llmgrader_validate` takes a folder.
 - **The student guide on labs starts from the student's own files and an agent.** [Do a Lab](docs/student/lab.md) is rewritten, and
   [Do a Lab in Steps](docs/student/labsteps.md) and [A Lab Graded from GitHub](docs/student/labgithub.md) are new. All guides and both skills now say
   **course repo** for the public repository that students read, and **work repo** for a student's own. `llmgrader-lab` 0.10.0 has the skill.

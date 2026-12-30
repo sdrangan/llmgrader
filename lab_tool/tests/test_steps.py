@@ -586,6 +586,56 @@ def names(found):
     return tuple([s.name for s in part] for part in found)
 
 
+def test_a_figure_that_is_not_returned(tmp_path, capsys):
+    class Plots:
+        def show(self):
+            self.drawn = 1
+
+        def write(self):
+            self.text = 1
+
+    p = Plots()
+    make(tmp_path, p.show, p.write, show=dict(files="a.png"), write=dict(files="a.csv")).run()
+    out = capsys.readouterr().out
+    assert "[FIX]   show: it did not make a.png. Return the figure from show()\n" in out
+    assert "[FIX]   write: it did not make a.csv\n" in out
+
+
+def test_a_wait_names_the_step_that_sets_the_variable(tmp_path, capsys):
+    class Radio:
+        def first(self):
+            self.x = 1 / 0
+
+        def loss(self):
+            self.scale = 1 / 0
+            self.loss_db = 3
+
+        def other(self):
+            self.y = 1 / 0
+
+        def show(self):
+            return self.loss_db
+
+        def dynamic(self):
+            return getattr(self, "named_nowhere")
+
+    r = Radio()
+    lab = make(tmp_path, r.first, r.loss, r.other, r.show, r.dynamic)
+    out = {o.name: o for o in lab.run()}
+    assert out["show"].text == "uses loss_db, which is not set yet. See loss" and out["show"].uses == ("loss",)
+    assert out["dynamic"].text.endswith("See first and loss and other"), "none of them says that it sets it"
+
+
+def test_a_check_that_waits_before_its_first_result_is_one_line(tmp_path, capsys):
+    class Unwritten(Points):
+        def draw(self):
+            self.X = ...
+
+    p = Unwritten()
+    make(tmp_path, p.draw, LabChecks(p, Density(p)).points_check).run()
+    assert "[wait]  points_check: uses X, which is not set yet\n" in capsys.readouterr().out
+
+
 def test_an_instruction_has_no_outcome(tmp_path):
     lab = guided(tmp_path)
     done = lab.run()

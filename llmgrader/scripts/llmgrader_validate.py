@@ -2,6 +2,7 @@
 """Check unit XML files and a course config, free and fast.
 
     llmgrader_validate units/unit02_fsm/fsm.xml    # one unit, against the course config above it
+    llmgrader_validate labs/kde                    # the unit in a folder
     llmgrader_validate llmgrader_config.xml        # the config and every unit it lists
     llmgrader_validate                             # ./llmgrader_config.xml
 
@@ -18,6 +19,7 @@ import sys
 from pathlib import Path
 
 from llmgrader.services.authoring_check import check_path, default_targets, relpath
+from llmgrader.services.lab_publish import PublishError, find_unit
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "paths", nargs="*", type=Path,
-        help="unit XML files or llmgrader_config.xml (default: ./llmgrader_config.xml)",
+        help="unit XML files, a folder with one, or llmgrader_config.xml (default: ./llmgrader_config.xml)",
     )
     parser.add_argument("--strict", action="store_true", help="fail on warnings too")
     parser.add_argument("--quiet", action="store_true", help="print only problems")
@@ -47,6 +49,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{path}: does not exist", file=sys.stderr)
             failed = True
             continue
+        if path.is_dir():
+            try:
+                path = (default_targets(path) or [find_unit(path)])[0]
+            except PublishError as exc:
+                print(exc, file=sys.stderr)
+                failed = True
+                continue
         report = check_path(path)
         name = relpath(report.path, cwd)
         if report.errors:

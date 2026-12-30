@@ -127,7 +127,13 @@ def run_checks(work: Work, q: Question, then: bool = True) -> bool:
         else:
             ran = parts.run(folder, work.lab_with(q), whole)
         if ran.problem:
-            show([(False, ran.problem)])
+            problem, now = ran.problem, (q.item.get("checks") or {}).get("hash")
+            if ran.mistake and now and parts.checks_hash(folder, whole) != now:
+                # What to run comes from the portal, so with other files here it need not be anybody's mistake.
+                problem = (f"{' or '.join(whole.checks.sources)} is not the version that the portal has, so the checks could not run. "
+                           "If your copy of the course repository is old, update it and run start again. If the lab has just changed, the "
+                           f"portal may not have the change yet. ({ran.problem})")
+            show([(False, problem)])
             return False
         printed = ran.printed
         rows += [("", (True, f"{name} ran in {seconds:.1f} s")) for name, seconds in ran.ran]

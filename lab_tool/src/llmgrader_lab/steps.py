@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import dis
 import functools
 import hashlib
 import inspect
@@ -37,6 +38,7 @@ STEPS = "steps"                         # in RESULTS: the variables that each st
 DEBUGGERS = re.compile(r"[\\/](pydevd|debugpy|_pydevd?_\w+|pdb\.py|bdb\.py)")
 
 OK, FIX, TODO, WAIT, SAVED, SKIP = "ok", "FIX", "TODO", "wait", "saved", "skip"
+FIGURES = (".png", ".jpg", ".jpeg", ".pdf", ".svg")
 #: What is not a failure.
 GOOD = (OK, SAVED, SKIP)
 
@@ -247,7 +249,7 @@ class Outcome:
 
     def __str__(self) -> str:
         head = f"{f'[{self.state}]':7} {self.name}"
-        if self.checks is None:
+        if not str(self.checks or ""):
             out = head + (f": {self.text}" if self.text else "")
         else:
             out = head + "".join(f"\n    {line}" for line in self.text.splitlines())
@@ -558,7 +560,7 @@ class Lab:
         if (error or call.wait) and call.checks and call.checks[-1].results:
             checks = call.checks[-1]
         if not call.wait and call.missing and error is call.missing[0]:
-            call.after = self._not_done(call.missing[1])
+            call.after = self._not_done(call.missing[1], call.missing[2])
             if call.after:
                 call.wait = f"uses {call.missing[2]}, which is not set yet. See {' and '.join(call.after)}"
         if call.wait:
@@ -586,11 +588,14 @@ class Lab:
                 plt.close(result)
             result = None
         lost = [f.relative_to(RESULTS).as_posix() for f in files if not f.is_file()]
+        hint = ""
+        if len(files) == len(lost) == 1 and files[0].suffix.lower() in FIGURES and isinstance(step, FunctionStep):
+            hint = f". Return the figure from {getattr(step.function, '__name__', 'the function')}()"
         idle = not call.sets and result is None and not call.printed and not self._changes(call)[0]
         if idle and (lost or not files):
-            return TODO, f"it has not made {' or '.join(lost)} yet" if lost else "it has not set anything yet", None
+            return TODO, f"it has not made {' or '.join(lost)} yet{hint}" if lost else "it has not set anything yet", None
         if lost:
-            return FIX, "\n".join(filter(None, [str(checks or ""), f"it did not make {' or '.join(lost)}"])), checks
+            return FIX, "\n".join(filter(None, [str(checks or ""), f"it did not make {' or '.join(lost)}{hint}"])), checks
         return OK if not checks or checks.passed else FIX, step.completion_text(result), checks
 
     def _changes(self, call: _Call) -> tuple[list[Key], list[Key]]:
@@ -601,9 +606,12 @@ class Lab:
                 sets.append(key)
         return sets, list(call.reads)
 
-    def _not_done(self, target: object) -> list[str]:
-        """The earlier steps of an object that failed, and so may be why one of its variables is not there."""
-        return [s.name for s in self.steps if s.target is target and s.name in self._out and not self._out[s.name].good]
+    def _not_done(self, target: object, name: str) -> list[str]:
+        """The earlier steps of an object that failed, and so may be why a variable of its is not there."""
+        failed = [s for s in self.steps if s.target is target and s.name in self._out and not self._out[s.name].good]
+        # Those whose code sets it, or else those that wait for nothing else.
+        return [s.name for s in [s for s in failed if name in _names_set(s)]
+                or [s for s in failed if self._out[s.name].state != WAIT] or failed]
 
     def _sources(self, step: LabStep, outcome: Outcome) -> tuple[str, ...]:
         """The lab's own files that a step's outcome came from."""
@@ -698,6 +706,17 @@ class Lab:
 def _exit(code: int) -> None:
     if "debugpy" not in sys.modules:    # there, it would look like one more error to stop at
         sys.exit(code)
+
+
+def _names_set(step: LabStep) -> set[str]:
+    """The names of the attributes that a step's own function assigns to, of any object."""
+    left, found = [getattr(inspect.unwrap(getattr(step, "function", step)), "__code__", None)], set()
+    while left:
+        code = left.pop()
+        if inspect.iscode(code):
+            found |= {i.argval for i in dis.get_instructions(code) if i.opname == "STORE_ATTR"}
+            left += code.co_consts
+    return found
 
 
 def _file_of(cls: type) -> str | None:

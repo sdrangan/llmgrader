@@ -97,6 +97,11 @@ def main(argv: list[str] | None = None) -> int:
         print("\nAlso in the public folders, not from this unit, and left alone:")
         for line in plan.others:
             print(f"  {line}")
+    if plan.copied:
+        print("\nWARNING: these files are in the lab's public folder, and this lab does not publish them. Students get a copy of "
+              "each one.\nIf an earlier version of the lab made a file, delete it:")
+        for line in plan.copied:
+            print(f"  {line}")
     if args.check:
         print(f"\n{len(plan.stale)} file(s) out of date. Run llmgrader_publish_lab {args.lab}." if plan.stale
               else "\nUp to date.")

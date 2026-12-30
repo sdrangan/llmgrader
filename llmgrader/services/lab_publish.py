@@ -58,6 +58,9 @@ DEFAULT_IGNORE = ("__pycache__/", ".ipynb_checkpoints/", ".pytest_cache/", ".git
 #: What running a lab in parts leaves behind.
 RESULT_FOLDERS = (f"{lab_rules.RESULTS}/", f"{lab_rules.FINAL}/")
 
+#: For the students' agent, which reads it in the public repository. `start` does not copy it.
+GUIDELINES = "agent_guidelines.md"
+
 TOOL = "llmgrader-lab>=0.7"
 
 #: A line shorter than this is too common to show a leak: "end", "else:", ");".
@@ -87,6 +90,8 @@ class Plan:
     withheld: list[str] = field(default_factory=list)
     #: Files in the unit's public folders that this does not write.
     others: list[str] = field(default_factory=list)
+    #: Those of them that `llmgrader_work start` copies to students, such as a file of an earlier version.
+    copied: list[str] = field(default_factory=list)
     #: What the lab's checks found on the solution and the starting files.
     checked: list[str] = field(default_factory=list)
 
@@ -663,6 +668,9 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
     plan.others = [rel for at in (folder, image_folder) for p in sorted((public / at).rglob("*"))
                    if p.is_file() and (rel := p.relative_to(public).as_posix()) not in outputs
                    and not _ignored(rel, list(DEFAULT_IGNORE))]
+    plan.copied = [rel for rel in plan.others if rel.startswith(f"{folder}/") and PurePosixPath(rel).name.lower() != GUIDELINES
+                   and not rel.removeprefix(f"{folder}/").startswith((*RESULT_FOLDERS, "grades/", "grades_final/"))]
+    plan.others = [rel for rel in plan.others if rel not in plan.copied]
     return plan
 
 
