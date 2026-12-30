@@ -3,9 +3,9 @@
      role="img" aria-labelledby="t d">
   <title id="t">How a lab works</title>
   <desc id="d">On the student's computer: write code from the starting files, check it with the instructor's
-    checks, fix it and check again, and keep a run. The run is pushed to the student's public GitHub
-    repository. The portal reads the files from there and a model grades them on the rubric. The student
-    reads the feedback, improves the work and pushes again. The instructor writes the starting files, the
+    checks, fix it and check again, and keep a run. The lab's files are handed in, as a folder or as a link
+    to GitHub. The portal reads them and a model grades them on the rubric. The student reads the feedback,
+    improves the work and has it graded again. The instructor writes the starting files, the
     checks and the rubric.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -33,7 +33,7 @@
   <rect x="12" y="14" width="650" height="196" rx="16" fill="#fafafa" stroke="#d1d5db"/>
   <text class="lane" x="337" y="38" fill="#6b7280">THE STUDENT'S COMPUTER</text>
   <rect x="682" y="14" width="204" height="196" rx="16" fill="#f1faee" stroke="#b5dfae"/>
-  <text class="lane" x="784" y="38" fill="#3c9a46">GITHUB</text>
+  <text class="lane" x="784" y="38" fill="#3c9a46">HANDED IN</text>
   <rect x="906" y="14" width="202" height="196" rx="16" fill="#f2f3fd" stroke="#c5caf2"/>
   <text class="lane" x="1007" y="38" fill="#4f5bd5">LLM GRADER PORTAL</text>
 
@@ -47,7 +47,7 @@
   </g>
   <g class="hub" filter="url(#shadow)">
     <rect class="box" x="698" y="96" width="172" height="66" rx="10"/>
-    <text class="title" x="784" y="124">Public repository</text><text class="sub" x="784" y="144">code, plots, README</text>
+    <text class="title" x="784" y="124">The lab's files</text><text class="sub" x="784" y="144">a folder, or a GitHub link</text>
   </g>
   <g class="llm" filter="url(#shadow)">
     <rect class="box" x="922" y="96" width="172" height="66" rx="10"/>
@@ -56,11 +56,11 @@
 
   <path class="flow" d="M202,129 H249"/>
   <path class="flow" d="M423,129 H470"/>
-  <path class="flow" d="M644,129 H696"/><text class="edge" x="672" y="86">push</text>
-  <path class="flow" d="M870,129 H920"/><text class="edge" x="896" y="86">link</text>
+  <path class="flow" d="M644,129 H696"/><text class="edge" x="672" y="86">send</text>
+  <path class="flow" d="M870,129 H920"/><text class="edge" x="896" y="86">read</text>
   <path class="flow" d="M337,96 C337,58 116,58 116,94"/><text class="edge" x="226" y="60">fix</text>
   <path class="flow" d="M1008,162 V236 Q1008,250 994,250 H176 Q162,250 162,236 V164"/>
-  <text class="edge" x="585" y="243">feedback on each rubric item: improve the work, and push again</text>
+  <text class="edge" x="585" y="243">feedback on each rubric item: improve the work, and grade it again</text>
 
   <g class="tie"><path d="M80,162 V284"/><path d="M337,162 V284"/><path d="M1050,162 V284"/></g>
   <g class="you">

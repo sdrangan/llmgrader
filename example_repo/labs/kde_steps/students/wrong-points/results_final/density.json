@@ -2,7 +2,7 @@
   "format": 1,
   "lab": "kde_steps",
   "part": "density",
-  "checks": "sha256:a7024d8511ced4015195e521b3a9590d52048236a7e8986926b45652e07bc78f",
+  "checks": "sha256:3fce11533b801e35be08f1e4958d08bff13b5ba6785c9bdf04578c5f54527b60",
   "files": {
     "density.py": "sha256:68181bf7e2ce852a94711efab2c53a1d45f146928d509555d15c63426d3c7602",
     "points.py": "sha256:d458c58cc49b59842bde3a125a21619fae8879fa26522b464e1f716cd97bc9b6",

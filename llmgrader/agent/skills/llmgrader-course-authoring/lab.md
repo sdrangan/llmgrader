@@ -33,7 +33,7 @@ Propose, in one message:
   tell a wrong answer: what each looks for, and what it tells the student;
 - **one program, or steps** (`labformat.md#a-lab-in-steps`). Suggest steps for a lab of several parts, one with a slow or a hardware
   step, or one where students need to know early that something is wrong. Suggest one program for a short lab, or if
-  students are to design the program themselves or use a notebook. For steps, list them in order: the class and method of each, what it sets or which
+  students are to design the program themselves or use a notebook. For steps, list them in order: what the student does, the class and method that the lab then runs, what it sets or which
   file it makes, and where the checks and the grade steps go;
 - **the files that students submit**, with their exact paths
   (`labformat.md#the-files-students-submit`). Ask for each plot as a file: a notebook is read
@@ -104,6 +104,8 @@ to `results/`, and `<submission>` asks for `results_final/`.
 - One class for each part, in a file of its own. Students write methods with no arguments, and keep variables in `self`.
 - **Make each step one thing that a student can finish and look at.** Put a check after each step that later ones build on, and before
   the plot of it.
+- **Put an `InstructionStep` before each piece of work of the student,** in the imperative, with the file and what to complete: "Complete the TODOs in
+  draw(), in points.py". Also for work without code, such as connecting hardware or explaining a plot. Don't repeat the question or give away the solution.
 - Give every method a docstring, and a stub such as `self.Xtr = ...` for each variable that it has to set.
 - A constructor only stores what it is given.
 - Use `needs` and `files` only for a step that takes long or needs hardware, in a file of its own. It passes on results in files, and never in `self`.
@@ -189,7 +191,7 @@ If it stops, fix the cause:
   published file. Use `<allow_shared>` only for a line that says nothing about the
   answer, and show the instructor which.
 
-For the first lab, offer to add `llmgrader-lab>=0.8` (`>=0.9` for a lab in steps) to the public repository's
+For the first lab, offer to add `llmgrader-lab>=0.8` (`>=0.10` for a lab in steps) to the public repository's
 `requirements.txt`: it is the student's tool for starting a lab, checking it and having it graded
 (`docs/student/local.md`).
 

@@ -48,7 +48,7 @@ RUBRIC_FILE = "RUBRIC.md"
 PUBLISH_OWN = (lab_rules.RESPONSES, RUBRIC_FILE)
 
 #: The student's tool, from the version that can run a lab in steps (plans/lab_steps.md).
-STEPS_TOOL = "llmgrader-lab>=0.9"
+STEPS_TOOL = "llmgrader-lab>=0.10"
 
 #: The longest side of an image sent to a model, and its largest size.
 MAX_IMAGE_SIDE = 2000

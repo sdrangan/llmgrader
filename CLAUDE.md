@@ -727,6 +727,7 @@ what the step read and set, and what a failed check holds back. Never cache a va
 `check` runs the same engine: `runner.run_steps` finds the lab through `steps.hosted`, and `parts.run_steps` writes every question's
 record from one run. `uses` in a record says which files each check and plot came from, and `Results.out_of_date` goes by it. A
 result with no entry may depend on anything. A lab without steps must keep giving the same bytes.
+An `InstructionStep` is what the student does: it runs nothing and has no outcome, so it is never in a record. `Lab.to_do` picks the one shown as `Next`.
 A `GradeStep` costs money, so it runs only for `--grade <step>`, which names one and runs nothing else; `check` must always skip it. It
 imports `grade.py` when it runs and never sooner, since the runner loads `steps.py` in a Python that may lack the tool.
 `lab_publish` runs it once on the solution, where every step has to work, and once on the starting files; `Run.steps` and `Run.grades` are for that

@@ -16,18 +16,18 @@ part needs the one before it.
   (`docs/admin/deploy/upgrade.md`).
 - **`<course_id>` and `<portal>`** in `llmgrader_config.xml`. Ask for the portal's
   address. Never make one up, or choose the permanent id yourself.
-- **A public class repository**, cloned beside this one
+- **A public course repo**, cloned beside this one
   (`docs/admin/students/classrepo.md`). Ask whether the class already has one, for
   its website for example. **Stop** before you create one on GitHub.
 
-Offer to add `llmgrader-lab>=0.8` to the class repository's `requirements.txt`. It
+Offer to add `llmgrader-lab>=0.8` to the public course repo's `requirements.txt`. It
 is the students' tool.
 
 ## 2. Publish a unit
 
 Go on with [lab.md](lab.md#6-stop-3-before-publishing). The command and the stop are the
 same for a unit without a lab. Without an MCP config, add
-`--public <class repository>`.
+`--public <public course repo>`.
 
 ## 3. The template that students copy
 
@@ -41,7 +41,7 @@ Only if students will work with an agent (`docs/admin/buildcourse/starter.md`).
    llmgrader_publish_starter <template folder> --dry-run
    ```
 
-   Without an MCP config, add `--repo <the class repository's address>` before
+   Without an MCP config, add `--repo <the public course repo's address>` before
    `--dry-run`. Show the list, then run it without `--dry-run`.
 3. **Stop**, and show `README.md` and `CLAUDE.md`. Ask for the course's rules on using
    AI, and write them into both in the instructor's words. If they have none yet,

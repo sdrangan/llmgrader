@@ -1,34 +1,37 @@
 ---
-title: Set Up Your Repository
+title: Set Up Your Repositories
 parent: Student Guide
 nav_order: 2
 has_children: false
 ---
 
-# Set Up Your Repository
+# Set Up Your Repositories
 
 You do this once for a course. You work with **two repositories, side by side**:
 
+- **The course repo** is your instructor's. It has the questions, the starting files of labs, and other material.
+- **Your work repo** is yours, and private. It has your answers, your labs and your grades.
+
 ```
 courses/
-  mycourse/            the class repo. Read it, don't change it
-  mycourse-work/       your own repo, private: answers, labs, grades
+  mycourse/            the course repo. Read it, don't change it
+  mycourse-work/       your work repo, private: answers, labs, grades
 ```
 
-Two are more trouble than one, and there is a reason: the class repo changes during the term. You can update it at any time, and it
+Two are more trouble than one, and there is a reason: the course repo changes during the term. You can update it at any time, and it
 never collides with your work.
 
 | Step | With an agent | By hand |
 |---|---|---|
-| 1. Make your own repo | You | You |
-| 2. Get both repos on your computer | You clone yours, and the agent clones the class's | You |
+| 1. Make your work repo | You | You |
+| 2. Get both repos on your computer | You clone yours, and the agent clones the course's | You |
 | 3. Install the tool | The agent | You |
 | 4. Save your API key | You type it, in a window that the agent opens | You |
 
 **In the cloud,** you do step 1, and save your key in the settings of your cloud environment. There is nothing to install. See [In the
 cloud](./claude.md#in-the-cloud).
 
-## 1. Make your own repo
+## 1. Make your work repo
 
 You need a free account on [GitHub](https://github.com/).
 
@@ -58,7 +61,7 @@ git clone https://github.com/<instructor>/mycourse.git
 git clone https://github.com/<your-username>/mycourse-work.git
 ```
 
-**With an agent, clone only your own.** Open that folder in the agent, and say "I would like to start the unit 1 problems". It does the rest, and
+**With an agent, clone only your work repo.** Open that folder in the agent, and say "I would like to start the unit 1 problems". It does the rest, and
 asks you for the key when it is needed. Go on with [Do a Unit with an Agent](./claude.md).
 
 ## 3. Install the tool
@@ -105,7 +108,7 @@ Restart VS Code after you change a variable. Its terminals keep the ones from wh
 
 ## During the term
 
-- **Get new class material** with `git pull` in the class repo.
-- **Save your work** by committing and pushing your own repo, now and then.
+- **Get new course material** with `git pull` in the course repo.
+- **Save your work** by committing and pushing your work repo, now and then.
 
 Next: [do a unit with an agent](./claude.md), or [by hand](./local.md).

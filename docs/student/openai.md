@@ -28,7 +28,7 @@ the account needs credit.
 | You work | Where to save it |
 |---|---|
 | On the portal | **File → Preferences**. Paste it in the box for that company, and press **Save** |
-| In your repo, by hand | Run `llmgrader_work set_key`. See [Set Up Your Repository](./repo.md#4-save-your-api-key) |
+| In your work repo, by hand | Run `llmgrader_work set_key`. See [Set Up Your Repositories](./repo.md#4-save-your-api-key) |
 | With an agent, on your computer | Ask it to run `set_key`, and paste the key in the window that opens |
 | With an agent, in the cloud | In the settings of your cloud environment. See [In the cloud](./claude.md#in-the-cloud) |
 
@@ -47,7 +47,7 @@ Usually you don't choose: your instructor sets how hard each question is, and yo
 To choose one yourself:
 
 - **On the portal,** press the **gear** to the right of **Grade**. **Default models from** in the same dialog sets whose models your questions start with.
-- **In your repo,** add `--model standard` to `grade`, or name a model. See [the options](./local.md#have-it-graded).
+- **In your work repo,** add `--model standard` to `grade`, or name a model. See [the options](./local.md#have-it-graded).
 
 ### OpenAI models
 

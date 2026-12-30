@@ -17,12 +17,12 @@ Make it in the place where you had the unit graded:
 | You worked | Do this | The file |
 |---|---|---|
 | On the portal | **File → Switch View → Dashboard**, check your points, and press **Download Submission** | In your browser's downloads |
-| In your repo | `llmgrader_work submit units/one/problems` | `grades_final/submission.zip`, in the unit's folder |
+| In your work repo | `llmgrader_work submit units/one/problems` | `grades_final/submission.zip`, in the unit's folder |
 | With an agent | Say "Make the submission" | The same |
 | In a chat | A chat has no official grades. Answer in one of the other ways first | |
 
 - **On the portal,** use the same browser that you had the work graded in.
-- **In your repo,** only the grades that you [copied to `grades_final/`](./local.md#keep-the-grades-that-count) go into the file.
+- **In your work repo,** only the grades that you [copied to `grades_final/`](./local.md#keep-the-grades-that-count) go into the file.
 
 ## Upload the file
 

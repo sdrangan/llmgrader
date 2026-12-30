@@ -258,7 +258,7 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts:
     uploads = any(s in lab_rules.UPLOADS for s in sources)
     private = "private-github" in sources
     repository = "public or private" if private and "github" in sources else "private" if private else "public"
-    steps = ["In a folder of your own, beside your copy of the course repository, "
+    steps = [f"In {'your work repo' if uploads else 'a folder of your own'}, beside your copy of the course repo, "
              f"`{commands['start']}` copies this folder into yours. Copying it by hand is fine too."
              + ("" if uploads else f" Yours has to be in a **{repository} GitHub repository of your own**."),
              "Do the work there. These files must be at these paths, capitals included:"]
@@ -406,7 +406,7 @@ def _run_checks(lab_parts: list[dict], files: dict[str, bytes], python: str):
     try:
         from llmgrader_lab import parts as tool, rules
         if needs:
-            from llmgrader_lab import steps  # noqa: F401
+            from llmgrader_lab.steps import InstructionStep  # noqa: F401
     except ImportError as exc:
         raise PublishError("This lab has checks, and running them needs the student's tool: "
                            f"pip install \"{needs or TOOL}\"") from exc

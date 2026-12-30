@@ -13,9 +13,7 @@ computer, with their own tools**, and hand in the folder, or a link to it on Git
 own tests check the numbers while they work. Then a model reads the code, looks at the
 plots, and grades both on your rubric.
 
-The example below takes a link to a public repository.
-
-<img src="../images/labs/lab_flow.svg" alt="On the student's computer: write code, check it, fix it, and keep a run. The student pushes it to a public GitHub repository and gives the portal the link. The portal grades the files on the rubric, and the student improves the work and pushes again. The instructor writes the starting files, the checks and the rubric" width="100%">
+<img src="../images/labs/lab_flow.svg" alt="On the student's computer: write code, check it, fix it, and keep a run. The files are handed in, as a folder or a link to GitHub. The portal grades them on the rubric, and the student improves the work and has it graded again. The instructor writes the starting files, the checks and the rubric" width="100%">
 
 {: .warning }
 This is new. It has been tried on the example lab below, with test submissions that we

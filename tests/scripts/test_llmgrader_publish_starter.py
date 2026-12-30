@@ -54,7 +54,7 @@ def test_what_the_instructor_wrote_stays(soln, capsys):
     target = soln / "template"
     (target / "README.md").write_text("# mycourse-work-template\nA starter.\n", encoding="utf-8")     # as GitHub makes it
     run = ["../template", "--repo", REPO]
-    assert main(run) == 0 and "Make your own private copy" in (target / "README.md").read_text(encoding="utf-8")
+    assert main(run) == 0 and "Make your work repo" in (target / "README.md").read_text(encoding="utf-8")
     ours = (target / "CLAUDE.md").read_text(encoding="utf-8") + "\nOur rules on AI.\n"
     (target / "CLAUDE.md").write_text(ours, encoding="utf-8")
     (target / ".gitignore").write_text("old", encoding="utf-8")

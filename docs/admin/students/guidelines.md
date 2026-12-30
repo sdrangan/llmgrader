@@ -23,7 +23,7 @@ instructions and starting files.
 
 ## Where it goes
 
-In your **public class repo**:
+In your **public course repo**:
 
 | File | What it is for |
 |---|---|
@@ -33,7 +33,7 @@ In your **public class repo**:
 
 Where they differ, the one in the lab's or unit's folder counts.
 
-Agents read it in their copy of your class repo, which they update when a student starts a unit. So you can improve it during the term. `llmgrader_work start`
+Agents read it in their copy of your public course repo, which they update when a student starts a unit. So you can improve it during the term. `llmgrader_work start`
 does not copy it into the student's folder, and `llmgrader_publish_lab` leaves it alone.
 
 ## What to write

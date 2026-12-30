@@ -277,6 +277,20 @@ def test_an_old_plot_is_not_left(lab, world, capsys):
     assert not (lab / "results/scatter.png").exists()
 
 
+def test_instructions_are_not_in_the_record(lab, world):
+    """Only the version of the checks differs, since that is a hash of the build file."""
+    put(lab, points=POINTS.replace("os.urandom(8)", "bytes(8)"))
+    main(["check", "labs/kde"])
+    before = record(lab), record(lab, "density")
+    build = BUILD.replace("import FunctionStep,", "import FunctionStep, InstructionStep,")
+    for step, text in (("draw", "Write draw()"), ("fit", "Write fit()")):
+        build = build.replace(f'lab.add(FunctionStep("{step}"', f'lab.add(InstructionStep("write_{step}", "{text}"))\nlab.add(FunctionStep("{step}"')
+    course(world, lab, build=build)
+    assert main(["check", "labs/kde"]) == 0
+    after = record(lab), record(lab, "density")
+    assert all(b.pop("checks") != a.pop("checks") for a, b in zip(after, before)) and after == before
+
+
 def test_the_authors_mistakes(lab, world, capsys):
     for checks, build, why in [
         (CHECKS.replace('"mean"', '"median"'), BUILD, "it reports 'median', which is not in the lab's list"),

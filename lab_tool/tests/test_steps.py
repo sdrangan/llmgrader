@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from llmgrader_lab import steps
-from llmgrader_lab.steps import Checks, Config, FunctionStep, Lab, LabError, LabStep, load
+from llmgrader_lab.steps import Checks, Config, FunctionStep, GradeStep, InstructionStep, Lab, LabError, LabStep, load
 
 
 class Points:
@@ -547,13 +547,104 @@ def test_the_command(tmp_path):
         if __name__ == "__main__":
             lab.main()
         """))
-    assert cli(lab, "--list").stdout == "  draw  Draw the points\n  plot  Plot them\n"
+    assert cli(lab, "--list").stdout == "  runs  draw  Draw the points\n  runs  plot  Plot them\n"
     done = cli(lab, "--through", "draw", cwd=tmp_path)            # from any folder
     assert (done.returncode, done.stdout) == (0, "[ok]    draw: no error\n")
     assert load("draw", lab) == {"X": "1 2"} and not (tmp_path / "results").exists()
     done = cli(lab)
     assert (done.returncode, done.stdout) == (1, "[ok]    draw: no error\n[TODO]  plot: it has not set anything yet\n")
     assert "invalid choice" in cli(lab, "--through", "nothing").stderr
+
+
+def test_a_description_in_place_of_the_docstring(tmp_path):
+    p = Points()
+    assert FunctionStep("draw", p.draw).description == "Draw the points"
+    assert FunctionStep("draw", p.draw, description="Make them").description == "Make them"
+
+
+def guided(folder, good=True):
+    """Two parts, with an instruction for each, and one that nothing can confirm."""
+    p = Points()
+    d = Density(p)
+    c = LabChecks(p, d, good)
+    lab = Lab(folder)
+    lab.add(InstructionStep("write_points", "Write draw() and double()"))
+    for f in (p.draw, p.double, c.points_check):
+        lab.add(FunctionStep(f.__name__, f))
+    lab.add(InstructionStep("explain", """
+        Explain it in README.md
+        In two sentences"""))
+    lab.add(GradeStep("grade_points", "Points"))
+    lab.add(InstructionStep("choose", "Choose a grid"))
+    lab.add(InstructionStep("write_fit", "Write fit()"))
+    for f in (d.grid, d.fit, c.density_check):
+        lab.add(FunctionStep(f.__name__, f))
+    return lab
+
+
+def names(found):
+    return tuple([s.name for s in part] for part in found)
+
+
+def test_an_instruction_has_no_outcome(tmp_path):
+    lab = guided(tmp_path)
+    done = lab.run()
+    assert [o.name for o in done] == ["draw", "double", "points_check", "grade_points", "grid", "fit", "density_check"]
+    assert names(lab.to_do(done)) == (["explain"], []), "all is done, and nothing can confirm explain"
+    assert lab.run(Config(through="write_points")) == []
+    with pytest.raises(LabError, match="the instruction 'a' has no text"):
+        InstructionStep("a", "  \n")
+
+
+def test_what_to_do_next(tmp_path, monkeypatch):
+    lab = guided(tmp_path, good=False)
+    assert names(lab.to_do(lab.run())) == ([], ["write_points"]), "a failed check leads back to its instruction"
+    assert names(lab.to_do(lab.run(Config(keep_going=True)))) == ([], ["write_points"])
+    lab = guided(tmp_path)
+    for through, want in (("write_points", ([], ["write_points"])), ("draw", (["explain"], ["choose", "write_fit"])),
+                          ("points_check", (["explain"], ["choose", "write_fit"])), ("write_fit", (["explain"], ["choose", "write_fit"])),
+                          ("density_check", (["explain"], []))):
+        assert names(lab.to_do(lab.run(Config(through=through)))) == want, through
+    def fit(self):
+        """Not written"""
+
+    monkeypatch.setattr(Density, "fit", fit)
+    lab = guided(tmp_path)
+    assert names(lab.to_do(lab.run())) == (["explain"], ["choose", "write_fit"])
+
+
+def test_a_failure_before_every_instruction(tmp_path):
+    def first():
+        raise ValueError("no data")
+
+    lab = make(tmp_path, first)
+    lab.add(InstructionStep("write", "Write it"))
+    lab.add(FunctionStep("draw", Points().draw))
+    assert lab.to_do(lab.run()) == ([], []), "no instruction is about it"
+
+
+def test_the_command_says_what_to_do(tmp_path, capsys):
+    lab = guided(tmp_path)
+    lab.main(["--list"])
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "  YOU   write_points   Write draw() and double()" and out[1] == "  runs  draw           Draw the points"
+    assert out[4] == "  YOU   explain        Explain it in README.md" and out[5].startswith("  paid  grade_points   Have the portal")
+    lab.main(["--through", "points_check"])
+    assert capsys.readouterr().out.endswith("""
+[note]  explain: Explain it in README.md
+        In two sentences
+
+Next:   choose
+        Choose a grid
+        write_fit
+        Write fit()
+""")
+    with pytest.raises(SystemExit):
+        guided(tmp_path, good=False).main([])
+    assert capsys.readouterr().out.endswith("\n\nNext:   write_points\n        Write draw() and double()\n")
+    with pytest.raises(SystemExit):
+        lab.main(["--redo", "explain"])
+    assert "invalid choice" in capsys.readouterr().err
 
 
 def test_it_needs_only_the_standard_library():

@@ -112,13 +112,13 @@ def claude_md(c: Course) -> str:
     return f"""\
 # {c.name}: a student's work
 
-A student answers this course's questions, labs and projects in this repository, and the course portal grades them.
+A student answers this course's questions, labs and projects in this repository, their **work repo**, and the course portal grades them.
 
-- **Course repository:** {c.repo}. Keep a clone of it beside this folder, in `../{c.folder}`. Read it, and never change it.
+- **Course repo:** {c.repo}. Keep a clone of it beside this folder, in `../{c.folder}`. Read it, and never change it.
 - **Course portal:** {c.portal}/c/{c.id}
 {connector}
 **Use the skill `llmgrader-work`** for everything here: starting a unit, helping with a question, grading and submitting. It says
-how to get the course repository and the command `llmgrader_work`.
+how to get the course repo and the command `llmgrader_work`.
 
 This repository has the student's answers and grades, so it has to be private.
 """
@@ -131,10 +131,10 @@ def readme(c: Course) -> str:
 Start here to do the course's questions and labs in your own files, with Claude or with any editor. The portal grades them, as it
 does on [its page]({c.portal}/c/{c.id}).
 
-## 1. Make your own private copy
+## 1. Make your work repo
 
 1. Select **Use this template → Create a new repository**, at the top of this page on GitHub.
-2. Name it `{c.folder}-work`, and choose **Private**. Your answers will be in it.
+2. Name it `{c.folder}-work`, and choose **Private**. Your answers will be in it. This copy is your **work repo**.
 
 **Don't fork it.** A fork of a public repository can't be private. Without a GitHub account, select **Code → Download ZIP** instead,
 and work in that folder.

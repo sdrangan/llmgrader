@@ -1,11 +1,12 @@
 """A lab in steps (plans/lab_steps.md). The author's build file lists them, and the student runs it:
 
     lab = Lab()
+    lab.add(InstructionStep("write_draw", "Complete the TODOs in draw(), in points.py"))
     lab.add(FunctionStep("draw", points.draw))
     lab.add(FunctionStep("points_check", checks.points_check))
     lab.main()
 
-A step is a method of an ordinary class, with the lab's variables in ``self``. Nobody declares what a step uses or
+An `InstructionStep` is what the student does, and the other steps are what the lab does. Those are methods of an ordinary class, with the lab's variables in ``self``. Nobody declares what a step uses or
 sets: `Lab` watches the objects while a step runs. It imports only the standard library, and the student's files
 import nothing from it.
 """
@@ -21,6 +22,7 @@ import pickle
 import re
 import shutil
 import sys
+import textwrap
 import traceback
 import zipfile
 from abc import ABC, abstractmethod
@@ -150,9 +152,10 @@ class LabStep(ABC):
 
 
 class FunctionStep(LabStep):
-    """Calls a function or a bound method, with no arguments."""
+    """Calls a function or a bound method, with no arguments. Without *description*, `--list` shows the first line of
+    its docstring."""
 
-    def __init__(self, name: str, function, *, files=(), needs=None):
+    def __init__(self, name: str, function, *, files=(), needs=None, description: str | None = None):
         super().__init__(name, files=files, needs=needs)
         if not callable(function):
             raise LabError(f"the step '{name}' was given {function!r}, which cannot be called")
@@ -163,10 +166,25 @@ class FunctionStep(LabStep):
             self.target = function.__self__
         code = getattr(inspect.unwrap(function), "__code__", None)
         self.source = Path(code.co_filename).resolve() if code and os.path.isfile(code.co_filename) else None
-        self.description = (inspect.getdoc(function) or "").partition("\n")[0]
+        self.description = (inspect.getdoc(function) or "").partition("\n")[0] if description is None else str(description)
 
     def run(self, config: Config) -> Any:
         return self.function()
+
+
+class InstructionStep(LabStep):
+    """Says what the student has to do. Nothing runs, so it has no outcome: the steps after it, up to the next
+    instruction, show whether it is done."""
+
+    def __init__(self, name: str, text: str):
+        super().__init__(name)
+        self.text = textwrap.dedent(str(text)).strip()
+        if not self.text:
+            raise LabError(f"the instruction '{name}' has no text")
+        self.description = self.text.partition("\n")[0]
+
+    def run(self, config: Config) -> None:
+        """Nothing to run."""
 
 
 class GradeStep(LabStep):
@@ -396,15 +414,40 @@ class Lab:
         os.chdir(self.folder)
         try:
             for step in steps:
-                self._touched: set[int] = set()
-                outcome = self._out[step.name] = self._step(step)
-                outcome.sources = self._sources(step, outcome)
-                report(outcome)
+                if not isinstance(step, InstructionStep):
+                    self._touched: set[int] = set()
+                    outcome = self._out[step.name] = self._step(step)
+                    outcome.sources = self._sources(step, outcome)
+                    report(outcome)
                 if step.name == config.through:
                     break
         finally:
             os.chdir(back)
         return list(self._out.values())
+
+    def to_do(self, done: list[Outcome]) -> tuple[list[InstructionStep], list[InstructionStep]]:
+        """After a run: instructions that no step can confirm, and then those to follow next."""
+        out, groups = {o.name: o for o in done}, [([], [])]
+        for s in self.steps:
+            if isinstance(s, InstructionStep):
+                if groups[-1][1] or not groups[-1][0]:
+                    groups.append(([], []))
+                groups[-1][0].append(s)
+            elif isinstance(s, GradeStep):
+                if groups[-1][0] and not groups[-1][1]:     # so the instructions after it are other ones
+                    groups.append(([], []))
+            else:
+                groups[-1][1].append(s)
+        notes = []
+        for instructions, steps in groups:
+            ran = [out[s.name] for s in steps if s.name in out]
+            if not all(o.good for o in ran):
+                return notes, instructions          # none, if the step to fix comes before all instructions
+            if instructions and not steps:
+                notes += instructions
+            elif instructions and not ran:          # not reached, with --through
+                return notes, instructions
+        return notes, []
 
     def _read(self, call: _Call, key: Key, value) -> None:
         """A step's code reads a variable. Raises _Wait if it is one that must not be built on."""
@@ -611,11 +654,12 @@ class Lab:
             if hasattr(stream, "reconfigure"):
                 stream.reconfigure(errors="replace")
         names = [s.name for s in self.steps]
+        ran = [s.name for s in self.steps if not isinstance(s, InstructionStep)]
         ap = argparse.ArgumentParser(description="Run the lab's steps in order, and say how each one went.")
         ap.add_argument("--list", action="store_true", help="list the steps")
         ap.add_argument("--through", metavar="STEP", choices=names, help="stop after this step")
         ap.add_argument("--keep-going", action="store_true", help="also run the steps that use a failed result")
-        ap.add_argument("--redo", metavar="STEP", choices=names, action="append", default=[],
+        ap.add_argument("--redo", metavar="STEP", choices=ran, action="append", default=[],
                         help="run this step even if its files are up to date")
         ap.add_argument("--debug", action="store_true", help="stop at an error with Python's own message, or in your debugger")
         grades = [s.name for s in self.steps if isinstance(s, GradeStep)]
@@ -632,7 +676,8 @@ class Lab:
         if a.list:
             width = max(map(len, names), default=0)
             for s in self.steps:
-                print(f"  {s.name:{width}}  {s.description}".rstrip())
+                who = "YOU" if isinstance(s, InstructionStep) else "paid" if s.name in grades else "runs"
+                print(f"  {who:4}  {s.name:{width}}  {s.description}".rstrip())
             return
         try:
             done = self.run(Config(a.through, a.keep_going, tuple(a.redo), a.debug, a.grade, a.yes, params or {}))
@@ -640,6 +685,12 @@ class Lab:
             print(f"The lab has a mistake: {e}. Please tell your instructor", file=sys.stderr)
             _exit(2)
             return
+        if not a.grade:
+            notes, after = self.to_do(done)
+            for s in notes:
+                print(f"[note]  {s.name}: {s.text}".replace("\n", "\n        "))
+            for n, s in enumerate(after):
+                print(("\nNext:   " if not n else "        ") + s.name + textwrap.indent(f"\n{s.text}", " " * 8))
         if not all(o.good for o in done):
             _exit(1)
 

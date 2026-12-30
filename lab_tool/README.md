@@ -24,7 +24,7 @@ llmgrader_work submit units/one/problems              # make the zip that you up
   again to get what is new. It never overwrites your work.
 - **`grade`** uses your own API key. Save it once with `llmgrader_work set_key`, or set `OPENAI_API_KEY` or
   `ANTHROPIC_API_KEY`. It asks before each paid grade, and does not grade an answer again that has not changed.
-- **A lab in steps** has a `lab_build.py`. `python lab_build.py --through STEP` runs your code up to one step, and says how each went.
+- **A lab in steps** has a `lab_build.py`. `python lab_build.py --through STEP` runs your code up to one step, says how each went, and what to do next.
 - **`copy_grades`** copies your last grades from `grades/` to `grades_final/`. The next grade replaces the first, and never the second.
 - **`submit`** hands nothing in by itself: you upload `grades_final/submission.zip` to Gradescope.
 - **To do one question,** add its name or number, such as `llmgrader_work grade units/one/problems 2`.

@@ -6,7 +6,7 @@ which its checks run as a whole.
 | Path | What it is |
 |---|---|
 | `kde_steps.xml` | The lab: three questions, with files to submit, checks and rubric |
-| `lab_build.py` | The steps, in order. Students run it and don't change it |
+| `lab_build.py` | The steps, in order, with the instructions between them. Students run it and don't change it |
 | `checks.py` | The checks, which are steps too |
 | `soln/` | The three classes, with the parts that students write marked |
 | `plots/`, `results.md` | Expected plots and numbers |
@@ -15,7 +15,7 @@ which its checks run as a whole.
 | `tests/make_results.py` | Makes each submission's `results_final/`. Run it after a change to `checks.py`, `lab_build.py` or a submission |
 
 To run the solution, copy `soln/*.py`, `checks.py` and `lab_build.py` into one folder, and run `python lab_build.py` there. It needs
-NumPy, Matplotlib and `llmgrader-lab` 0.9. `llmgrader_publish_lab labs/kde_steps --run-checks` does the same, and also tries the
+NumPy, Matplotlib and `llmgrader-lab` 0.10. `llmgrader_publish_lab labs/kde_steps --run-checks` does the same, and also tries the
 starting files.
 
 Do not write what is wrong with a submission inside its folder: the grader would read it.

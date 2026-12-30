@@ -2,7 +2,7 @@
   "format": 1,
   "lab": "kde_steps",
   "part": "best-width",
-  "checks": "sha256:a7024d8511ced4015195e521b3a9590d52048236a7e8986926b45652e07bc78f",
+  "checks": "sha256:3fce11533b801e35be08f1e4958d08bff13b5ba6785c9bdf04578c5f54527b60",
   "files": {
     "density.py": "sha256:55ec4f78317407685811dfa673f73e71acf1da5fb734ee37c777f00e777fb1e5",
     "width.py": "sha256:66f95b0ab808de8d2a62be1cadfc9cde7b6488f4232906c7a582fb6d9360281f"
