@@ -56,7 +56,7 @@ DEFAULT_IGNORE = ("__pycache__/", ".ipynb_checkpoints/", ".pytest_cache/", ".git
 #: What running a lab in parts leaves behind.
 RESULT_FOLDERS = (f"{lab_rules.RESULTS}/", f"{lab_rules.FINAL}/")
 
-TOOL = "llmgrader-lab>=0.6"
+TOOL = "llmgrader-lab>=0.7"
 
 #: A line shorter than this is too common to show a leak: "end", "else:", ");".
 LEAK_MIN_CHARS = 10

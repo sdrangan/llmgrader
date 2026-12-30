@@ -1,5 +1,7 @@
 # Plan: answer any question in your own editor
 
+**Since 0.7.0, grades are in `grades/` and `grades_final/`, and keys can be saved (`student_starter.md`).**
+
 **Status: steps 1 to 3 are built (2026-12-30), in `llmgrader-lab` 0.6.0. Step 4 is not.** Sundeep's idea: typing answers
 in the portal is a pain, so let students answer every kind of question in files on their own computer, grade from there,
 and make the Gradescope submission from there. He agreed to all of the decisions that day. Not done yet: a real grade

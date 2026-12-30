@@ -169,7 +169,7 @@ llmgrader_work grade labs/kde points
 ```
 
 This asks first, since each grade is paid with your API key. Then it prints the feedback. When all of the
-questions are graded, `llmgrader_work submit labs/kde` makes the zip for Gradescope. See
+questions are graded, `llmgrader_work copy_grades labs/kde` keeps the grades, and `llmgrader_work submit labs/kde` makes the zip for Gradescope. See
 [Answering in Your Own Editor](./local.md#have-it-graded) for the key and the options.
 
 **You can use the portal's page instead:**

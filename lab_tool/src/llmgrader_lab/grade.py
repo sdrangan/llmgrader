@@ -1,4 +1,4 @@
-"""``grade`` and ``submit``: the portal grades the answers, and makes what Gradescope takes.
+"""``grade``, ``copy_grades`` and ``submit``: the portal grades the answers, and makes what Gradescope takes.
 
 It sends what the student would send from the page, so a grade is the same whichever was used. Everything that
 is free to check is checked first, and nothing is graded twice unless it is asked for.
@@ -13,20 +13,18 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import feedback, repo
+from . import feedback, keys, repo
 from .answers import GITHUB_TOKEN, UNKNOWN, Ready, github_token, look
 from .common import Stop, show, shown
-from .grades import Grades, number, submission
+from .grades import FEEDBACK, KEPT, ZIP, Grades, make_final, number, submission
 from .portal import NO_KEY, Portal, PortalError
 from .responses import MAX_TIMEOUT
 from .work import PROJECT, UPGRADE, Question, Work, open_work
 
-KEYS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
 TIERS = ("simple", "standard", "complex")
 POLL = 1.0                  # seconds between two questions to the portal
 LOST = 90.0                 # seconds without an answer from the portal, before giving up on it
 CACHED = 300                # seconds for which GitHub may still give out the files of before a push
-FEEDBACK, ZIP = "feedback.html", "submission.zip"
 #: What a grade is, and what the portal signed.
 GRADE = ("result", "points", "max_points", "feedback", "full_explanation", "signed")
 
@@ -54,12 +52,8 @@ class Task:
         return self.question.title
 
 
-def env(name: str) -> str:
-    return os.environ.get(name, "").strip()
-
-
 def hidden() -> tuple[str, ...]:
-    return tuple(env(n) for n in (*KEYS.values(), GITHUB_TOKEN))
+    return (*keys.secrets(), os.environ.get(GITHUB_TOKEN, "").strip())
 
 
 def main(a: Namespace) -> int:
@@ -78,12 +72,11 @@ def main(a: Namespace) -> int:
 
 # ------------------------------------------------------------------ the model
 
-def choose_model(wanted: str | None, item: dict, catalog: dict) -> dict:
-    """The model for a question: the one that was asked for, or that the page would start with."""
+def choose_model(wanted: str | None, item: dict, catalog: dict, have: dict) -> dict:
+    """The model for a question: the one that was asked for, or that the page would start with. *have* are the keys."""
     models = {m["id"]: m for m in catalog["models"]}
     tiers, default = catalog["tier_defaults"], catalog["default_provider"]
-    have = [p for p, name in KEYS.items() if env(name)]
-    provider = default if default in have or not have else have[0]
+    provider = default if default in have or not have else next(iter(have))
     searches = "web_search" in (item.get("tools") or [])
     named = wanted or (None if item.get("preferred_tier") else item.get("preferred_model_resolved"))
     if named and named not in TIERS:
@@ -101,15 +94,20 @@ def choose_model(wanted: str | None, item: dict, catalog: dict) -> dict:
     return model
 
 
-def key_of(model: dict) -> str:
-    return KEYS.get(model["provider"], "")
+def paid_by(model: dict, mine: dict[str, keys.Key]) -> str:
+    key = mine.get(model["provider"])
+    if key:
+        return f"paid by {key.where}"
+    return (f"with no key of yours: {keys.VARIABLES.get(model['provider'], 'its key')} is not set, and none is saved. It works only "
+            f"if your class has a key. To save yours: {keys.COMMAND}")
 
 
 # -------------------------------------------------------------------- grading
 
 def run(a: Namespace, work: Work, chosen: list[Question], named: bool) -> int:
     """Look at the answers, and grade those that need it."""
-    grades = Grades(work.folder, work.portal.address.course_url, work.said.unit)
+    grades, final = both(work)
+    mine = keys.find()
     try:
         catalog = work.portal.models()
         catalog["models"], catalog["tier_defaults"], catalog["default_provider"]
@@ -130,7 +128,7 @@ def run(a: Namespace, work: Work, chosen: list[Question], named: bool) -> int:
             left.append(q)
             continue
         wanted = a.model or q.entry.model
-        tasks.append(Task(q, ready, choose_model(wanted, q.item, catalog), wanted,
+        tasks.append(Task(q, ready, choose_model(wanted, q.item, catalog, mine), wanted,
                           a.timeout or q.entry.timeout or (300 if q.kind == PROJECT else 120), github_token(ready)))
     print()
     if blank:
@@ -143,11 +141,13 @@ def run(a: Namespace, work: Work, chosen: list[Question], named: bool) -> int:
 
     todo, waiting = [], []
     for task in tasks:
-        saved, job = grades.of(task.qtag).parts.get(task.label), grades.of(task.qtag).jobs.get(task.label)
+        job = grades.of(task.qtag).jobs.get(task.label)
+        # A final grade counts too: in a new clone it is the only one there.
+        saved = next((g for g in (grades.of(task.qtag).parts.get(task.label), final.of(task.qtag).parts.get(task.label))
+                      if g and same(g, task.ready) and (not task.wanted or g.get("model") == task.model["id"])), None)
         if job and job.get("mark") == task.ready.mark and (not task.wanted or job.get("model") == task.model["id"]):
             waiting.append(task)
-        elif saved and not a.regrade and same(saved, task.ready) and (
-                not task.wanted or saved.get("model") == task.model["id"]):
+        elif saved and not a.regrade:
             print(f"{task.title}: {points(saved)}. Nothing changed since that grade, so it is not graded again. To pay for "
                   "another, add --regrade")
         else:
@@ -167,9 +167,7 @@ def run(a: Namespace, work: Work, chosen: list[Question], named: bool) -> int:
     if todo:
         print(f"To grade on {work.portal.address.host}:")
         for task in todo:
-            print(f"  {task.title}, with {task.model['label']}, " + (
-                f"paid by your {key_of(task.model)}" if env(key_of(task.model))
-                else f"with no key of yours: {key_of(task.model)} is not set. It works only if your class has a key"))
+            print(f"  {task.title}, with {task.model['label']}, {paid_by(task.model, mine)}")
         pushes = [ago for r in {t.ready.root for t in todo if t.ready.root and not t.ready.source}
                   if (ago := repo.pushed_ago(r)) is not None and ago < CACHED]
         if pushes:
@@ -184,15 +182,32 @@ def run(a: Namespace, work: Work, chosen: list[Question], named: bool) -> int:
 
     for task in todo:       # a grade that was not waited for, of work that has changed since
         grades.of(task.qtag).jobs.pop(task.label, None)
-    failed = []
+    failed, new = [], False
     for task in tasks:
-        if (task in todo or task in waiting) and not grade(work.portal, grades, task, work.said.unit):
-            failed.append(task.title)
+        if task in todo or task in waiting:
+            key = mine.get(task.model["provider"])
+            if grade(work.portal, grades, task, work.said.unit, key.value if key else ""):
+                new = True
+            else:
+                failed.append(task.title)
     grades.tidy()
     write_feedback(work, grades)
+    if new:
+        print(f"The next grade replaces these. To keep them as the ones that count: {command('copy_grades', work, chosen)}")
     if failed:
         print(f"\nNot graded: {', '.join(failed)}")
     return 1 if failed or left else 0
+
+
+def both(work: Work) -> tuple[Grades, Grades]:
+    """The last grades, and the final ones."""
+    at = (work.folder, work.portal.address.course_url, work.said.unit)
+    return Grades(*at), Grades(*at, final=True)
+
+
+def command(verb: str, work: Work, chosen: list[Question]) -> str:
+    """The command for one question, or for the whole folder."""
+    return f"llmgrader_work {verb} {shown(work.folder)}" + (f" {chosen[0].name}" if len(chosen) == 1 else "")
 
 
 def same(saved: dict, ready: Ready) -> bool:
@@ -213,12 +228,12 @@ def points(grade: dict) -> str:
     return f"{number(grade['points'])} of {number(grade.get('max_points'))} points"
 
 
-def grade(portal: Portal, grades: Grades, task: Task, unit: str) -> bool:
+def grade(portal: Portal, grades: Grades, task: Task, unit: str, key: str) -> bool:
     """Have one task graded, print the feedback and save it. False if it was not graded."""
     mine, ready = grades.of(task.qtag), task.ready
     if task.label not in mine.jobs:
         fields = {"unit": unit, "qtag": task.qtag, "part_label": task.label, "student_solution": ready.text,
-                  "model": task.model["id"], "provider": task.model["provider"], "api_key": env(key_of(task.model)),
+                  "model": task.model["id"], "provider": task.model["provider"], "api_key": key,
                   "timeout": task.timeout, **({"source": ready.source} if ready.source else {}),
                   **({"solution_images": ready.image_uris()} if ready.images else {}),
                   **({"github_token": task.token} if task.token else {})}
@@ -293,13 +308,12 @@ def trouble(job: dict, task: Task) -> str:
     if status != "done":
         return str(job.get("error") or job.get("message") or f"The portal says '{status}'")
     if job.get("full_explanation") == NO_KEY:
-        return (f"{job.get('feedback') or 'An API key is needed'}\n\nSet {key_of(task.model)} to your own key. In VS Code, a "
-                "terminal has the keys that were set when VS Code started, so restart it after a change.")
+        return (f"{job.get('feedback') or 'An API key is needed'}\n\nSave your own key with: {keys.COMMAND}")
     if job.get("result") == "error":
         said = str(job.get("full_explanation") or job.get("feedback") or "The grader reported an error")
         if "key" in said.lower():
-            said += (f"\n\nThe key came from {key_of(task.model)}. In VS Code, a terminal has the keys that were set when VS "
-                     "Code started, so restart it after a change.")
+            key = keys.find().get(task.model["provider"])
+            said += f"\n\nIt was {key.where if key else 'not a key of yours'}. To save another: {keys.COMMAND}"
         return said
     return ""
 
@@ -319,8 +333,8 @@ def write_feedback(work: Work, grades: Grades) -> None:
     sections = [section(q, label, saved) for q in work.questions
                 for label, saved in sorted(grades.of(q.qtag).parts.items(), key=lambda p: p[0] != "all")]
     if sections:
-        write(work.folder / FEEDBACK, feedback.page(work.said.unit, sections).encode("utf-8"))
-        print(f"\nThe feedback, as a page: {shown(work.folder / FEEDBACK)}")
+        write(grades.home / FEEDBACK, feedback.page(work.said.unit, sections).encode("utf-8"))
+        print(f"\nThe feedback, as a page: {shown(grades.home / FEEDBACK)}")
 
 
 def section(q: Question, label: str, saved: dict) -> dict:
@@ -342,14 +356,85 @@ def section(q: Question, label: str, saved: dict) -> dict:
             "answer": submitted if typed else "", "about": about}
 
 
-def submit(names: list[str]) -> int:
-    """Write the zip for Gradescope, from every grade that is saved for the unit."""
+def copy_grades(names: list[str], yes: bool) -> int:
+    """Copy the last grades to the final ones: of the questions that are named, or of all that have one."""
+    work, chosen, named = open_work(names)
+    grades, final = both(work)
+    print(work.said.unit + "\n")
+    copied, left = False, False
+    for q in chosen:
+        last, kept = grades.of(q.qtag).parts, final.of(q.qtag).parts
+        if not last:
+            if named:
+                show([(False, f"{q.qtag}: it has no new grade")])
+                left = True
+            continue
+        for label, new in last.items():
+            title, old = q.qtag if label == "all" else f"{q.qtag}, part {label}", kept.get(label)
+            if old == new:
+                show([(True, f"{title}: {points(new)}, as before")])
+                continue
+            if old and float(new.get("points") or 0) < float(old.get("points") or 0) and not (
+                    yes or lower_is_wanted(title, old, new)):
+                show([(None, f"{title}: the final grade is still the higher one, {points(old)}. The last one is {points(new)}")])
+                left = True
+                continue
+            if not copy_files(grades, final, new):
+                show([(None, f"{title}: the files that were graded are not here any more, so only the grade is copied")])
+            kept[label], copied = new, True
+            show([(True, f"{title}: {points(new)}" + (f", in place of {points(old)}" if old else ""))])
+    if not copied and not left and not any(final.of(q.qtag).parts for q in chosen):
+        raise Stop(f"There is no grade to copy. First run: llmgrader_work grade {shown(work.folder)}")
+    if copied:
+        final.save()
+        final.tidy()
+        write_feedback(work, final)
+        print(f"These are the grades that count. When you have all of them: llmgrader_work submit {shown(work.folder)}")
+        warn_if_public(work.folder)
+    if left and not yes and any(grades.of(q.qtag).parts for q in chosen):
+        print("To replace a higher grade with the last one, name its question and add --yes")
+    return 1 if left else 0
+
+
+def lower_is_wanted(title: str, old: dict, new: dict) -> bool:
+    if not sys.stdin.isatty():
+        return False
+    return input(f"  {title}: replace {points(old)} with {points(new)}? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def copy_files(grades: Grades, final: Grades, grade: dict) -> bool:
+    """Copy the files that were graded. False if they are gone."""
+    whole = True
+    for hashes in (grade.get("uploaded"), grade.get("images")):
+        found = grades.kept(hashes) if hashes else {}
+        if found is None:
+            whole = False
+        elif found:
+            final.keep(found)
+    return whole
+
+
+def warn_if_public(folder: Path) -> None:
+    """The grades have the answers in them."""
+    link = repo.public_home(folder)
+    if link:
+        print(f"\nWarning: {link} is public, and {KEPT} has your answers and feedback. Make the repository private before you "
+              "push it.")
+
+
+def submit(names: list[str], yes: bool = False) -> int:
+    """Write the zip for Gradescope, from the final grades of the unit."""
     work, chosen, named = open_work(names, hidden(), online=True)
     if named:
         raise Stop("A submission is of the whole unit, so give only the folder")
-    grades = Grades(work.folder, work.portal.address.course_url, work.said.unit)
+    last, grades = both(work)
     counts = [q for q in work.questions if q.required]
     have = {q.qtag: grades.of(q.qtag).parts for q in counts if grades.of(q.qtag).parts}
+    never = [q.qtag for q in counts if q.qtag not in have and last.of(q.qtag).parts]
+    if never and not (yes and have):
+        raise Stop(f"No zip was made. These have a grade that is not in {KEPT}, so they would count as 0: {', '.join(never)}\n"
+                   f"To count them, run: llmgrader_work copy_grades {shown(work.folder)}\nThen run this again."
+                   + (" Or go on without them, with --yes" if have else ""))
     if not have:
         raise Stop("No zip was made: none of the questions that count has a grade. First run: "
                    f"llmgrader_work grade {shown(work.folder)}")
@@ -369,7 +454,8 @@ def submit(names: list[str]) -> int:
                     gone.append(qtag)
                 else:
                     into[qtag] = found
-    write(work.folder / ZIP, submission(made, images, files))
+    make_final(work.folder)
+    write(grades.home / ZIP, submission(made, images, files))
 
     print(f"{work.said.unit}\n")
     scores = {s["qtag"]: s for s in made.get("questions") or []}
@@ -387,10 +473,14 @@ def submit(names: list[str]) -> int:
             ok, note = None, ". Your answer changed since, or cannot be read now, and the zip has the older one"
         warned = warned or ok is None
         show([(ok, f"{q.qtag}: {said}{note}")])
+        for label, g in last.of(q.qtag).parts.items():
+            if q.qtag in have and have[q.qtag].get(label) != g:
+                show([(None, f"{q.qtag}{'' if label == 'all' else f', part {label}'}: your last grade, {points(g)}, is not in {KEPT}")])
     if gone:
         print(f"  The graded files of {', '.join(gone)} are not here any more, so the zip has only the grade")
     if warned:
-        print(f"\nTo have the rest graded, run: llmgrader_work grade {shown(work.folder)}\nThen run this again.")
-    print(f"\nFor Gradescope: {shown(work.folder / ZIP)}\n"
+        print(f"\nTo have the rest graded, run: llmgrader_work grade {shown(work.folder)}\nThen run copy_grades, and "
+              "this again.")
+    print(f"\nFor Gradescope: {shown(grades.home / ZIP)}\n"
           "Nothing is handed in yet. Upload this file to the assignment on Gradescope.")
     return 0

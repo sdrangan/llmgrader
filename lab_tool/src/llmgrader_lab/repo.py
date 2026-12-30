@@ -12,7 +12,11 @@ from pathlib import Path
 
 from . import rules
 from .common import Stop, shown
+from .grades import KEPT
 from .rules import RuleError
+
+#: Everything in a repository but the grades that the student keeps there.
+WORK = (".", f":(exclude,glob)**/{KEPT}/**")
 
 # --------------------------------------------------------------------------- git
 
@@ -44,6 +48,16 @@ def is_public(repo_url: str) -> bool | None:
         return False if e.code == 404 else None
     except OSError:
         return None
+
+
+def public_home(folder: Path) -> str:
+    """The address on GitHub of the repository that *folder* is in, if anyone can read it, or ""."""
+    try:
+        root = top(folder)
+        link = root and rules.parse_remote(git("config", "--get", "remote.origin.url", cwd=root) or "")
+        return link.repo_url if link and is_public(link.repo_url) else ""
+    except (Stop, RuleError):
+        return ""           # no Git, or not on GitHub
 
 
 def heads(repo_url: str, cwd: Path) -> dict[str, str] | None:
@@ -163,7 +177,7 @@ def look_at_project(link: rules.GitHubLink, near: Path) -> tuple[list[tuple[bool
     if not root or not here or here.repo_url.lower() != link.repo_url.lower():
         return rows, commit
 
-    status = [line for line in (git("status", "--porcelain", cwd=root) or "").split("\n") if line]
+    status = [line for line in (git("status", "--porcelain", "--", *WORK, cwd=root) or "").split("\n") if line]
     changed = [line[3:] for line in status if not line.startswith("??")]
     new = [line[3:] for line in status if line.startswith("??")]
     rows.append((not changed, "Not committed: " + some(changed) if changed else "Every change is committed"))
@@ -172,7 +186,8 @@ def look_at_project(link: rules.GitHubLink, near: Path) -> tuple[list[tuple[bool
                     (False, f"The branch that is graded{f', {branch},' if branch else ''} is not at your latest commit. Run: git push"))
     if new:
         rows.append((True, f"Not in Git, so the grader does not see: {some(new)}"))
-    return rows, commit
+    # Committing a grade does not change the work that was graded.
+    return rows, commit and (git("log", "-1", "--format=%H", commit, "--", *WORK, cwd=root) or commit)
 
 
 def some(names: list[str]) -> str:

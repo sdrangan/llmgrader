@@ -1,6 +1,6 @@
 # Plan: do a whole unit from Claude, starting from a starter repository
 
-**Status: proposed (2026-12-30). Nothing here is built.** It builds on `local_answers.md` (`llmgrader_work`, 0.6.0). Sundeep's
+**Status: step 1 is built (2026-12-30), in `llmgrader-lab` 0.7.0. Steps 2 to 4 are not.** It builds on `local_answers.md` (`llmgrader_work`, 0.6.0). Sundeep's
 idea: a student opens Claude in their own `introwireless-work`, says "I would like to start the unit 1 problems", and goes from
 there to a graded submission without leaving Claude.
 
@@ -21,7 +21,7 @@ portal's address is allowed. **Not tried: a real grade, `submit`, and a plain fo
 
 ## 1. The starter repository
 
-A public repository, `introwireless-work`, that each student copies into a private one. **It is never forked.** A fork of a
+A public repository, `introwireless-work-template`, that each student copies into a private one, `introwireless-work`. **It is never forked.** A fork of a
 public repository cannot be made private, and it stays linked to ours.
 
 | How a student copies it | Result |
@@ -33,7 +33,7 @@ public repository cannot be made private, and it stays linked to ours.
 The guide shows the first. The second, for students who prefer a terminal:
 
 ```bash
-git clone https://github.com/sdrangan/introwireless-work.git
+git clone https://github.com/sdrangan/introwireless-work-template.git introwireless-work
 cd introwireless-work
 git remote set-url origin https://github.com/<your-username>/introwireless-work.git
 git push -u origin main
@@ -103,6 +103,9 @@ units/free-space/problems/
   count as 0. `--yes` goes on without it.
 - **The skill offers to copy after each grade, and in a cloud session to commit and push too.** It says why: the machine is temporary.
 - **`grades_final/` has the student's answers and feedback,** so the warning about public repositories covers it, for labs as well.
+- **Git keeps `grades_final/` byte for byte,** with a `.gitignore` and a `.gitattributes` of its own. An older unit's `.gitignore` names the zip,
+  and Windows would change line endings.
+- **A final grade is not paid for again** in a new clone, where `grades/` is empty.
 - `.llmgrader/` goes away. Its copy of the unit moves to `grades/`, and the first run moves grades that are there.
 - The signature does not change, so an edited final grade is still refused.
 
@@ -151,8 +154,8 @@ header, and our key goes in the body of the request. So the portal also takes `X
 | 1 | A starter that is copied, and not forked | **Agreed** |
 | 2 | `grades/` and `grades_final/` | **Agreed**, side by side |
 | 3 | Which copy does the guide show first? | "Use this template": one step, and the same result as a clone and a push |
-| 4 | Where `set_key` saves a key | A file in the home folder |
-| 5 | May a lower grade replace a final one? | Yes, after asking |
+| 4 | Where `set_key` saves a key | A file in the home folder. **Built so** |
+| 5 | May a lower grade replace a final one? | Yes, after asking. **Built so** |
 
 ## Steps
 
@@ -160,8 +163,8 @@ header, and our key goes in the body of the request. So the portal also takes `X
 |---|---|---|
 | 1 | Tool 0.7.0: the two folders, `copy_grades`, `submit` from the final grades, `set_key` | yes |
 | 2 | Portal: keys from headers, and `/api/models` saying which came | yes |
-| 3 | The skill: first message, practice view, copying and committing grades, cloud set-up | with 1 |
-| 4 | `llmgrader_publish_starter`, then the public `introwireless-work`, and the class's set-up pages | after 1 to 3 |
+| 3 | The skill: first message and cloud set-up. The practice view, `set_key`, and copying and committing grades came with step 1 | with 4 |
+| 4 | `llmgrader_publish_starter`, then the public `introwireless-work-template`, and the class's set-up pages | after 1 to 3 |
 
 ## Tests
 

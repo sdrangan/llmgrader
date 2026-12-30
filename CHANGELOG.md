@@ -47,6 +47,11 @@ version. Read "Upgrading" for every version between yours and the new one.
 - **`llmgrader_publish_lab` publishes any unit,** and not only a lab. It writes `responses.xml`, which replaces `lab.json`.
 - **A skill for the students' AI agents,** `llmgrader-work`. `start` copies it into the student's folder. It helps with
   the work, and has it graded when asked.
+- **`llmgrader-lab` 0.7.0 keeps the grade that a student chooses.** `grade` writes to `grades/`, where the next grade replaces it.
+  `copy_grades` copies it to `grades_final/`, and `submit` makes `grades_final/submission.zip` from there. Grades of 0.6.0 are moved
+  to `grades/` by themselves.
+- **`llmgrader_work set_key`** saves a student's API key once for their computer. An agent can start it: the student types the key in a
+  window of its own. A saved key comes before an environment variable.
 - **The portal signs each grade.** For a unit with `<digitalsign>`, it makes the submission only from grades that it signed itself.
   Before, it signed whatever scores the browser sent. The route `/api/sign` is gone.
 - `example_repo/mixed` has one question of each kind.
@@ -59,12 +64,12 @@ version. Read "Upgrading" for every version between yours and the new one.
 - The `submissions` table gets three columns by itself: `submission_source`, `submission_files`
   and `is_test`. In a query of your own, leave out tests with `is_test IS NOT 1`.
 - **To allow more sources in a course:** add `sources` to each `<submission>`, with the one that you
-  recommend first; change any text that tells students to push; list `llmgrader-lab>=0.6` in the course's
+  recommend first; change any text that tells students to push; list `llmgrader-lab>=0.7` in the course's
   `requirements.txt`; and run `llmgrader_publish_lab` again.
 - If `llmgrader_validate` now reports a question with both a file list and `web_search`, remove one of the two.
   Until then, `llmgrader_upload` refuses the course.
 - **For answers in students' own files:** put `<portal>` and `<course_id>` in `llmgrader_config.xml`, list
-  `llmgrader-lab>=0.6` in the course's `requirements.txt`, and run `llmgrader_publish_lab` for each unit. Publish
+  `llmgrader-lab>=0.7` in the course's `requirements.txt`, and run `llmgrader_publish_lab` for each unit. Publish
   labs again too, and delete their old `lab.json`: the new tool doesn't read it.
 - **Upgrade between assignments if a unit has `<digitalsign>`.** A grade from before has no signature, and the student has to press
   Grade again before they can submit it.

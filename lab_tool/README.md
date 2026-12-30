@@ -15,14 +15,16 @@ pip install llmgrader-lab
 llmgrader_work start ../course/units/one/problems     # make your folder, from the course's
 llmgrader_work check units/one/problems               # what is answered or missing, and a lab's own checks. Free
 llmgrader_work grade units/one/problems               # grade what changed, and show the feedback
+llmgrader_work copy_grades units/one/problems         # keep these grades as the ones that count
 llmgrader_work submit units/one/problems              # make the zip that you upload to Gradescope
 ```
 
 - **`start`** makes the folder with `questions.html`, an empty file for each typed answer, and a lab's starting files. Run it
   again to get what is new. It never overwrites your work.
-- **`grade`** uses your own API key, from `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. It asks before each paid grade, and does
-  not grade an answer again that has not changed. Never put the key in a file here.
-- **`submit`** hands nothing in by itself: you upload `submission.zip` to Gradescope.
+- **`grade`** uses your own API key. Save it once with `llmgrader_work set_key`, or set `OPENAI_API_KEY` or
+  `ANTHROPIC_API_KEY`. It asks before each paid grade, and does not grade an answer again that has not changed.
+- **`copy_grades`** copies your last grades from `grades/` to `grades_final/`. The next grade replaces the first, and never the second.
+- **`submit`** hands nothing in by itself: you upload `grades_final/submission.zip` to Gradescope.
 - **To do one question,** add its name or number, such as `llmgrader_work grade units/one/problems 2`.
 - **AI agents** such as Claude Code get a skill from `start`, so that you can say "Grade this and give me the feedback", or
   "I am stuck on question 2. How do I start?"

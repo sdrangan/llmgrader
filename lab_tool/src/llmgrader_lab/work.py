@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import responses, rules
 from .common import Stop, shown
-from .grades import FOLDER, make_home
+from .grades import LAST, make_home
 from .portal import Portal, PortalError, address
 from .responses import FILE, LINK, Entry
 from .rules import RESPONSES, RuleError
@@ -113,7 +113,8 @@ class Work:
 
 def read_unit(portal: Portal, folder: Path, name: str, online: bool, timeout: float = 60) -> tuple[dict, str]:
     """The unit's questions from the portal, or from the copy of the last time. Also why it is the copy."""
-    copy = folder / FOLDER / "unit.json"
+    make_home(folder)
+    copy = folder / LAST / "unit.json"
     try:
         found = portal.unit(name, timeout)
     except PortalError as e:
@@ -126,7 +127,6 @@ def read_unit(portal: Portal, folder: Path, name: str, online: bool, timeout: fl
         except (OSError, ValueError, KeyError, TypeError):
             pass
         raise
-    make_home(folder)
     copy.write_text(json.dumps({"from": [portal.address.course_url, name], "unit": found}, ensure_ascii=False), encoding="utf-8")
     return found, ""
 

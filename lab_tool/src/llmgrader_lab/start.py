@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import feedback, lab, repo, responses, rules, skill
 from .common import Stop, shown
-from .grade import FEEDBACK, ZIP
+from .grades import KEPT, LAST
 from .portal import Portal, PortalError, address
 from .responses import FILE, FOLDER, LINK, Entry
 from .rules import RESPONSES, RESULTS, RuleError
@@ -15,7 +15,7 @@ from .work import LAB, PROJECT, Work, kind_of, lab_part, numbered, read_unit, sl
 QUESTIONS = "questions.html"
 RUBRIC = "RUBRIC.md"
 #: What the tool writes in the student's folder, and Git has no use for.
-MADE = (QUESTIONS, FEEDBACK, ZIP)
+MADE = (QUESTIONS,)
 
 
 def course_top(source: Path) -> Path | None:
@@ -66,6 +66,8 @@ def start(source: Path, dest: Path | None) -> int:
     for f in sorted(source.rglob("*")):
         rel = f.relative_to(source)
         if lab.SKIP & set(rel.parts) or f.is_symlink() or not f.is_file() or rel.as_posix() in (RESPONSES, *MADE):
+            continue
+        if rel.parts[0] in (LAST, KEPT):        # of somebody who tried the unit in the course's folder
             continue
         target = dest / rel
         if target.exists() and rel.as_posix() not in owned:
@@ -173,14 +175,10 @@ def warn_if_public(dest: Path, typed: list) -> None:
     """Classmates could read the answers in a public repository."""
     if not typed:
         return
-    try:
-        root = repo.top(dest)
-        link = root and rules.parse_remote(repo.git("config", "--get", "remote.origin.url", cwd=root) or "")
-        if link and repo.is_public(link.repo_url):
-            print(f"\nWarning: {link.repo_url} is public, so your classmates can read the answers that you push there. Make it "
-                  "private, or do not push this folder.")
-    except (Stop, RuleError):
-        pass            # no Git, or not on GitHub
+    link = repo.public_home(dest)
+    if link:
+        print(f"\nWarning: {link} is public, so your classmates can read the answers that you push there. Make it "
+              "private, or do not push this folder.")
 
 
 def add_skill(root: Path) -> None:

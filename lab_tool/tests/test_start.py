@@ -21,7 +21,7 @@ def test_the_folder_that_is_made(loose, fake, capsys):
     assert d == loose.work / AT and (d / "derivative.md").read_bytes() == b"" and (d / "lab.py").read_text() == "# TODO"
     assert not (d / "__pycache__").exists()
     assert (d / "responses.xml").read_bytes() == (loose.course / AT / "responses.xml").read_bytes()
-    assert {"questions.html", "feedback.html", "submission.zip"} <= set((d / ".gitignore").read_text().split())
+    assert (d / ".gitignore").read_text().split() == ["questions.html"] and (d / "grades/.gitignore").read_text() == "*\n"
     page = (d / "questions.html").read_text(encoding="utf-8")
     assert f'src="{fake.url}/c/alpha/pkg_assets/a.png"' in page and "Your answer goes in derivative.md" in page
     assert f'href="{fake.url}/c/alpha/q/one/0"' in page and "Proposal (optional)" in page and page.count("<script") == 1
@@ -161,7 +161,7 @@ def test_the_skill_is_kept_up_to_date(loose, capsys):
 
 
 def test_the_skill_names_only_what_exists(capsys):
-    from llmgrader_lab import answers, grade, responses
+    from llmgrader_lab import answers, keys, responses
     text = skill.shipped()
     has = ""
     for command in set(re.findall(r"llmgrader_work (\w+)", text)) - {"is"}:
@@ -173,6 +173,6 @@ def test_the_skill_names_only_what_exists(capsys):
         assert option in has, option
     for tag in set(re.findall(r"</?([a-z_]+)[ >]", text)):
         assert tag in (*responses.KINDS, *responses.SETTINGS, "question", "responses"), tag
-    for name in (*grade.KEYS.values(), answers.GITHUB_TOKEN):
+    for name in (*keys.VARIABLES.values(), answers.GITHUB_TOKEN):
         assert name in text
     assert "not allowed" not in text.lower()

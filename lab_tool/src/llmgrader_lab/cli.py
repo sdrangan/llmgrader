@@ -1,13 +1,13 @@
-"""llmgrader_work start | check | copy_results | grade | submit | agent_setup"""
+"""llmgrader_work start | check | copy_results | grade | copy_grades | submit | set_key | agent_setup"""
 from __future__ import annotations
 
 import argparse
 import sys
 from pathlib import Path
 
-from . import __version__, answers, grade, lab, start
+from . import __version__, answers, grade, keys, lab, start
 from .common import Stop, show, shown
-from .grades import Grades
+from .grades import FEEDBACK, KEPT, LAST, ZIP
 from .responses import LINK
 from .rules import FINAL, RuleError
 from .work import LAB, TYPED, open_work
@@ -16,7 +16,7 @@ from .work import LAB, TYPED, open_work
 def check(names: list[str], part: str | None) -> int:
     """What is answered, and what is wrong with it. Runs a lab's checks."""
     work, chosen, named = open_work(names, part=part)
-    grades = Grades(work.folder, work.portal.address.course_url, work.said.unit)
+    grades, final = grade.both(work)
     print(work.said.unit)
     fine, answered = True, 0
     for q in chosen:
@@ -30,9 +30,11 @@ def check(names: list[str], part: str | None) -> int:
         show(ready.rows)
         fine = fine and not ready.bad and not (named and ready.empty)
         answered += not ready.empty
-        saved = grades.of(q.qtag).parts.get(q.label or "all")
-        if saved:
-            print(f"        Graded: {grade.points(saved)}" + (
+        last, kept = (g.of(q.qtag).parts.get(q.label or "all") for g in (grades, final))
+        for said, saved in (("Graded", last), (f"In {KEPT}", kept)):
+            if not saved:
+                continue
+            print(f"        {said}: {grade.points(saved)}" + (
                 "" if grade.same(saved, ready) else ", and your answer changed since"
                 if not ready.mark.startswith(answers.UNKNOWN) else ""))
     start.warn_if_public(work.folder, [q for q in work.questions if q.kind == TYPED])
@@ -70,8 +72,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--part", help="one part of the question that you name. The whole run is copied either way")
     p = sub.add_parser("grade", help="have the course portal grade your answers, and show its feedback. Paid",
                        description="Checks your answers, has the course portal grade them, and shows the feedback. Grading "
-                       "uses your API key, from OPENAI_API_KEY or ANTHROPIC_API_KEY. An answer that has not changed since its "
-                       f"last grade is not graded again. The feedback is also in {grade.FEEDBACK}.")
+                       "uses your API key, which set_key saves, or from OPENAI_API_KEY or ANTHROPIC_API_KEY. An answer that has not changed since its "
+                       f"last grade is not graded again. The feedback is also in {LAST}/{FEEDBACK}.")
     p.add_argument("names", **what)
     p.add_argument("--part", help="one part of the question that you name (default: all)")
     p.add_argument("--model", help="simple, standard or complex, or a model's id (default: what responses.xml says, or the "
@@ -80,8 +82,15 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--regrade", action="store_true", help="grade again, and pay again, even if nothing changed")
     p.add_argument("--dry-run", action="store_true", help="say what would be graded, with which model, and stop")
     p.add_argument("--yes", action="store_true", help="do not ask before a paid grade")
-    p = sub.add_parser("submit", help=f"write {grade.ZIP} from your grades, to upload to Gradescope. Free")
+    p = sub.add_parser("copy_grades", help=f"copy your last grades to {KEPT}, as the ones that count. Free")
+    p.add_argument("names", **what)
+    p.add_argument("--yes", action="store_true", help="also replace a higher grade with a lower one, without asking")
+    p = sub.add_parser("submit", help=f"write {KEPT}/{ZIP} from the grades there, to upload to Gradescope. Free")
     p.add_argument("names", nargs="*", metavar="folder", help="the folder with responses.xml (default: this one)")
+    p.add_argument("--yes", action="store_true", help=f"go on without the grades that are not in {KEPT}")
+    p = sub.add_parser("set_key", help="save your API key on this computer, once. You type it hidden, in a window of its own if needed")
+    p.add_argument("--remove", action="store_true", help="delete the keys that are saved")
+    p.add_argument("--window", action="store_true", help=argparse.SUPPRESS)
     p = sub.add_parser("agent_setup", help="copy the skill for your AI agent into a folder")
     p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="where you open your agent (default: this one)")
     return ap
@@ -103,7 +112,11 @@ def main(argv: list[str] | None = None) -> int:
         if a.command == "grade":
             return grade.main(a)
         if a.command == "submit":
-            return grade.submit(a.names)
+            return grade.submit(a.names, a.yes)
+        if a.command == "copy_grades":
+            return grade.copy_grades(a.names, a.yes)
+        if a.command == "set_key":
+            return keys.set_key(a.remove, a.window)
         return check(a.names, a.part)
     except (Stop, RuleError) as e:
         print(e, file=sys.stderr)
