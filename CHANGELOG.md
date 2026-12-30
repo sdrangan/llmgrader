@@ -9,6 +9,7 @@ version. Read "Upgrading" for every version between yours and the new one.
 - **`llmgrader-lab` 0.8.1.** In a cloud session, the students' skill looks for work on the branches of earlier sessions, and offers to put it on `main`, where the
   next session starts. It says once that it saves to the private repository, and pushes nothing to a public one. It gives only slide links that a tool
   returned, and never guesses a due date. `grade --dry-run` says if there is an API key even when nothing is answered yet.
+  Before the form for a key opens, the skill says where to get one, and that the form may call it a token.
 - A lab's `RUBRIC.md` and the course MCP's `get_question` name `copy_grades`, the step between grading and the zip. Publish
   your labs again to update theirs.
 - **The course-authoring skill sets up students' own files**: the public class repository, publishing a unit, and the

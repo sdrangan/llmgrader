@@ -96,7 +96,7 @@ computer, and Claude doesn't see it.
 The cloud computer is deleted later, so the key is saved in the settings of your cloud environment instead. The environment adds it to requests to
 your course's portal, and Claude can't read it.
 
-Claude can ask you for it with a form. If no form appears, add it yourself in the settings of your environment, as a **network secret**:
+Claude can ask you for it with a form. The form may call the field **Token**: paste your API key there. If no form appears, add it yourself in the settings of your environment, as a **network secret**:
 
 | Field | Value |
 |---|---|

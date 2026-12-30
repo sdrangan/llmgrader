@@ -158,7 +158,12 @@ adds it to each request to the portal, so that nobody in the session sees it.
 
 1. Take the portal's host from `CLAUDE.md` or `responses.xml`, such as `portal.example.com`.
 2. Ask whether their key is from OpenAI or Anthropic, if you don't know. **Never ask for the key itself.**
-3. If you have the tool `request_credential`, call it with that host, the type `bearer`, no prefix, and the header name from this table. The
+3. **Before the form opens, tell them:**
+   - The form may call the field **Token**. That is where the API key goes.
+   - Where to get a key, if they have none. OpenAI: https://platform.openai.com/api-keys. Anthropic: https://platform.claude.com, under **API keys**.
+   - An API key is not part of a ChatGPT or Claude subscription. It is billed separately, and the account needs credit.
+   - The key is shown only once, so copy it right away. It goes in the form, and never in the chat.
+4. If you have the tool `request_credential`, call it with that host, the type `bearer`, no prefix, and the header name from this table. The
    student gets a form for the key. It also allows the host, which is blocked otherwise.
 
    | Key from | Header name |
@@ -167,8 +172,8 @@ adds it to each request to the portal, so that nobody in the session sees it.
    | Anthropic | `X-LLMGrader-Anthropic-Key` |
 
    Without that tool, give them [the steps](https://sdrangan.github.io/llmgrader/docs/student/claude.html#in-the-cloud).
-4. **Say first that everyone who uses the same cloud environment can use the key.** It belongs in the student's own environment, and not in one that they share.
-5. If they would rather not, go on with everything but grading. `grade --dry-run` says "the OpenAI key that your cloud session adds" when it works. It can take a minute.
+5. **Say first that everyone who uses the same cloud environment can use the key.** It belongs in the student's own environment, and not in one that they share.
+6. If they would rather not, go on with everything but grading. `grade --dry-run` says "the OpenAI key that your cloud session adds" when it works. It can take a minute.
 
 ### Where the work is
 

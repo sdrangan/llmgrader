@@ -18,7 +18,10 @@ It costs little: **a routine question is a small fraction of a cent** with OpenA
 starts with `sk-`.
 
 **From Anthropic:** open the [Claude Console](https://platform.claude.com/), and log in or create an account. Open **API keys**, create a key, and copy it. It
-starts with `sk-ant-`. Grading uses API credits in the Console, not a claude.ai subscription.
+starts with `sk-ant-`.
+
+With either company, the key is shown only once, so copy it right away. **It is not part of a ChatGPT or Claude subscription:** it is billed separately, and
+the account needs credit.
 
 ## 2. Save it where you work
 
