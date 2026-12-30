@@ -54,6 +54,11 @@ The same guide is on the docs site:
   as Claude Code that turn your existing homework and solutions into
   questions and rubrics, validate them and build the package, and stop for
   your review at each decision that is yours
+- **Labs with many steps**, on the student's own computer or with hardware: your
+  checks catch a mistake before the next step builds on it, and the grader reads
+  the code and looks at the plots
+- **Guidelines for the student's AI** -- a page of plain text that says how their
+  agent should help: what to let them try first, and what to ask when they go wrong
 - **A course MCP for students**, so a student's own AI assistant can read the
   course's questions, rubrics and materials and give a practice grade
 - **Testable grading** — write trial answers, declare the score each should

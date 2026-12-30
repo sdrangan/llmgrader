@@ -10,6 +10,8 @@ has_children: true
 LLM Grader grades open-ended technical work, such as derivations, sketches, designs and code, on a rubric that you write. The idea behind it is
 simple: **students practice openly, with any AI they like, and then show what they know in an exam.**
 
+What you design is more than the questions. It is also **how students, and their AI, work through them**: the steps, the checks along the way, and how the AI should help.
+
 This section has a page for each part, and then what to weigh before you adopt it.
 
 ---
@@ -24,7 +26,11 @@ missing. They try again as often as they like.
 **[A study partner that knows your course](./mcp.md).** The course's problems, rubrics, solutions, slides and code are open to the AI that each student
 already uses, through an MCP connector.
 
-**[Labs and coding projects](./labs.md)** (new). Your tests tell students early when a number is wrong. Then the grader reads the code and looks at the plots.
+**[Guide how their AI helps](./guideai.md)** (new). In a page of plain text, you say what students should try first and what to ask when they go wrong. The student's agent
+follows it.
+
+**[Labs with many steps](./labs.md)** (new). Students build a project one step at a time, on their own computer or with real hardware. Your checks catch a mistake before the
+next step builds on it. Then the grader reads the code and looks at the plots.
 
 ## Show what you know
 
@@ -78,7 +84,9 @@ an MS course at NYU, and has graded more than 10,000 answers. The table is for F
 | Building courses with an agent, and blind AI tests | In use for writing the course's units |
 | Analytics | In use; the MCP usage log and the ready-made queries are new |
 | The course MCP | Live, and new this term |
-| Labs and coding projects from GitHub | New; tried on an example lab with test submissions, and not yet in a class |
+| Labs and coding projects | New; tried on an example lab with test submissions, and not yet in a class |
+| Labs in steps | New; tried on the example lab, and not yet in a class |
+| Guidelines for students' agents | New; not yet used in a class |
 | Grading scanned paper exams | Run once, on a final of 26 exams |
 | Returning exam feedback through Gradescope | Run once, on that final; the upload is newly automated |
 

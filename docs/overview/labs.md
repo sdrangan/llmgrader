@@ -7,10 +7,11 @@ has_children: false
 
 # Labs and Coding Projects
 
-Some work doesn't fit in an answer box: a program and its plots, a simulation, a data
+Some work doesn't fit in an answer box, or in one sitting: a program and its plots, a simulation, a data
 analysis, a project with a report. In LLM Grader, students do that work **on their own
 computer, with their own tools**, and hand in the folder, or a link to it on GitHub. Your
-own tests check the numbers while they work. Then a model reads the code, looks at the
+own tests check the numbers while they work. A long lab can run [in steps](#a-lab-with-many-steps),
+each building on the last. Then a model reads the code, looks at the
 plots, and grades both on your rubric.
 
 <img src="../images/labs/lab_flow.svg" alt="On the student's computer: write code, check it, fix it, and keep a run. The files are handed in, as a folder or a link to GitHub. The portal grades them on the rubric, and the student improves the work and has it graded again. The instructor writes the starting files, the checks and the rubric" width="100%">
@@ -63,7 +64,46 @@ The instructor's test flagged the number, and the grader found the reason in the
 
 ---
 
-## Why both
+## A lab with many steps
+
+In a real project, each piece builds on the one before. A mistake in the first spoils all the rest, and a student may find out only at the end. So you can divide a lab into steps, with a check
+before anything builds on a result.
+
+This is the same lab in steps. The list says what the student does, what the lab runs, and what the portal grades:
+
+```
+$ python lab_build.py --list
+  YOU   write_draw          Complete the TODOs in draw(), in points.py
+  runs  draw                Draw the points, and split them into halves
+  runs  points_check        Look at the points
+  YOU   write_plot          Complete plot(), in points.py. Then look at results/scatter.png
+  runs  plot_points         Plot the training points
+  paid  grade_points        Have the portal grade Points. Paid, and only with --grade grade_points
+  YOU   write_fit           Complete kde() and fit(), in density.py
+  ...
+```
+
+Each run goes as far as it can, and ends with what to do next:
+
+```
+[ok]    draw: no error
+[FIX]   points_check
+    [ok]  n-points: 500 points in each half
+    [ok]  cluster-sizes: 61% of the points are in the left cluster
+    [FIX] cluster-shape: the left cluster should be tilted. Its x and y have a correlation of 0.03, and about 0.7 is expected
+
+Next:   write_draw
+        Complete the TODOs in draw(), in points.py
+```
+
+- **A step can be any piece of work:** writing a function, running a simulation, connecting a radio, or explaining a plot in words.
+- **Slow steps and hardware:** a capture is saved, and repeated only when its settings change. Students can do the rest without the hardware.
+- **Feedback on each part:** a student can have the first part graded before starting the second.
+- **An agent can follow the same steps** with the student, and [you can say how it should help](./guideai.md).
+
+---
+
+## Why both tests and a grader
 
 An autograder that only runs tests can't tell a good plot from an empty one, a sound method
 from a lucky number, or a clear explanation from none. A model that only reads can't be sure

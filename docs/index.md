@@ -73,13 +73,27 @@ can say where a topic is taught, down to the slide. There is no tutor to build, 
 </div>
 
 <div class="feature" markdown="1">
-<img src="./images/labs/kde_expected.png" alt="Three density plots from a student's lab, for a narrow, a medium and a wide kernel" class="whole">
+<img src="./images/home/guide_ai.svg" alt="The instructor's file agent_guidelines.md says: if the left cluster isn't tilted, first ask what the 0.4 in its covariance means. The student's agent then asks that question" class="whole">
 <div markdown="1">
 
-### Labs and coding projects
+### Guide how their AI helps
 
-**New.** Your tests tell students at once when a number is wrong. Then the grader reads the code *and looks at the plots*. Code
-runs on the student's own computer, so there is no sandbox to set up.
+**New.** You know what students should struggle with, and which mistake half the class makes. Write it in a page of plain text, and the
+student's agent follows it: what to let them try first, and what to ask before it gives a hint.
+
+[Your guidelines, their AI](./overview/guideai.md)
+
+</div>
+</div>
+
+<div class="feature" markdown="1">
+<img src="./images/home/lab_steps.svg" alt="A lab in four steps: draw the points, plot them, estimate the density, and find the best width. The first two are done, and the third is marked Next. Each step has a check, or a plot that the grader looks at" class="whole">
+<div markdown="1">
+
+### Labs with many steps
+
+**New.** Take students through a real project, one step at a time: write code, run a simulation, capture data from hardware. Your checks catch a mistake before the next step
+builds on it. Then the grader reads the code *and looks at the plots*. It all runs on the student's own computer.
 
 [An example lab](./overview/labs.md)
 

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" width="600" height="380"
+     font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+     role="img" aria-labelledby="t d">
+  <title id="t">You write how the AI should help</title>
+  <desc id="d">The instructor's file agent_guidelines.md says to ask first what the 0.4 means if the left cluster is not tilted.
+    Below it, the student's agent does so.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+    </marker>
+    <style>
+      .box  { stroke-width: 2; }
+      .name { font-size: 21px; font-weight: 700; }
+      .line { font-size: 21px; fill: #374151; }
+      .flow { stroke: #4b5563; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="600" height="380" fill="#ffffff"/>
+  <rect class="box" x="20" y="18" width="560" height="142" rx="14" fill="#dcf3d6" stroke="#3c9a46"/>
+  <text class="name" x="42" y="52" fill="#1d5626">You write: agent_guidelines.md</text>
+  <text class="line" x="42" y="90">If the left cluster isn't tilted, first ask</text>
+  <text class="line" x="42" y="118">what the 0.4 in its covariance means.</text>
+  <path class="flow" d="M300,162 V198"/>
+  <rect class="box" x="20" y="204" width="560" height="158" rx="14" fill="#ede9fe" stroke="#8b5cf6"/>
+  <text class="name" x="42" y="238" fill="#4c1d95">The student's agent</text>
+  <text class="line" x="42" y="276">Your left cluster is round. Look at the 0.4</text>
+  <text class="line" x="42" y="304">in its covariance. What does it say about</text>
+  <text class="line" x="42" y="332">how x and y move together?</text>
+</svg>
