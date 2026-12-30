@@ -1,7 +1,7 @@
 ---
 title: Start Your Course
 parent: Getting Started
-nav_order: 4
+nav_order: 2
 has_children: false
 ---
 
@@ -16,9 +16,8 @@ that's yours.
 Each step gives the prompt to type, what the agent comes back with, and what
 you decide. The prompts are examples, so write them in your own words.
 
-You need the items in [What You Need](./requirements.md) and an agent
-([Set Up the Agent](./agent.md)). An OpenAI key is needed only for the
-preview, in step 4. To do all of this without an agent, see
+You need the items in [What You Need](./requirements.md). The API key is needed
+only for the preview, in step 4. To do all of this without an agent, see
 [Writing a Course by Hand](../buildcourse/byhand.md).
 
 ---
@@ -58,7 +57,7 @@ exactly what it was told.
 The agent runs the portal on your laptop with the example course -- in the
 desktop app it can open it beside the conversation; elsewhere it gives you
 one command to run. The example has three units, including a question with partial credit, a
-figure and feedback-only rubric items. Add your OpenAI key under
+figure and feedback-only rubric items. Add your API key under
 **File → Preferences** and grade an answer or two, then open
 `example_repo/unit1/calculus.xml` in `llmgrader` to see the question,
 solution and rubric you just used. That file is the whole content format.
@@ -160,7 +159,7 @@ The agent runs `create_soln_pkg` and gives you two ways to look:
   python run.py --soln_pkg ../robotics/soln_package
   ```
 
-  Open <http://127.0.0.1:5000/>, add your OpenAI key under
+  Open <http://127.0.0.1:5000/>, add your API key under
   **File → Preferences** yourself, and answer your own questions.
 
 Answer **badly on purpose**. That tells you more about a rubric than reading
@@ -221,6 +220,7 @@ The course is set up. Where you go from here depends on what you want:
 | --- | --- |
 | Write the other units, and make sure they grade fairly | [Developing Your Course](../buildcourse/) |
 | Let students use it | [Putting It Online](../deploy/) |
+| Let them answer in their own files, or with an agent | [How Students Will Work](../students/) |
 | Record homework scores in Gradescope | [Homework in Gradescope](../gradescope/) |
 | Grade a paper exam | [Grading Scanned Exams](../gsexams/) |
 | Let students' own AI assistants read the course | [Course MCP](../mcp/overview.md) |

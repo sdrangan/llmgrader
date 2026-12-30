@@ -1,43 +1,19 @@
 ---
-title: Set Up the Agent
+title: Working with the Agent
 parent: Getting Started
-nav_order: 2
+nav_order: 3
 has_children: false
 ---
 
-# Set Up the Agent
+# Working with the Agent
 
-Everything in this guide is done through a coding agent. You say what you
-want in plain words -- "set up a robotics course", "write unit 1 from
-hw1.pdf", "build the package" -- and the agent runs LLM Grader's commands,
-reads what they report, fixes what they flag and runs them again. You make
-the decisions. This page sets the agent up once; which agents work is in
-[What You Need](./requirements.md#which-agents-work).
-
-## Install Claude Code
-
-You need a paid Claude plan. Pick one way to run it; all of them use the same
-skills and settings, and you can switch later.
-
-- **The Claude desktop app** (recommended). Install it from
-  [claude.ai/download](https://claude.ai/download) and sign in. Claude Code
-  is its **Code** tab. Start a new session, and pick the folder it works in
-  from the menu under the message box; leave it set to **Local**. The app
-  shows the agent's work beside the conversation, and can open the local
-  preview of your course there.
-- **A terminal.** Install Claude Code
-  ([instructions](https://code.claude.com/docs)), then run `claude` in the
-  folder you want it to work in.
-- **The cloud**, at [claude.ai/code](https://claude.ai/code), on a course
-  that is already a GitHub repository. Nothing to install; see
-  [Local or Cloud](./requirements.md#local-or-cloud-where-the-agent-works)
-  for what it can't do.
-- **VS Code**, if you already use it: its Claude Code extension runs the
-  same agent beside your files.
-
-You don't install LLM Grader or its skills yourself: the agent does that when
-it sets up your course ([Your Workspace](./workspace.md) says what it
-creates, and how to do it by hand).
+You say what you want in plain words -- "write unit 1 from hw1.pdf", "build the
+package" -- and the agent runs LLM Grader's commands, reads what they report,
+fixes what they flag and runs them again. This page says what it does alone,
+where it stops for you, and where its skills and permissions are. You don't
+have to read it to start: [What You Need](./requirements.md#install-the-agent)
+has the installation, and [Start Your Course](./buildcourse.md) the first
+prompt.
 
 You can follow a session from your phone: a cloud session in the Claude
 mobile app, and a desktop app session once you turn on its **Remote
@@ -69,10 +45,10 @@ reports and waits for you:
   something; a rubric change is shown to you as a diff and applied only when
   you say so.
 
-Every task page in this guide has what to **ask the agent** and lists **where
+Most task pages in this guide say what to **ask the agent** and **where
 it stops for you**, and still gives the commands, for when you want to run one
-yourself. Skills cover authoring, building the package, testing rubrics and
-scanned exams. For
+yourself. Skills cover authoring, building the package, publishing for students,
+testing rubrics and scanned exams. For
 the other tasks the agent works from the page itself: if it doesn't find its
 way, give it the page's address. It then has only the page to tell it where to
 stop, so read what it proposes before you say yes.
@@ -84,7 +60,7 @@ terminal or type them into the dashboard that needs them.
 
 | Skill | For | Guide |
 | --- | --- | --- |
-| `llmgrader-course-authoring` | Starting a course; writing units from your homework; writing and revising questions, rubrics and the course config; checking and building the package | [Start Your Course](./buildcourse.md), [Adding and Revising Units](../buildcourse/agent.md) |
+| `llmgrader-course-authoring` | Starting a course; writing units from your homework; writing and revising questions, rubrics and the course config; checking and building the package; publishing labs, students' own files and their template | [Start Your Course](./buildcourse.md), [Adding and Revising Units](../buildcourse/agent.md), [How Students Will Work](../students/) |
 | `llmgrader-grading-tests` | Writing grading tests; running them and fixing what they find; having a model answer a unit blind; a test submission for the autograder | [Testing Your Grading](../buildcourse/gradetests.md), [Testing with AI Answers](../buildcourse/aitest.md), [Testing the Autograder](../gradescope/submissiontest.md) |
 | `llmgrader-scanned-exams` | Parsing, grading and returning a scanned paper exam | [Grading Scanned Exams](../gsexams/index.md) |
 
@@ -149,6 +125,9 @@ money or change something. It adds these rules to the course repository's
 `.claude/settings.json`, keeping any you already have there. Committed beside
 the skills, they apply to anyone working on the course:
 
+<details markdown="1">
+<summary>The rules that it adds</summary>
+
 ```json
 {
   "permissions": {
@@ -191,6 +170,8 @@ the skills, they apply to anyone working on the course:
   }
 }
 ```
+
+</details>
 
 On Windows the agent runs commands through either Bash or PowerShell, and a
 rule for one does not cover the other, hence both. A `--dry-run` rule matches

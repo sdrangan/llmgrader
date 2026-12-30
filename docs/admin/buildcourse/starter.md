@@ -1,7 +1,7 @@
 ---
 title: A Starter Repository for Students
-parent: Developing Your Course
-nav_order: 4.8
+parent: How Students Will Work
+nav_order: 3
 has_children: false
 ---
 
@@ -16,8 +16,18 @@ course repository and the portal, so students always get the current ones.
 ## Before you start
 
 - At least one unit is [published for students' own files](./local.md).
-- Your portal and the students' tool are up to date: the tool has to be `llmgrader-lab` 0.8 or later.
+- Your portal is [newer than release 0.9.0](../students/), and the students' tool is `llmgrader-lab` 0.8 or later.
 - `llmgrader_config.xml` has the `<course_id>`, `<name>` and `<portal>`.
+
+## Ask the agent
+
+> Make the template repo that students copy, so that they can do units with Claude.
+
+## Where it stops for you
+
+1. **Before it creates the public repo** on GitHub.
+2. **After it writes the files**: you read `README.md` and `CLAUDE.md`, and give it your rules on using AI for both.
+3. **At the push, and at the Template repository setting**, which are yours.
 
 ## Make it
 
@@ -50,7 +60,7 @@ The address of your public course repository comes from the `<code repo=...>` of
 {: .warning }
 **Tell students not to fork it.** A fork of a public repository can't be private.
 
-**5. Try it as a student** before you announce it: make a private copy, start a unit, have one answer graded, and make the zip.
+**5. [Try it as a student](../students/launch.md)** before you announce it: make a private copy, start a unit, have one answer graded, and make the zip.
 
 ## Later
 

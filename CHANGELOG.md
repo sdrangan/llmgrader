@@ -6,6 +6,9 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **The course-authoring skill sets up students' own files**: the public class repository, publishing a unit, and the
+  template that students copy. Run `llmgrader_agent_setup` in a course repository to get it. The admin guide has a new
+  section, How Students Will Work.
 - **Claude's thinking is in the Feedback panel.** It appears there while the model grades, in place of the
   last feedback, and is a closed "Show thinking" section afterwards. It was under the answer.
 - **A question can show it to students.** `<show_thinking>true</show_thinking>` in the unit XML; off by

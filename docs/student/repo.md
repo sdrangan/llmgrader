@@ -11,8 +11,8 @@ You do this once for a course. You work with **two repositories, side by side**:
 
 ```
 courses/
-  mycourse/            the class repo: slides, questions, starting files of labs. Read it, don't change it
-  mycourse-work/       your own repo: your answers, labs and grades. Private
+  mycourse/            the class repo. Read it, don't change it
+  mycourse-work/       your own repo, private: answers, labs, grades
 ```
 
 Two are more trouble than one, and there is a reason: the class repo changes during the term. You can update it at any time, and it

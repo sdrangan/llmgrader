@@ -52,6 +52,11 @@ For a new portal, in this order:
 3. [Deploy on Render](./render.md).
 4. [Upload the course package](../buildcourse/upload.md).
 
+Then, before you announce it:
+
+- [Try everything as a student](../students/launch.md)
+- [How Students Will Work](../students/), if you want more than the portal's page
+
 Later:
 
 - [Serving several courses from one portal](./courses.md)

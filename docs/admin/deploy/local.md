@@ -33,8 +33,8 @@ python run.py --soln_pkg example_repo/soln_package
 ```
 
 The student-facing portal -- browsing units, answering questions, and grading --
-works with no environment variables set at all.  Students supply their own
-OpenAI key in the browser, so nothing needs to be configured on the server.
+works with no environment variables set at all.  You add your own
+API key in the browser, so nothing needs to be configured on the server.
 
 ## Reaching the Admin View Locally
 
@@ -58,8 +58,30 @@ local development only -- never set it on a public deployment.
 
 ### Option 2: Full Google OAuth
 
-If you want to exercise the real sign-in flow locally, follow the
-[Google OAuth setup](../setup/oauth.md) and register
-`http://127.0.0.1:5000/auth/callback` as an authorized redirect URI.  This is
-required for Render, but optional for local testing.
+Use this only to try the real sign-in on your own computer. Create the credentials as in
+[Setting up Google OAuth](../setup/oauth.md#2-create-the-credentials), and add this redirect URI too:
 
+```text
+http://127.0.0.1:5000/auth/callback
+```
+
+Then set these in the terminal that you start the portal from:
+
+```bash
+# macOS / Linux
+export LLMGRADER_SECRET_KEY="<a long random string>"
+export LLMGRADER_GOOGLE_CLIENT_ID="<client ID>"
+export LLMGRADER_GOOGLE_CLIENT_SECRET="<client secret>"
+export LLMGRADER_GOOGLE_REDIRECT_URI="http://127.0.0.1:5000/auth/callback"
+export LLMGRADER_INITIAL_ADMIN_EMAIL="you@example.com"
+```
+
+In Windows PowerShell, write each as `$env:LLMGRADER_SECRET_KEY = "..."`. This makes a random string on any system:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+- `llmgrader_env_vars` shows which are set, with the secrets masked.
+- They last until you close the terminal. LLM Grader does not read a `.env` file.
+- Open the portal at the same address as in the redirect URI. `localhost` and `127.0.0.1` are different addresses to Google.

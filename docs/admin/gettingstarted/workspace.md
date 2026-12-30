@@ -1,7 +1,7 @@
 ---
 title: Your Workspace
 parent: Getting Started
-nav_order: 3
+nav_order: 4
 has_children: false
 ---
 
@@ -16,10 +16,13 @@ how to set it up by hand if you prefer.
 repos/
 ├── llmgrader/     LLM Grader itself: read-only, updated with git pull
 ├── robotics/      your course: units, rubrics, solutions -- a private git repository
-└── my-portal/     later, only if you deploy: what Render runs -- a private git repository
+├── my-portal/     later, to put it online: what Render runs -- a private git repository
+└── robotics-class/   later, for labs or students' own files -- a public git repository
 ```
 
-## Why three folders
+You start with the first two.
+
+## Why separate folders
 
 They change on different schedules and belong to different people.
 
@@ -31,13 +34,18 @@ They change on different schedules and belong to different people.
 - **`robotics/`** is your course, and the only thing you and the agent write
   in. It is its own **private** repository, because it holds the solutions.
   The skills and the agent's permissions are committed in it
-  ([Set Up the Agent](./agent.md#llm-graders-skills)), so a TA or a cloud
+  ([Working with the Agent](./agent.md#llm-graders-skills)), so a TA or a cloud
   session that clones it works the same way you do. One repository per
   course.
 - **`my-portal/`** appears only when you put a course in front of students. It
   is a tiny repository made from a template that pins an LLM Grader release;
   Render deploys it. One portal serves all your courses. See
   [Putting It Online](../deploy/).
+- **`robotics-class/`** appears only if students get files from you: a lab's
+  starting files, or a unit to answer in their own editor. It is **public**, so it
+  can't be the one with your solutions. If the class already has a public
+  repository, that is the one. See
+  [The Public Class Repo](../students/classrepo.md).
 
 The agent never creates a GitHub repository, or anything else on your
 accounts, without asking first.
@@ -103,4 +111,4 @@ Review and commit the skills' diff in the course repository. A portal is
 updated separately, by changing the release it pins: see
 [Upgrading a Portal](../deploy/upgrade.md).
 
-Next: [Start Your Course](./buildcourse.md).
+Next: [Developing Your Course](../buildcourse/).

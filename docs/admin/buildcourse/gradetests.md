@@ -41,7 +41,7 @@ The agent writes the test file beside the unit and checks it with
 `llmgrader_test check`, which is free. For a run, it starts with a dry run,
 grades the cases once you agree, and explains each failure from the grader's
 own evidence. It follows the `llmgrader-grading-tests` skill
-([Set Up the Agent](../gettingstarted/agent.md#llm-graders-skills)).
+([Working with the Agent](../gettingstarted/agent.md#llm-graders-skills)).
 
 Paid runs read your OpenAI key from the `OPENAI_API_KEY` environment variable,
 or your Claude key from `ANTHROPIC_API_KEY` when the model is a Claude one.

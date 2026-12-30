@@ -1,7 +1,7 @@
 ---
 title: Answers from Students' Own Files
-parent: Developing Your Course
-nav_order: 4.7
+parent: How Students Will Work
+nav_order: 2
 has_children: false
 ---
 
@@ -12,6 +12,18 @@ for typed questions, [labs](./labs.md) and projects, in any mix. What students d
 [Do a Unit by Hand](../../student/local.md).
 
 Nothing changes in your unit. You publish one small file, `responses.xml`, and students start from it.
+
+Before the first one, you need [a public class repo](../students/classrepo.md) and the course on your [portal](../deploy/), which has to be
+[newer than release 0.9.0](../students/).
+
+## Ask the agent
+
+> Publish unit 1 so that students can answer it in their own files.
+
+## Where it stops for you
+
+1. **Before publishing**: it shows the files that it would write, and what stays private.
+2. **At the commit and push** in the public repo, which are yours.
 
 ## Publish a unit
 
@@ -26,7 +38,7 @@ the students' files name them:
 </course>
 ```
 
-Add `llmgrader-lab>=0.8` to the `requirements.txt` of your public course repository. It is the students' tool.
+Add `llmgrader-lab>=0.8` to the `requirements.txt` of your public class repo. It is the students' tool.
 
 **2. For each unit,** in your private solutions repository:
 
@@ -35,7 +47,8 @@ llmgrader_publish_lab units/one/problems --dry-run   # list what would be writte
 llmgrader_publish_lab units/one/problems
 ```
 
-This writes `units/one/problems/responses.xml` in your clone of the
+Add `--public ../mycourse` if you have no [course MCP](../students/classrepo.md#doing-it-by-hand). This writes
+`units/one/problems/responses.xml` in your clone of the
 [public repository](./labs.md#publishing-the-lab), at the path that the unit has in the private one. If two units share a
 folder, each gets a folder of its own, named after its file. Then commit and push it.
 
