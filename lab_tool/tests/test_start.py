@@ -140,7 +140,6 @@ def test_a_question_that_the_course_removed(loose, fake, capsys):
 def test_a_terminal_without_the_titles_letters(loose, fake):
     fake.unit = "\u0141ab \u03c3\u00b2"
     at = loose.publish(AT, UNIT)
-    (loose.course / AT / "responses.xml").write_bytes((loose.course / AT / "responses.xml").read_text().encode("utf-8"))
     env = {**os.environ, "PYTHONIOENCODING": "ascii", "PYTHONUTF8": "0"}
     done = subprocess.run([sys.executable, "-m", "llmgrader_lab", "start", f"../course/{AT}"], env=env, capture_output=True)
     assert done.returncode == 0 and at.is_dir(), done.stderr

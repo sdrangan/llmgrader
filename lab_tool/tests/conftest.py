@@ -166,7 +166,7 @@ class World:
             kind, value = answers.get(qtag, (kind, value))
             entries += f"  <question qtag={quoteattr(qtag)}>\n    <{kind}>{escape(value)}</{kind}>\n  </question>\n"
         (at / "responses.xml").write_text(
-            f'<responses portal="{self.portal.url}" course="alpha" unit={quoteattr(self.portal.unit)}>\n{entries}</responses>\n')
+            f'<responses portal="{self.portal.url}" course="alpha" unit={quoteattr(self.portal.unit)}>\n{entries}</responses>\n', encoding="utf-8")
         for name, data in (files or {}).items():
             (at / name).parent.mkdir(parents=True, exist_ok=True)
             (at / name).write_bytes(data if isinstance(data, bytes) else data.encode())
