@@ -39,6 +39,13 @@
       <destination>lab_kde.xml</destination>
     </unit>
 
+    <!-- The same lab in steps: lab_build.py runs the student's methods one at a time. -->
+    <unit>
+      <name>Lab:  Density Estimation in Steps</name>
+      <source>labs/kde_steps/kde_steps.xml</source>
+      <destination>lab_kde_steps.xml</destination>
+    </unit>
+
     <!-- One question of each kind that students can answer in their own files. -->
     <unit>
       <name>Unit 4:  One of Each</name>

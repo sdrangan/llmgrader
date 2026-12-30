@@ -9,17 +9,19 @@ import os
 import sys
 import time
 from argparse import Namespace
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import feedback, keys, repo
+from . import feedback, keys, lab, repo
 from .answers import GITHUB_TOKEN, UNKNOWN, Ready, github_token, look
 from .common import Stop, show, shown
 from .grades import FEEDBACK, KEPT, ZIP, Grades, make_final, number, submission
 from .portal import NO_KEY, Portal, PortalError
-from .responses import MAX_TIMEOUT
-from .work import PROJECT, UPGRADE, Question, Work, open_work
+from .responses import FOLDER, MAX_TIMEOUT
+from .rules import RESPONSES
+from .work import LAB, PROJECT, UPGRADE, Question, Work, is_work, open_work
 
 TIERS = ("simple", "standard", "complex")
 POLL = 1.0                  # seconds between two questions to the portal
@@ -60,15 +62,49 @@ def hidden() -> tuple[str, ...]:
 def main(a: Namespace) -> int:
     if a.timeout is not None and not 1 <= a.timeout <= MAX_TIMEOUT:
         raise Stop(f"--timeout is in seconds, from 1 to {MAX_TIMEOUT}")
+    return _guarded(lambda: run(a, *open_work(a.names, hidden(), online=True, part=a.part)))
+
+
+def _guarded(grading: Callable[[], int]) -> int:
     try:
-        work, chosen, named = open_work(a.names, hidden(), online=True, part=a.part)
-        return run(a, work, chosen, named)
+        return grading()
     except PortalError as e:
         raise Stop(str(e)) from None
     except KeyboardInterrupt:
         print("\nStopped. If a grade had started, the portal goes on with it: run the same command within the hour to "
               "get it, and it is not paid for again.")
         return 130
+
+
+def from_step(folder: Path, question: str | None, part: str | None, yes: bool) -> int:
+    """`check`, `copy_results` and `grade` for a `GradeStep`: of one question, or of all that this lab's folder answers."""
+    home = next((p for p in (folder, *folder.parents) if is_work(p)), None)
+    if home is None:
+        raise Stop(f"There is no {RESPONSES} here, so the portal cannot be found. Make the lab's folder with 'llmgrader_work start'")
+
+    def here(q: Question) -> bool:
+        return bool(q.entry and q.entry.kind == FOLDER and q.entry.value) and work.path(q.entry) == folder
+
+    def grading() -> int:
+        nonlocal work
+        work, chosen, _ = open_work([str(home), *([question] if question else [])], hidden(), online=True, part=part)
+        if question is None:
+            chosen = [q for q in chosen if q.kind == LAB and here(q)]
+        if not chosen or chosen[0].kind != LAB or chosen[0].entry and chosen[0].entry.value and not here(chosen[0]):
+            raise Stop(f"{shown(home / RESPONSES)} does not say that " + (f"'{chosen[0].qtag}'" if chosen else "a question")
+                       + " is answered with this folder")
+        run_first = [q for q in chosen if here(q) and lab.runs(q.part)]
+        for q in run_first:
+            print(f"\n{q.title}")
+            lab.run_checks(work, q, then=False)         # work with a failed check may be graded too
+        if run_first and lab.copy_results(work, run_first, then=False):
+            print("\nNothing was graded.")
+            return 1
+        print()
+        return run(Namespace(model=None, timeout=None, regrade=False, dry_run=False, yes=yes), work, chosen, True)
+
+    work: Work = None
+    return _guarded(grading)
 
 
 # ------------------------------------------------------------------ the model
@@ -221,11 +257,23 @@ def same(saved: dict, ready: Ready) -> bool:
     return saved.get("mark") == ready.mark and not ready.mark.startswith(UNKNOWN)
 
 
-def agreed(paid: int) -> bool:
+def asked(question: str) -> bool | None:
+    """The answer, or None if nobody can give one. On Windows, an input from nowhere (NUL) says that it is a terminal."""
     if not sys.stdin.isatty():
-        raise Stop("Nothing was graded. To go on without being asked, add --yes")
+        return None
+    try:
+        return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        print()
+        return None
+
+
+def agreed(paid: int) -> bool:
     what = f"{paid} paid grade{'s' * (paid > 1)}. " if paid else ""
-    return input(f"{what}Go on? [y/N] ").strip().lower() in ("y", "yes")
+    answer = asked(f"{what}Go on?")
+    if answer is None:
+        raise Stop("Nothing was graded. To go on without being asked, add --yes")
+    return answer
 
 
 def points(grade: dict) -> str:
@@ -402,9 +450,7 @@ def copy_grades(names: list[str], yes: bool) -> int:
 
 
 def lower_is_wanted(title: str, old: dict, new: dict) -> bool:
-    if not sys.stdin.isatty():
-        return False
-    return input(f"  {title}: replace {points(old)} with {points(new)}? [y/N] ").strip().lower() in ("y", "yes")
+    return bool(asked(f"  {title}: replace {points(old)} with {points(new)}?"))
 
 
 def copy_files(grades: Grades, final: Grades, grade: dict) -> bool:

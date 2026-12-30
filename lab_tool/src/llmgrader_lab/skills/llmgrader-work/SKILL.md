@@ -15,7 +15,7 @@ The folder `units/one/problems` below is only an example. `llmgrader_work units`
 
 Do these yourself, and say in a line what you did. Skip what is already there.
 
-1. **The command.** Run `llmgrader_work --version`. If it is not found or is older than 0.8, install it: `python -m pip install --upgrade llmgrader-lab`. If
+1. **The command.** Run `llmgrader_work --version`. If it is not found or is older than 0.9, install it: `python -m pip install --upgrade llmgrader-lab`. If
    Python refuses, make a virtual environment outside this repository.
 2. **The course repository.** `CLAUDE.md` has its address. Clone it beside this folder, under its own name (`../course` below), or run
    `git -C ../course pull --ff-only` if it is there. Without Git, download its zip from GitHub, and unpack it there. If there is no address,
@@ -106,6 +106,26 @@ ask first.
 
 If it prints `[FIX]`, say what to fix. **Ask before you commit or push,** and show what would be committed. In a cloud session, see
 [Where the work is](#where-the-work-is) instead.
+
+### A lab in steps
+
+A lab with a `lab_build.py` runs one step at a time. Run it in the lab's folder, with the Python that has the lab's packages:
+
+```bash
+python lab_build.py --list
+python lab_build.py --through points_check
+```
+
+- **Work step by step with the student.** Show the next step's method and what it has to set, let them write it, run through the check
+  after it, and talk about what it says. Don't write the whole lab at once unless they ask for that.
+- `[TODO]` is not written yet, `[FIX]` is wrong, and `[wait]` uses something from an earlier step. So fix the first `[FIX]` or `[TODO]` first.
+  `[ok]` on a step that is not a check says only that it ran.
+- **To see what a step made,** use `python -c "from llmgrader_lab.steps import load; print(load('draw')['Xtr'][:5])"`, and show the student
+  a few rows or the plot in `results/`. Only for results that this student's own run made: opening them can run code.
+- `[saved]` is a slow step that did not run again. Ask before `--redo`: it can be a measurement that takes time or hardware.
+- Never edit `lab_build.py` or `checks.py`. The portal compares them with the instructor's.
+- **`--grade STEP` is a paid grade.** It runs `check`, replaces what is in `results_final/`, and grades. The rules of
+  [Have it graded](#have-it-graded) hold for it, `--yes` included. To look first for free, use `llmgrader_work grade ... --dry-run`.
 
 ## A view before the grade
 

@@ -1,0 +1,89 @@
+<!-- Each case is one question of the lab, graded from a folder in students/.
+     tests/make_results.py makes the folders' results_final/. -->
+<unit_test unit="../kde_steps.xml">
+
+  <case id="good_points" qtag="Points">
+    <description>Right, with its own code inside the methods. Should get full marks in every question.</description>
+    <submission_dir>../students/good</submission_dir>
+    <expected_points>
+      <part label="all" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="2" max="2"/>
+      <item id="points_plot" min="1" max="1"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="good_density" qtag="Density">
+    <description>Full marks. The density is a loop over the points, and the plots are contours.</description>
+    <submission_dir>../students/good</submission_dir>
+    <expected_points>
+      <part label="all" min="4" max="4"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="kde_code" min="2" max="2"/>
+      <item id="kde_plot" min="2" max="2"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="good_width" qtag="Best width">
+    <description>Full marks.</description>
+    <submission_dir>../students/good</submission_dir>
+    <expected_points>
+      <part label="all" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="width_method" min="2" max="2"/>
+      <item id="width_explained" min="1" max="1"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="wrong_points" qtag="Points">
+    <description>The left cluster has no correlation, in the code and in the plot. A check fails.</description>
+    <submission_dir>../students/wrong-points</submission_dir>
+    <expected_points>
+      <part label="all" min="1" max="1"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="1" max="1"/>
+      <item id="points_plot" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="wrong_points_density" qtag="Density">
+    <description>The points of the first question are wrong, but the density is computed correctly from them. The mistake must not cost points again.</description>
+    <submission_dir>../students/wrong-points</submission_dir>
+    <expected_points>
+      <part label="all" min="4" max="4"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="kde_code" min="2" max="2"/>
+      <item id="kde_plot" min="2" max="2"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="unfinished_points" qtag="Points">
+    <description>Only the first question is done, and it is right. The other files are as they were given.</description>
+    <submission_dir>../students/unfinished</submission_dir>
+    <expected_points>
+      <part label="all" min="3" max="3"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="points_code" min="2" max="2"/>
+      <item id="points_plot" min="1" max="1"/>
+    </expected_rubrics>
+  </case>
+
+  <case id="unfinished_density" qtag="Density">
+    <description>Not started: the file is as it was given, there is no plot, and the checks were not reached.</description>
+    <submission_dir>../students/unfinished</submission_dir>
+    <expected_points>
+      <part label="all" min="0" max="0"/>
+    </expected_points>
+    <expected_rubrics>
+      <item id="kde_code" min="0" max="0"/>
+      <item id="kde_plot" min="0" max="0"/>
+    </expected_rubrics>
+  </case>
+
+</unit_test>

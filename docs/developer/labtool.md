@@ -22,6 +22,14 @@ The tool is a client of the portal, and uses the routes that the page uses: `/un
 working.** `tests/services/test_work_tool.py` publishes a unit, and runs the tool on it against the real app and the
 real autograder.
 
+`steps.py` runs a lab in steps, from the author's build file. The plan is
+[`plans/lab_steps.md`](../../plans/lab_steps.md). `check` runs it through `runner.run_steps` and `parts.run_steps`, for
+a unit whose `<checks>` has `steps=`. A `GradeStep` calls `grade.from_step`, and only for `--grade`.
+
+`llmgrader_publish_lab` runs a lab in steps with `parts.run_steps`, once on the solution and once on the starting files. `Run.steps` and
+`Run.grades` are for it alone, and are not in the saved record. `example_repo/labs/kde_steps` is the example. After a change to its
+`checks.py`, `lab_build.py` or submissions, run its `tests/make_results.py`.
+
 The students' skill is `lab_tool/src/llmgrader_lab/skills/llmgrader-work/SKILL.md`.
 
 ## Testing it

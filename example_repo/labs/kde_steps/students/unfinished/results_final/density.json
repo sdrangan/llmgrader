@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "lab": "kde_steps",
+  "part": "density",
+  "checks": "sha256:a7024d8511ced4015195e521b3a9590d52048236a7e8986926b45652e07bc78f",
+  "files": {
+    "density.py": "sha256:55ec4f78317407685811dfa673f73e71acf1da5fb734ee37c777f00e777fb1e5",
+    "points.py": "sha256:aeea98ea9864e3de81577980ff75107ec3290d27b2ad1b173ef1d5713b787771"
+  },
+  "results": [
+    {
+      "id": "one-per-width",
+      "passed": false,
+      "note": "not reached. density_check: uses density, which is not set yet"
+    },
+    {
+      "id": "sums-to-one",
+      "passed": false,
+      "note": "not reached. density_check: uses density, which is not set yet"
+    },
+    {
+      "id": "width-is-std",
+      "passed": false,
+      "note": "not reached. density_check: uses density, which is not set yet"
+    }
+  ],
+  "notes": [
+    "fit: set self.density",
+    "density_check: uses density, which is not set yet",
+    "plot_density: uses density, which is not set yet"
+  ],
+  "uses": {
+    "one-per-width": [
+      "density.py",
+      "points.py"
+    ],
+    "sums-to-one": [
+      "density.py",
+      "points.py"
+    ],
+    "width-is-std": [
+      "density.py",
+      "points.py"
+    ]
+  }
+}

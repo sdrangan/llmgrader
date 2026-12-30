@@ -148,7 +148,10 @@
     </xs:sequence>
     <!-- A Python file in the lab's folder, published to students as it is. -->
     <xs:attribute name="src" type="xs:string" use="required"/>
-    <xs:attribute name="function" type="xs:string" use="required"/>
+    <!-- One of these: a function in src, or the build file of a lab in steps, whose
+         check methods are in src (plans/lab_steps.md). UnitParser checks that. -->
+    <xs:attribute name="function" type="xs:string" use="optional"/>
+    <xs:attribute name="steps" type="xs:string" use="optional"/>
     <!-- Seconds, for the student's code and the checks together. Omitted means 120. -->
     <xs:attribute name="time_limit" use="optional">
       <xs:simpleType>

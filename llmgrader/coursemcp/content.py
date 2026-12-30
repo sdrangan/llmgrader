@@ -461,6 +461,13 @@ HOW_TO_USE_RESULTS = (
 )
 
 
+HOW_TO_USE_STEPS = (
+    "This lab runs in steps. In the lab's folder, `python {build}` runs them in order and says how each one went. Add "
+    "--list to list them, or --through STEP to stop after one. The student writes ordinary classes in the listed files, and "
+    "does not edit {build}."
+)
+
+
 def check_entries(question: dict) -> list[dict]:
     """The checks that a student's own computer runs, and what each looks for."""
     return [dict(c) for c in (question.get("checks") or {}).get("items", [])]
@@ -480,7 +487,8 @@ def lab_submission(grader, unit_name: str, question: dict) -> dict:
         repo = ((materials.code if materials else None) or {}).get("repo") or ""
         if repo:
             submission["course_repository"] = repo
-        submission["commands"] = {**student_commands(folder, repo, part, results=results),
+        submission["commands"] = {**student_commands(folder, repo, part, results=results,
+                                                     steps=(question.get("checks") or {}).get("steps", "")),
                                   "how_to_use": HOW_TO_USE_COMMANDS.format(
                                       before=BEFORE_FILES if uploads else BEFORE_GITHUB,
                                       rubric="the points of each part, and not this question's rubric"
@@ -493,6 +501,8 @@ def lab_submission(grader, unit_name: str, question: dict) -> dict:
         labels = part_labels(question)
         submission["how_to_use_parts"] = HOW_TO_USE_PARTS.format(parts=", ".join(labels), first=part_option(labels[0]))
     if question.get("checks"):
+        if question["checks"].get("steps"):
+            submission["how_to_use_steps"] = HOW_TO_USE_STEPS.format(build=question["checks"]["steps"])
         submission["checks"] = check_entries(question)
     return submission
 

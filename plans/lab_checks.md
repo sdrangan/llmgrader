@@ -294,6 +294,8 @@ Not done: updating the example submissions in `llmgrader-lab-test`, which have t
 
 ## Left out: a build DAG
 
+**Replaced by `lab_steps.md`** (2026-12-30), a small module of its own.
+
 hwdesign's labs use waveflow's `BuildDag`, which reruns only the steps that are out
 of date. Its Vitis steps take minutes. These labs take seconds, so a list of parts
 is enough.

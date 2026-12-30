@@ -8,6 +8,7 @@ folder goes on the path: a student's own `random.py` must not break it.
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import io
 import json
 import os
@@ -178,6 +179,97 @@ def local_modules(folder: str, checks_file: str) -> list[str]:
     return found
 
 
+def load_steps():
+    """`llmgrader_lab.steps` from this file's folder, whichever Python this is, for the build file to import."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = importlib.util.spec_from_file_location("llmgrader_lab", os.path.join(here, "__init__.py"),
+                                                  submodule_search_locations=[here])
+    package = sys.modules["llmgrader_lab"] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(package)
+    return importlib.import_module("llmgrader_lab.steps")
+
+
+def strings_in(code) -> set[str]:
+    """The strings in a function's code."""
+    found = set()
+    for c in getattr(code, "co_consts", ()):
+        if isinstance(c, str):
+            found.add(c)
+        elif isinstance(c, types.CodeType):
+            found |= strings_in(c)
+    return found
+
+
+def run_steps(spec: dict, steps, folder: str, send, tail: Tail) -> None:
+    """Run the lab of a build file, and report each step and check (plans/lab_steps.md)."""
+    build, root = os.path.abspath(spec["steps"]), steps.Path(folder).resolve()
+    authors = {os.path.normpath(spec[k]).replace(os.sep, "/") for k in ("src", "steps")}
+
+    def students(paths) -> list[str]:
+        return sorted(set(paths) - authors)
+
+    # Before anything runs, for a run that does not end, or a file that cannot be imported.
+    sources = set(steps.local_sources([steps.Path(build)], root))
+    send(sources=students(sources))
+    module = sys.modules["__main__"] = types.ModuleType("__main__")
+    module.__file__, module.__builtins__, sys.argv = build, __builtins__, [build]
+    steps.hosted = []
+    try:
+        with open(build, "rb") as f:
+            exec(compile(f.read(), build, "exec"), module.__dict__)
+    except steps.LabError as e:
+        raise LabError(str(e)) from e
+    except ModuleNotFoundError as e:
+        file = (e.name or "").replace(".", "/") + ".py"
+        raise StudentError(f"{file} was not found" if file in spec["files"] else
+                           f"the lab needs {e.name}, which is not installed") from e
+    except (Exception, SystemExit) as e:
+        raise StudentError(f"the lab could not start: {steps.describe(e, root)}") from e
+    if not steps.hosted:
+        raise LabError(f"{spec['steps']} does not end with lab.main()")
+    (lab, params), steps.hosted = steps.hosted[0], None
+    sources |= {n for s in lab.steps for n in s.needs or () if os.path.isfile(n)} | set(local_modules(folder, spec["src"]))
+    send(sources=students(sources), order=[s.name for s in lab.steps],
+         grades=[[s.name, s.question, s.part] for s in lab.steps if isinstance(s, steps.GradeStep)])
+
+    by_name, done, found = {s.name: s for s in lab.steps}, set(), {}
+
+    def report(outcome) -> None:
+        for c in outcome.checks.results if outcome.checks else ():
+            if c.id not in spec["ids"]:
+                raise LabError(f"it reports '{c.id}', which is not in the lab's list of checks")
+            if c.id in done:
+                raise LabError(f"it reports '{c.id}' twice")
+            done.add(c.id)
+            send(check=c.id, passed=c.passed, note=c.text, step=outcome.name)
+        notes = [*(outcome.checks.notes if outcome.checks else ())]
+        if outcome.state == steps.SAVED:
+            notes.append(f"{outcome.name} did not run again: {outcome.text}")
+        elif not outcome.good and outcome.why:
+            notes.append(f"{outcome.name}: {outcome.why}")
+        found[outcome.name] = outcome
+        send(step=outcome.name, uses=outcome.uses, files=by_name[outcome.name].files,
+             sources=students(outcome.sources), notes=notes, state=outcome.state, why=outcome.why)
+
+    began = time.monotonic()
+    try:
+        outcomes = lab.run(steps.Config(keep_going=True, params=params), report)
+    except steps.LabError as e:
+        raise LabError(str(e)) from e
+    send(ran=spec["steps"], seconds=time.monotonic() - began)
+    # A check that nothing reported: the step whose code names it says why.
+    names = {s.name: strings_in(getattr(inspect.unwrap(getattr(s, "function", s)), "__code__", None)) for s in lab.steps}
+    for id in spec["ids"]:
+        if id not in done:
+            step = next((n for n in names if id in names[n]), None)
+            why = found[step].why if step and not found[step].good else ""
+            send(check=id, passed=False, note=f"not reached. {step}: {why}" if why else "no step reported it",
+                 **({"step": step} if step else {}))
+    if not all(o.good for o in outcomes):
+        send(printed=tail.text)
+    send(done=True, sources=students(sources | set(local_modules(folder, spec["src"]))))
+
+
 def main(spec_file: str) -> None:
     with open(spec_file, encoding="utf-8") as f:
         spec = json.load(f)
@@ -189,10 +281,13 @@ def main(spec_file: str) -> None:
         report.flush()                  # what was found before a crash still counts
 
     here = os.path.dirname(os.path.abspath(__file__))
+    steps = load_steps() if spec.get("steps") else None
     sys.path[:] = [folder] + [p for p in sys.path if os.path.abspath(p or ".") not in (here, folder)]
     sys.stdout = sys.stderr = tail = Tail()
     checks = Checks(spec["ids"], spec["files"], send)
     try:
+        if steps:
+            return run_steps(spec, steps, folder, send, tail)
         module_spec = importlib.util.spec_from_file_location("_lab_checks", os.path.abspath(spec["src"]))
         module = importlib.util.module_from_spec(module_spec)
         try:
@@ -208,8 +303,12 @@ def main(spec_file: str) -> None:
     except LabError as e:
         send(lab_error=str(e))
     except Exception as e:
+        if steps:               # the student's code is behind the engine, so this is the engine's own mistake
+            raise
         # Such as an array of the wrong shape, which the check did not expect.
         send(stopped=f"this could not be checked: {type(e).__name__}: {e}", printed=tail.text)
+    if steps:
+        return send(done=True)
     send(done=True, sources=sorted({*checks._ran, *local_modules(folder, spec["src"])}))
 
 

@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "lab": "kde_steps",
+  "part": "best-width",
+  "checks": "sha256:a7024d8511ced4015195e521b3a9590d52048236a7e8986926b45652e07bc78f",
+  "files": {
+    "density.py": "sha256:68181bf7e2ce852a94711efab2c53a1d45f146928d509555d15c63426d3c7602",
+    "points.py": "sha256:aeea98ea9864e3de81577980ff75107ec3290d27b2ad1b173ef1d5713b787771",
+    "results_final/width.png": "sha256:b466dc29b0682405300f26d13e1182e38ebc6c94d889b2ddd452335a343ac4b4",
+    "width.py": "sha256:e501c932b462e6986bb8acc4410d279ba4114914b56c7d1d4d5e543285e26401"
+  },
+  "results": [
+    {
+      "id": "one-score-per-width",
+      "passed": true
+    },
+    {
+      "id": "best-has-top-score",
+      "passed": true,
+      "note": "the best width is 0.23"
+    },
+    {
+      "id": "best-is-inside",
+      "passed": true
+    },
+    {
+      "id": "score-per-point",
+      "passed": true
+    }
+  ],
+  "uses": {
+    "best-has-top-score": [
+      "density.py",
+      "points.py",
+      "width.py"
+    ],
+    "best-is-inside": [
+      "density.py",
+      "points.py",
+      "width.py"
+    ],
+    "one-score-per-width": [
+      "density.py",
+      "points.py",
+      "width.py"
+    ],
+    "results_final/width.png": [
+      "density.py",
+      "points.py",
+      "width.py"
+    ],
+    "score-per-point": [
+      "density.py",
+      "points.py",
+      "width.py"
+    ]
+  }
+}

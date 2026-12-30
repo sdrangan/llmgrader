@@ -31,6 +31,10 @@ Propose, in one message:
   (`labformat.md#one-question-with-several-parts`): students can still grade one part early;
 - **a few checks for each part** (`labformat.md#checks-that-run-the-students-code`), if a program can
   tell a wrong answer: what each looks for, and what it tells the student;
+- **one program, or steps** (`labformat.md#a-lab-in-steps`). Suggest steps for a lab of several parts, one with a slow or a hardware
+  step, or one where students need to know early that something is wrong. Suggest one program for a short lab, or if
+  students are to design the program themselves or use a notebook. For steps, list them in order: the class and method of each, what it sets or which
+  file it makes, and where the checks and the grade steps go;
 - **the files that students submit**, with their exact paths
   (`labformat.md#the-files-students-submit`). Ask for each plot as a file: a notebook is read
   without its saved outputs. Offer `alt="lab.ipynb"` if notebooks are fine;
@@ -94,6 +98,19 @@ to `results/`, and `<submission>` asks for `results_final/`.
   answer.
 - In the rubric, point to a check as evidence, with the file that decides. Never give
   points for a check alone.
+
+**A lab in steps** (`labformat.md#a-lab-in-steps`, and `example_repo/labs/kde_steps` in the LLM Grader repository).
+
+- One class for each part, in a file of its own. Students write methods with no arguments, and keep variables in `self`.
+- **Make each step one thing that a student can finish and look at.** Put a check after each step that later ones build on, and before
+  the plot of it.
+- Give every method a docstring, and a stub such as `self.Xtr = ...` for each variable that it has to set.
+- A constructor only stores what it is given.
+- Use `needs` and `files` only for a step that takes long or needs hardware, in a file of its own. It passes on results in files, and never in `self`.
+- Add a `GradeStep` after each question's last step. In the XML, use `steps="lab_build.py"` in place of `function`, and each check's id once
+  in the whole lab.
+- To convert a lab, move the code into methods and keep its names, numbers and checks. Compare the results before and after. The rubric changes only
+  where it names a file.
 
 Then try them. This writes nothing, runs the instructor's solution, and has to pass:
 
@@ -164,7 +181,7 @@ If it stops, fix the cause:
 
 - **The config has no `<portal>` or `<course_id>`.** Ask the instructor for the portal's address. Never make one
   up, or choose the permanent id yourself.
-- **A check that fails on the solution.** Find out which of the two is wrong, and tell the
+- **A check or a step that fails on the solution.** Find out which of the two is wrong, and tell the
   instructor. Never loosen a check only to get past this.
 - **A file that is not in the XML.** Ask whether students should have it, unless
   that is plain, as it is for `tests/` and `students/`.
@@ -172,7 +189,7 @@ If it stops, fix the cause:
   published file. Use `<allow_shared>` only for a line that says nothing about the
   answer, and show the instructor which.
 
-For the first lab, offer to add `llmgrader-lab>=0.8` to the public repository's
+For the first lab, offer to add `llmgrader-lab>=0.8` (`>=0.9` for a lab in steps) to the public repository's
 `requirements.txt`: it is the student's tool for starting a lab, checking it and having it graded
 (`docs/student/local.md`).
 

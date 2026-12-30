@@ -140,7 +140,8 @@ def lab(part, checks_file=None, sources=("github",), **more):
         "sources": list(sources), "part": part["id"], "files": [{"alt": "", "description": "", **f} for f in part["files"]]}, **more)
     if part.get("checks"):
         found["checks"] = {**part["checks"], "part": part["id"],
-                           "hash": rules.file_hash("checks.py", checks_file.encode())}
+                           "hash": rules.checks_hash([rules.file_hash("checks.py", text.encode()) for text in
+                                                      ([checks_file] if isinstance(checks_file, str) else checks_file)])}
     return found
 
 

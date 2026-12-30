@@ -88,6 +88,7 @@ class Work:
     unit: dict = field(default_factory=dict)
     questions: list[Question] = field(default_factory=list)
     offline: str = ""           # why the saved copy of the unit is used, if it is
+    runs: dict[Path, dict] = field(default_factory=dict)    # of labs in steps: one run covers every question
 
     @property
     def items(self) -> dict[str, dict]:
@@ -106,9 +107,10 @@ class Work:
     def lab_with(self, question: Question) -> rules.Lab:
         """The lab questions that are answered from the same folder. They share its results."""
         at = self.path(question.entry)
-        return rules.Lab(self.folder.name, tuple(
-            q.part for q in self.questions if q.kind == LAB and q.entry and q.entry.kind == responses.FOLDER
-            and q.entry.value and self.path(q.entry) == at))
+        labs = [q for q in self.questions if q.kind == LAB and q.part]
+        here = [q for q in labs if q.entry and q.entry.kind == responses.FOLDER and q.entry.value and self.path(q.entry) == at]
+        return rules.Lab(self.folder.name, tuple(q.part for q in here), frozenset(
+            c.id for q in labs if q not in here and q.part.checks for c in q.part.checks.items))
 
 
 def read_unit(portal: Portal, folder: Path, name: str, online: bool, timeout: float = 60) -> tuple[dict, str]:

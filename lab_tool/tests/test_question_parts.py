@@ -172,3 +172,18 @@ def test_labels_that_cannot_be_read(labels):
     d["parts"][0]["labels"] = labels
     with pytest.raises(rules.RuleError, match="cannot be read"):
         rules.read_parts(d["parts"])
+
+
+def test_code_of_another_part_is_sent_if_the_checks_ran_on_it(lab, world):
+    """The portal compares it, and would call the results old if it were not there."""
+    d = json.loads(json.dumps(LAB))
+    d["parts"][0]["files"].append({"id": "helper", "path": "helper.py", "parts": ["2"]})
+    again(world, d)
+    (lab / "helper.py").write_text("Y = 1\n")
+    (lab / "lab.py").write_text(CODE + "\nimport helper\n")
+    main(["check", "labs/kde"])
+    main(["copy_results", "labs/kde"])
+    from llmgrader_lab.lab import used
+    item = world.portal.items["KDE"]
+    assert set(used(lab, item, "1")) == {"lab.py", "helper.py", "results_final/scatter.png", "results_final/kde.json"}
+    assert "README.md" in used(lab, item, "2") and "README.md" not in used(lab, item, "1")
