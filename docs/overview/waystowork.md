@@ -40,6 +40,8 @@ The student guide [compares them](../student/), with the set-up that each needs.
 | The grader: the course portal, which works in the same way for all three | Which AI they talk to, and how much |
 | Signed grades, which students can't edit | When to stop improving, and which grade to hand in |
 
+You can also [guide how the agent helps](./guideai.md), such as what it lets students try first.
+
 The agent never decides a grade. It sends the work to the portal and shows what comes back.
 
 ## What it can't tell you

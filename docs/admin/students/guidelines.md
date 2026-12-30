@@ -9,7 +9,7 @@ has_children: false
 
 Students who [work with an agent](../../student/claude.md) get a skill with the general rules of tutoring. It can't know what your lab is about, or what
 you want students to try first. You can say that in a short file, `agent_guidelines.md`. **It is optional:** without it, the agent goes by your
-instructions and starting files.
+instructions and starting files. For why, with an example, see [Guide How Their AI Helps](../../overview/guideai.md).
 
 ## Ask the agent
 

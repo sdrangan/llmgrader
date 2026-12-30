@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" width="600" height="380"
+     font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+     role="img" aria-labelledby="t d">
+  <title id="t">A lab in steps</title>
+  <desc id="d">The student writes the code that draws points, and the lab runs it and checks it. They plot the points. Next, they write
+    the density estimate. The best width comes later.</desc>
+  <defs>
+    <style>
+      .box  { stroke-width: 2; }
+      .name { font-size: 22px; font-weight: 700; }
+      .line { font-size: 19px; fill: #374151; }
+      .mark { font-size: 24px; font-weight: 700; }
+      .rail { stroke: #9ca3af; stroke-width: 3; }
+    </style>
+  </defs>
+  <rect width="600" height="380" fill="#ffffff"/>
+  <path class="rail" d="M48,54 V326"/>
+  <g text-anchor="middle">
+    <circle class="box" cx="48" cy="54"  r="20" fill="#dcf3d6" stroke="#3c9a46"/><text class="mark" x="48" y="62" fill="#1d5626">✓</text>
+    <circle class="box" cx="48" cy="145" r="20" fill="#dcf3d6" stroke="#3c9a46"/><text class="mark" x="48" y="153" fill="#1d5626">✓</text>
+    <circle class="box" cx="48" cy="236" r="20" fill="#fff3d1" stroke="#d39200"/><text class="mark" x="48" y="244" fill="#7a5200">3</text>
+    <circle class="box" cx="48" cy="326" r="20" fill="#f3f4f6" stroke="#9ca3af"/><text class="mark" x="48" y="334" fill="#4b5563">4</text>
+  </g>
+  <rect class="box" x="88" y="16"  width="492" height="76" rx="12" fill="#dcf3d6" stroke="#3c9a46"/>
+  <text class="name" x="108" y="47" fill="#1d5626">Draw the points</text>
+  <text class="line" x="108" y="76">Check: the left cluster is tilted</text>
+  <rect class="box" x="88" y="107" width="492" height="76" rx="12" fill="#dcf3d6" stroke="#3c9a46"/>
+  <text class="name" x="108" y="138" fill="#1d5626">Plot them</text>
+  <text class="line" x="108" y="167">The grader looks at the plot</text>
+  <rect class="box" x="88" y="198" width="492" height="76" rx="12" fill="#fff3d1" stroke="#d39200" style="stroke-width:3.5"/>
+  <text class="name" x="108" y="229" fill="#7a5200">Next: estimate the density</text>
+  <text class="line" x="108" y="258">Check: it adds up to 1</text>
+  <rect class="box" x="88" y="288" width="492" height="76" rx="12" fill="#f3f4f6" stroke="#9ca3af"/>
+  <text class="name" x="108" y="319" fill="#4b5563">Find the best width</text>
+  <text class="line" x="108" y="348">Check: it has the top score</text>
+</svg>

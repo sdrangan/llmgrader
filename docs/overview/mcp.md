@@ -80,7 +80,8 @@ instructor decides what is published -- an explicit list, never "everything in
 the repository" -- and can describe how it should be used: the server tells
 every assistant that this is study material, to help the student reason toward
 an answer and show a solution only when asked. What the student and their
-assistant do with it is theirs.
+assistant do with it is theirs. For students who work in their own files with an agent, you can
+also [say how it should help](./guideai.md).
 
 ## What it changes, and what it does not
 
