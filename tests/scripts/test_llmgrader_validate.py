@@ -97,6 +97,16 @@ def test_unit_test_file_points_to_llmgrader_test(course):
     assert not report.ok and "llmgrader_test check" in report.errors[0]
 
 
+def test_a_folder(course, monkeypatch, capsys):
+    monkeypatch.chdir(course)
+    assert llmgrader_validate.main(["labs/kde_steps"]) == 0
+    assert "kde_steps.xml: unit ok" in capsys.readouterr().out
+    assert llmgrader_validate.main(["."]) == 0
+    assert "llmgrader_config.xml" in capsys.readouterr().out
+    assert llmgrader_validate.main(["labs"]) == 1
+    assert "has no unit XML. The units in its folders are:" in capsys.readouterr().err
+
+
 def test_cli_exit_codes(course, monkeypatch, capsys):
     monkeypatch.chdir(course)
     assert llmgrader_validate.main([]) == 0                       # ./llmgrader_config.xml

@@ -336,8 +336,10 @@ def test_the_command_lists_checks_and_writes(lab, public, capsys, monkeypatch):
     skeleton = public / "labs/a/lab.py"
     skeleton.write_bytes(skeleton.read_bytes().replace(b"\n", b"\r\n"))
     (public / "labs/a/old.py").write_text("x")
+    (public / "labs/a/agent_guidelines.md").write_text("x")
     assert main([*args, "--check"]) == 0
-    assert "labs/a/old.py" in capsys.readouterr().out
+    left, _, warned = capsys.readouterr().out.partition("WARNING: these files")
+    assert "labs/a/old.py" in warned and "agent_guidelines.md" in left and "agent_guidelines.md" not in warned
     skeleton.write_text("edited")
     assert main([*args, "--check"]) == 1
     assert "changed    labs/a/lab.py" in capsys.readouterr().out

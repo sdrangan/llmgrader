@@ -48,6 +48,8 @@ This is the part that needs you. The agent proposes a table like this one, and w
   three ways, it is too big.
 - **Put a check before anything builds on a result.** Here, wrong points would make every later plot wrong.
 - **Decide what is worth writing.** Leave students the ideas of the lab. Give them the rest, such as reading a file, or the axes of a plot.
+- **A check waits for the whole method before it.** If a method has two `TODO`s and only the first is written, nothing is checked yet. That is fine for a few
+  lines. If students should see that the first is right before they go on, make it two methods.
 - **Name what is passed on.** The next step uses `Xtr`, so the question and the starting file have to use that name too.
 
 > **You:** Give them the last plot. I want them to think about the width, and not about matplotlib.
@@ -163,6 +165,9 @@ It proposes the rubric in a table:
 
 After you agree, it writes the unit, `kde_steps.xml`, and validates it.
 
+If one mark for the whole lab suits you better, ask for one question with three parts. The steps stay the same: see
+[One question with several parts](./labformat.md#one-question-with-several-parts).
+
 **What you check:** is each item judged from the right file? No item should give points just because a check passed. The results come from the student's
 computer, so they are evidence and not proof.
 
@@ -184,7 +189,8 @@ Next:   write_draw
         Complete the TODOs in draw(), in points.py
 ```
 
-**What you check:** do the first part yourself, from the starting files. It is the best way to find an unclear `TODO`.
+**What you check:** do the first part yourself, from the starting files. It is the best way to find an unclear `TODO`. To have the agent try the students' own
+commands too, see [Trying the students' commands](./labs.md#trying-the-students-commands).
 
 **By hand:** `llmgrader_publish_lab labs/kde_steps --run-checks` tries the solution and the starting files, and writes nothing. For a mistake, copy `soln/*.py`, `checks.py` and
 `lab_build.py` into an empty folder, change a line, and run `python lab_build.py`.

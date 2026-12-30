@@ -357,6 +357,24 @@ These three are free. Without `--dry-run`, the last one makes real calls. See
 
 `llmgrader_answer` skips labs, since a blind answer cannot be a folder of files.
 
+## Trying the students' commands
+
+`llmgrader_work` asks the portal what the lab wants, so before you upload the course it still gets the old version. To try `check`, `copy_results` and
+`grade --dry-run` first, run a portal on your own computer. In your solutions repository, build the package:
+
+```bash
+create_soln_pkg --config llmgrader_config.xml
+```
+
+Then, in your clone of LLM Grader, serve it. Leave this running:
+
+```bash
+python run.py --soln_pkg ../mycourse-soln/soln_package
+```
+
+Copy the published lab to a scratch folder, and in its `responses.xml` change `portal=` to `http://127.0.0.1:5000`. Put your solution's files there, and run
+`llmgrader_work check` on it. Never commit that copy. Your agent can do all of this: "Try the students' commands for this lab on a local portal."
+
 ## Publishing the lab
 
 Students get a lab from the course's **public** repository. Run this in your
@@ -398,8 +416,9 @@ The public repository is the one that `<code repo="..." root="...">` names in
 [`llmgrader_mcp_config.xml`](../mcp/sources.md). Without one, add
 `--public ../mycourse`.
 
-Publish again after you change the question, the rubric or the solution. A file
-that the lab no longer gives to students is listed, and is yours to delete.
+Publish again after you change the question, the rubric or the solution. **A file
+that the lab no longer gives to students stays there,** and `llmgrader_work start` still copies it to them. Publishing
+warns you about each one, and it is yours to delete.
 
 The command stops, and writes nothing, if a check fails on your own solution or if a line of
 the solution would be published. The whole list is in

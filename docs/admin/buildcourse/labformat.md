@@ -316,6 +316,8 @@ if __name__ == "__main__":
 - **You don't say what a step uses or sets.** The tool watches the variables while a step runs. So it knows what a failed check
   holds back, and which results an edit puts out of date.
 - `files` are what the step makes in `results/`. A figure that a method returns is saved as its one file.
+- **It sees only variables in `self`.** If a step registers something with a library, sets a global, or changes a setting, the tool can't tell that a later step needs it. Put
+  that in a method of its own, and call it in each step that needs it.
 - **`GradeStep` has the portal grade** one question, one part (`part="1"`) or, without `question`, the whole lab. It runs only with
   `python lab_build.py --grade grade_points`, and asks before the paid grade.
 - **A slow step can be skipped when nothing changed.** Say which files it needs and makes:
@@ -360,6 +362,8 @@ In the XML, `steps` takes the place of `function`, and every question of the lab
 </checks>
 ```
 
+- **One question with several parts** works too. Give `part=` to the [files and checks](#one-question-with-several-parts), as in any lab, and grade a part with
+  `GradeStep("grade_1", question="Density Estimation", part="1")`. An edit to the file of part 4 leaves the results of part 1 current.
 - **An id is used once in the whole lab.** One run fills in the results of every question.
 - Ask for `.py` files. A notebook can't be the `alt` of one.
 - `check`, `copy_results` and the portal work as in any other lab. `check` goes on after a failed check, and never grades.

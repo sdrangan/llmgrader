@@ -277,6 +277,18 @@ def test_an_old_plot_is_not_left(lab, world, capsys):
     assert not (lab / "results/scatter.png").exists()
 
 
+def test_a_lab_that_is_newer_than_the_portals(lab, world, capsys):
+    """The portal still has the lab as one program, so it asks for a function that is not there."""
+    old = copy.deepcopy(LAB)
+    for p in old:
+        p["checks"].pop("steps")
+        p["checks"]["function"] = "lab"
+    world.portal.items = {p["title"]: question(p, "def lab(checks):\n    pass\n") for p in old}
+    assert main(["check", "labs/kde"]) == 1
+    out = capsys.readouterr().out
+    assert "checks.py is not the version that the portal has" in out and "the portal may not have the change yet" in out
+
+
 def test_instructions_are_not_in_the_record(lab, world):
     """Only the version of the checks differs, since that is a hash of the build file."""
     put(lab, points=POINTS.replace("os.urandom(8)", "bytes(8)"))

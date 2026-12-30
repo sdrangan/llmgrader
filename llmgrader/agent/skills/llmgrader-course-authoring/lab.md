@@ -104,6 +104,10 @@ to `results/`, and `<submission>` asks for `results_final/`.
 
 - One class for each part, in a file of its own. Students write methods with no arguments, and keep variables in `self`.
 - Divide it as `labsteps.md#step-2-divide-it-into-steps` says, with each check before the plot of what it looks at.
+- One `TODO` for each method, if students are to check it alone: a check waits until the whole method before it is written.
+- The tool sees only variables in `self`. If a step registers something with a library or sets a global, put that in a method, and call it in each
+  step that needs it.
+- One question with several parts works too: `part=` on its files and checks, and `GradeStep(name, question=..., part="1")`.
 - **Put an `InstructionStep` before each piece of work of the student,** in the imperative, with the file and what to complete: "Complete the TODOs in
   draw(), in points.py". Also for work without code, such as connecting hardware or explaining a plot. Don't repeat the question or give away the solution.
 - Give every method a docstring, and a stub such as `self.Xtr = ...` for each variable that it has to set.
