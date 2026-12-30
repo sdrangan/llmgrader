@@ -52,6 +52,12 @@ version. Read "Upgrading" for every version between yours and the new one.
   to `grades/` by themselves.
 - **`llmgrader_work set_key`** saves a student's API key once for their computer. An agent can start it: the student types the key in a
   window of its own. A saved key comes before an environment variable.
+- **Students can do a whole unit with Claude.** `llmgrader_publish_starter` writes a small public repository that each student copies into a
+  private one. It has the students' skill, settings and the course's address, and no question, solution or rubric.
+- **The portal takes a student's key from a header,** `X-LLMGrader-OpenAI-Key` or `X-LLMGrader-Anthropic-Key`, for a cloud session, which can add
+  a key to its requests but not show it. A key in the request itself comes first. `/api/models` lists in `header_keys` whose came.
+- **`llmgrader-lab` 0.8.0** uses such a key, and has `llmgrader_work units`, which lists a course's units. Its skill goes from "I would like
+  to start the unit 1 problems" to the zip.
 - **The portal signs each grade.** For a unit with `<digitalsign>`, it makes the submission only from grades that it signed itself.
   Before, it signed whatever scores the browser sent. The route `/api/sign` is gone.
 - `example_repo/mixed` has one question of each kind.
@@ -66,6 +72,7 @@ version. Read "Upgrading" for every version between yours and the new one.
 - **To allow more sources in a course:** add `sources` to each `<submission>`, with the one that you
   recommend first; change any text that tells students to push; list `llmgrader-lab>=0.7` in the course's
   `requirements.txt`; and run `llmgrader_publish_lab` again.
+- **To give students a starter repository:** upgrade the portal first, then see `docs/admin/buildcourse/starter.md`.
 - If `llmgrader_validate` now reports a question with both a file list and `web_search`, remove one of the two.
   Until then, `llmgrader_upload` refuses the course.
 - **For answers in students' own files:** put `<portal>` and `<course_id>` in `llmgrader_config.xml`, list

@@ -166,7 +166,7 @@ def test_a_lost_answer_does_not_start_a_second_job(typed_unit, fake):
     ({"status": "timed_out"}, "--timeout 240"),
     ({"status": "error", "error": "It broke"}, "It broke"),
     ({"status": "done", "result": "error", "full_explanation": f"Incorrect API key: {KEY}"}, "It was your OPENAI_API_KEY. To save another"),
-    ({"status": "done", "full_explanation": portal.NO_KEY, "feedback": "A key is needed"}, "Save your own key with: llmgrader_work set_key"),
+    ({"status": "done", "full_explanation": portal.NO_KEY, "feedback": "A key is needed"}, "To save yours: llmgrader_work set_key"),
 ])
 def test_what_is_not_a_grade_is_not_saved_as_one(typed_unit, fake, capsys, end, says):
     fake.next = [end]

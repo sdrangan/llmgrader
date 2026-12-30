@@ -51,16 +51,21 @@ class ProviderKey:
     pref: str
     env: str
     label: str
+    #: The request header that a student's key can come in, for a client that never sees the key: a cloud session of
+    #: Claude Code adds it on the way out. It can end only in a word such as "Key".
+    header: str
 
 
 #: Keyed by ``ModelSpec.provider``.  A provider can be listed before it has a
 #: model, but not the other way round: see :func:`_validate_provider_keys`.
 PROVIDER_KEYS: dict[str, ProviderKey] = {
     "openai": ProviderKey(
-        pref="openaiApiKey", env="OPENAI_API_KEY", label="OpenAI"
+        pref="openaiApiKey", env="OPENAI_API_KEY", label="OpenAI",
+        header="X-LLMGrader-OpenAI-Key",
     ),
     "anthropic": ProviderKey(
-        pref="anthropicApiKey", env="ANTHROPIC_API_KEY", label="Claude (Anthropic)"
+        pref="anthropicApiKey", env="ANTHROPIC_API_KEY", label="Claude (Anthropic)",
+        header="X-LLMGrader-Anthropic-Key",
     ),
 }
 

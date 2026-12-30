@@ -36,6 +36,7 @@ class FakePortal:
         self.next = [{"status": "queued"}, {"status": "running", "progress": {"stage": "thinking"}}, self.done()]
         self.start_answer = None    # (status, body), in place of a job
         self.redirect = None
+        self.header_keys = []       # the companies whose key a cloud session added
         self.refusal = ""         # what it says of the grades that are sent back
         self.drop = 0               # start this many jobs without answering
         fake = self
@@ -60,7 +61,7 @@ class FakePortal:
                 if fake.redirect:
                     return self.answer(302, {})
                 if path == "/api/models":
-                    return self.answer(200, MODELS)
+                    return self.answer(200, {**MODELS, "header_keys": fake.header_keys})
                 if path == f"/c/alpha/unit/{fake.unit}":
                     links = {q: f"/c/alpha/q/one/{n}" for n, q in enumerate(fake.items)}
                     return self.answer(200, {"items": fake.items, "qtags": list(fake.items), "links": links})

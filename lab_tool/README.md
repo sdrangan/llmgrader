@@ -12,6 +12,7 @@ pip install llmgrader-lab
 ```
 
 ```bash
+llmgrader_work units ../course                         # the course's units, and where each one is
 llmgrader_work start ../course/units/one/problems     # make your folder, from the course's
 llmgrader_work check units/one/problems               # what is answered or missing, and a lab's own checks. Free
 llmgrader_work grade units/one/problems               # grade what changed, and show the feedback

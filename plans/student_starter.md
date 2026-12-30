@@ -1,6 +1,6 @@
 # Plan: do a whole unit from Claude, starting from a starter repository
 
-**Status: step 1 is built (2026-12-30), in `llmgrader-lab` 0.7.0. Steps 2 to 4 are not.** It builds on `local_answers.md` (`llmgrader_work`, 0.6.0). Sundeep's
+**Status: built (2026-12-30), in `llmgrader-lab` 0.7.0 and 0.8.0. Still to do: make the public `introwireless-work-template`, the class's set-up pages, and the checks by hand below.** It builds on `local_answers.md` (`llmgrader_work`, 0.6.0). Sundeep's
 idea: a student opens Claude in their own `introwireless-work`, says "I would like to start the unit 1 problems", and goes from
 there to a graded submission without leaving Claude.
 
@@ -61,8 +61,8 @@ repository and the portal, and `start` already updates the skill. `CLAUDE.md` st
 
 1. Install `llmgrader-lab`, if the command is not there.
 2. Clone the course's public repository beside the student's, or update it.
-3. Find the unit by the name in each `responses.xml` ("Unit 1: Free Space Propagation" is in `units/free-space/problems`), and
-   run `start`.
+3. Find the unit with `llmgrader_work units`, which reads the name in each `responses.xml` ("Unit 1: Free Space Propagation" is in
+   `units/free-space/problems`), and run `start`.
 4. Say which questions are required, and offer the first.
 
 **"Before we grade, what is your view?"** gets its own section in the skill. Claude uses `get_grading_prompt` and `score_grade`

@@ -38,6 +38,7 @@ class Task:
     wanted: str             # the model that the student named, or ""
     timeout: float
     token: dict | None = None
+    payer: str = "not a key of yours"
 
     @property
     def qtag(self) -> str:
@@ -99,7 +100,7 @@ def paid_by(model: dict, mine: dict[str, keys.Key]) -> str:
     if key:
         return f"paid by {key.where}"
     return (f"with no key of yours: {keys.VARIABLES.get(model['provider'], 'its key')} is not set, and none is saved. It works only "
-            f"if your class has a key. To save yours: {keys.COMMAND}")
+            f"if your class has a key. {keys.how()}")
 
 
 # -------------------------------------------------------------------- grading
@@ -107,9 +108,9 @@ def paid_by(model: dict, mine: dict[str, keys.Key]) -> str:
 def run(a: Namespace, work: Work, chosen: list[Question], named: bool) -> int:
     """Look at the answers, and grade those that need it."""
     grades, final = both(work)
-    mine = keys.find()
     try:
         catalog = work.portal.models()
+        mine = keys.find(catalog.get("header_keys") or [])
         catalog["models"], catalog["tier_defaults"], catalog["default_provider"]
     except KeyError as e:
         raise Stop(f"The portal's list of models cannot be read. {UPGRADE}") from e
@@ -130,6 +131,8 @@ def run(a: Namespace, work: Work, chosen: list[Question], named: bool) -> int:
         wanted = a.model or q.entry.model
         tasks.append(Task(q, ready, choose_model(wanted, q.item, catalog, mine), wanted,
                           a.timeout or q.entry.timeout or (300 if q.kind == PROJECT else 120), github_token(ready)))
+        if tasks[-1].model["provider"] in mine:
+            tasks[-1].payer = mine[tasks[-1].model["provider"]].where
     print()
     if blank:
         print(f"Not answered yet: {', '.join(q.qtag for q in blank)}")
@@ -308,12 +311,11 @@ def trouble(job: dict, task: Task) -> str:
     if status != "done":
         return str(job.get("error") or job.get("message") or f"The portal says '{status}'")
     if job.get("full_explanation") == NO_KEY:
-        return (f"{job.get('feedback') or 'An API key is needed'}\n\nSave your own key with: {keys.COMMAND}")
+        return f"{job.get('feedback') or 'An API key is needed'}\n\n{keys.how()}"
     if job.get("result") == "error":
         said = str(job.get("full_explanation") or job.get("feedback") or "The grader reported an error")
         if "key" in said.lower():
-            key = keys.find().get(task.model["provider"])
-            said += f"\n\nIt was {key.where if key else 'not a key of yours'}. To save another: {keys.COMMAND}"
+            said += f"\n\nIt was {task.payer}. {keys.how('another')}"
         return said
     return ""
 

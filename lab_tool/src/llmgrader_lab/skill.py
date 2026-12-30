@@ -18,6 +18,12 @@ def shipped() -> str:
     return resources.files("llmgrader_lab").joinpath("skills", NAME, "SKILL.md").read_text(encoding="utf-8")
 
 
+def files() -> dict[str, bytes]:
+    """The skill as ``install`` leaves it in ``.claude/skills/``, for a course's starter repository."""
+    text = shipped()
+    return {f"{NAME}/SKILL.md": text.encode("utf-8"), f"{NAME}/{MARK}": (_hash(text) + "\n").encode()}
+
+
 def install(root: Path) -> tuple[Path, str]:
     """Copy the skill into *root*. Returns the file, and "new", "updated", "same" or "edited", which is left alone."""
     folder = root / ".claude" / "skills" / NAME

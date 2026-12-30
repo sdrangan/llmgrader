@@ -26,7 +26,7 @@ the students' files name them:
 </course>
 ```
 
-Add `llmgrader-lab>=0.7` to the `requirements.txt` of your public course repository. It is the students' tool.
+Add `llmgrader-lab>=0.8` to the `requirements.txt` of your public course repository. It is the students' tool.
 
 **2. For each unit,** in your private solutions repository:
 
@@ -61,6 +61,11 @@ It has the questions' names, and **no question text, solution, rubric or note**.
 
 Publish again after you add, remove or rename a question. `--check` tells you if the public copy is out of date. When
 students run `start` again, new questions are added to their file, and what they wrote stays.
+
+## A starter repository for Claude
+
+With a small public repository that students copy, they can do a whole unit by talking to Claude. See
+[A Starter Repository for Students](./starter.md).
 
 ## Good to know
 
