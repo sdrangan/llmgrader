@@ -389,3 +389,16 @@ on `main`. What it settled:
 - `RUBRIC.md` and `get_question` give the command for the steps, and ask for `llmgrader-lab>=0.9`.
 - **The checks of the example passed the solution with 100 seeds.** Its test cases have not been graded by a model, and no blind run of the skills
   was made. Both cost money.
+
+## Instructions
+
+Added after step 5, in `llmgrader-lab` 0.10.0. The list of steps named only what the lab runs. So a student saw `draw`, and could not tell that they had to
+write it first. Now `InstructionStep("write_draw", "Complete the TODOs in draw(), in points.py")` comes before it.
+
+- **It runs nothing, and is not a result.** `--list` marks it `YOU`, the others `runs`, and a grade `paid`.
+- **The steps after it, up to the next instruction, show whether it is done.** A run ends with the first that is not, under `Next`. Instructions in a row share
+  the steps after them. One with no step after it, or only a grade, is a `[note]`: nothing can confirm it, and it holds up nothing.
+- `FunctionStep` stays next to it. The student writes `draw`, and the lab runs it. If the check called it, an error in their code would look like a failed check.
+- **Not chosen:** a `guidance` text on `FunctionStep`. It has no place for work without code, and the list would not say who does what.
+- `FunctionStep(..., description=)` takes the place of the docstring in the list.
+- No lab used 0.9.0, so nothing is kept for it.

@@ -140,7 +140,7 @@ def test_what_is_published(lab):
     assert files["labs/a/lab_build.py"] == BUILD and files["labs/a/checks.py"] == CHECKS
     assert "self.x = ...\n" in files["labs/a/one.py"] and "41" not in files["labs/a/one.py"]
     rubric = files["labs/a/RUBRIC.md"]
-    assert "`python lab_build.py` runs the lab in steps" in rubric and 'pip install "llmgrader-lab>=0.9"' in rubric
+    assert "`python lab_build.py` runs the lab in steps" in rubric and 'pip install "llmgrader-lab>=0.10"' in rubric
     assert "notebook" not in rubric
 
 
@@ -184,7 +184,7 @@ def test_a_tool_that_is_too_old(lab, monkeypatch):
     import llmgrader_lab
     monkeypatch.delattr(llmgrader_lab, "steps", raising=False)
     monkeypatch.setitem(sys.modules, "llmgrader_lab.steps", None)
-    with pytest.raises(PublishError, match=r'pip install "llmgrader-lab>=0\.9"'):
+    with pytest.raises(PublishError, match=r'pip install "llmgrader-lab>=0\.10"'):
         plan(lab)
 
 

@@ -234,10 +234,13 @@ You divide the lab into steps, and put checks between them. The student runs up 
     [ok]  cluster-sizes: 58% of the points are in the left cluster
     [FIX] cluster-shape: the left cluster should be tilted. Its x and y have a correlation of -0.03, and about 0.7 is expected
 [wait]  plot_points: uses Xtr, so fix points_check first
+
+Next:   write_draw
+        Complete the TODOs in draw(), in points.py
 ```
 
 [`example_repo/labs/kde_steps`](https://github.com/sdrangan/llmgrader/tree/main/example_repo/labs/kde_steps) is the KDE lab
-in steps, to compare with `labs/kde`. Students read [Do a Lab in Steps](../../student/labsteps.md), and need `llmgrader-lab` 0.9 or later, and your portal has to be newer than release 0.9.0.
+in steps, to compare with `labs/kde`. Students read [Do a Lab in Steps](../../student/labsteps.md), and need `llmgrader-lab` 0.10 or later, and your portal has to be newer than release 0.9.0.
 
 | | One program | Steps |
 |---|---|---|
@@ -265,7 +268,7 @@ class Points:
         # TODO:  Create a scatter plot of self.Xtr, and return the figure
 ```
 
-- **The docstring is what `--list` shows,** and it is also the body that Python needs when the rest is taken out.
+- **The first line of the docstring is what `--list` shows** for the step, unless you give it a `description`. The docstring is also the body that Python needs when the rest is taken out.
 - **`self.Xtr = ...`, with the three dots as they are,** names what the student has to set. Until then the step says `[TODO] draw: set
   self.Xtr`. Write it as a [stub](#marking-a-solution).
 - A constructor only stores what it is given. All of the objects are made before the first step, so an error in one stops the whole lab.
@@ -273,10 +276,10 @@ class Points:
 
 ### The build file
 
-`lab_build.py` is yours. It makes the objects, lists the steps in order, and ends with `lab.main()`:
+`lab_build.py` is yours. It makes the objects, lists in order what the student does and what the lab runs, and ends with `lab.main()`:
 
 ```python
-from llmgrader_lab.steps import FunctionStep, GradeStep, Lab
+from llmgrader_lab.steps import FunctionStep, GradeStep, InstructionStep, Lab
 
 from checks import KdeChecks
 from density import Density
@@ -287,10 +290,13 @@ density = Density(points)       # it uses points.Xtr
 checks = KdeChecks(points, density)
 
 lab = Lab()
+lab.add(InstructionStep("write_draw", "Complete the TODOs in draw(), in points.py"))
 lab.add(FunctionStep("draw", points.draw))
 lab.add(FunctionStep("points_check", checks.points_check))
+lab.add(InstructionStep("write_plot", "Complete plot(), in points.py"))
 lab.add(FunctionStep("plot_points", points.plot, files=["scatter.png"]))
 lab.add(GradeStep("grade_points", question="Points"))
+lab.add(InstructionStep("write_fit", "Complete kde() and fit(), in density.py"))
 lab.add(FunctionStep("fit", density.fit))
 lab.add(FunctionStep("density_check", checks.density_check))
 
@@ -298,6 +304,15 @@ if __name__ == "__main__":
     lab.main()
 ```
 
+| Step | Who does it |
+|---|---|
+| `InstructionStep(name, text)` | **The student:** write a method, connect a radio, explain a plot. Nothing runs |
+| `FunctionStep(name, function)` | **The lab** calls the function: the student's code, a check of yours, a simulation |
+| `GradeStep(name, question=...)` | The portal, when the student asks |
+
+- **An instruction is done when the steps after it pass,** up to the next instruction. A run ends with the first one that is not, under `Next`. So
+  put a check soon after each. If nothing follows that can tell, such as for "Explain the plot in README.md", it is shown as a `[note]`. Instructions never
+  change a result or a grade. The text can have several lines, and `--list` shows the first.
 - **You don't say what a step uses or sets.** The tool watches the variables while a step runs. So it knows what a failed check
   holds back, and which results an edit puts out of date.
 - `files` are what the step makes in `results/`. A figure that a method returns is saved as its one file.
@@ -610,6 +625,6 @@ than guess. It stops when:
   nothing away, such as `plt.close(fig)`, allow it with
   `<allow_shared>plt.close(fig)</allow_shared>` after the `<ignore>` lines.
 
-Running the checks needs the student's tool, `llmgrader-lab` 0.7 or later (0.9 for a lab in steps), and the
+Running the checks needs the student's tool, `llmgrader-lab` 0.7 or later (0.10 for a lab in steps), and the
 lab's own packages. If those are in another environment, name its Python with
 `--python`. `--dry-run` and `--check` run none of your code, and so skip the checks.

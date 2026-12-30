@@ -406,7 +406,7 @@ def _run_checks(lab_parts: list[dict], files: dict[str, bytes], python: str):
     try:
         from llmgrader_lab import parts as tool, rules
         if needs:
-            from llmgrader_lab import steps  # noqa: F401
+            from llmgrader_lab.steps import InstructionStep  # noqa: F401
     except ImportError as exc:
         raise PublishError("This lab has checks, and running them needs the student's tool: "
                            f"pip install \"{needs or TOOL}\"") from exc

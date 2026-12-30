@@ -7,7 +7,7 @@ has_children: false
 
 # Do a Lab in Steps
 
-Some labs are divided into small steps. You write one, run the lab up to there, see if it is right, and go on. You can tell such a lab by its file
+Some labs are divided into small steps. You do one, run the lab up to there, see if it is right, and go on. You can tell such a lab by its file
 `lab_build.py`.
 
 Most of it works as in [Do a Lab](./lab.md), so read that page first. This page does the same example, density estimation, in steps. Again, we walk
@@ -27,27 +27,37 @@ As for [any lab](./lab.md#step-1-open-your-work-repo-with-an-agent): in VS Code,
 > 2. **Density,** in `density.py`: estimate the density with three kernel widths, and plot each.
 > 3. **Best width,** in `width.py`: find the width that fits new points best.
 >
-> We run it a step at a time. The first step is `draw`, and `points_check` then looks at your points. Shall I show you `draw`?
+> We go a step at a time. First you complete `draw()`, in `points.py`. Then the lab runs it, and checks your points. Shall I show you `draw()`?
 
-**Manually:** copy the lab as in [Do a Lab](./lab.md#step-2-start-the-lab). Then go to its folder, and list the steps:
+**Manually:** copy the lab as in [Do a Lab](./lab.md#step-2-start-the-lab). When a lab is written in steps, there is generally a **build program**, in this
+case `lab_build.py`. It runs the lab one step at a time. Go to the lab's folder, and list the steps:
 
 ```
 $ llmgrader_work start ../mycourse/labs/kde_steps
 $ cd labs/kde_steps
 $ python lab_build.py --list
-  draw           Draw the points, and split them into halves
-  points_check   Look at the points
-  plot_points    Plot the training points
-  grade_points   Have the portal grade Points. Paid, and only with --grade grade_points
-  fit            Fit a KDE with each width
+  YOU   write_draw          Complete the TODOs in draw(), in points.py
+  runs  draw                Draw the points, and split them into halves
+  runs  points_check        Look at the points
+  YOU   write_plot          Complete plot(), in points.py. Then look at results/scatter.png
+  runs  plot_points         Plot the training points
+  paid  grade_points        Have the portal grade Points. Paid, and only with --grade grade_points
+  YOU   write_fit           Complete kde() and fit(), in density.py
   ...
 ```
 
+| In the list | Who does it |
+|---|---|
+| `YOU` | You. It says what to write or do |
+| `runs` | The lab, when you run `lab_build.py`. Many of these run the code that you wrote |
+| `paid` | The portal grades a part, only when you ask |
+
 Never change `lab_build.py` or `checks.py`. They are your instructor's.
 
-## Step 3. Write a step
+## Step 3. Do the first step
 
-Each step is a method of a class. This is `draw`, in `points.py`:
+A step can involve writing code, running a simulation, taking a measurement, or any other small piece of the lab. In this example, the first one is
+to edit a method of a class, `draw` in `points.py`:
 
 ```python
     def draw(self):
@@ -62,7 +72,10 @@ Each step is a method of a class. This is `draw`, in `points.py`:
         self.Xts = ...
 ```
 
-**What a step makes goes in `self`,** such as `self.Xtr`, so that later steps can use it. Other variables, such as `cov`, are gone when the method ends.
+**You write `draw`, and the lab runs it,** in the next step of the list.
+
+This lab uses a class to hold the variables between steps. What a later step needs goes in `self`, such as `self.Xtr`. Other variables, such as `cov`, are
+gone when the method ends. Other labs can be set up differently.
 
 As in any lab, write it in your editor, or describe to the agent what you want:
 
@@ -80,14 +93,18 @@ As in any lab, write it in your editor, or describe to the agent what you want:
 **Manually:**
 
 ```
-$ python lab_build.py --through plot_points
+$ python lab_build.py --through points_check
 [ok]    draw: no error
 [FIX]   points_check
     [ok]  n-points: 500 points in each half
     [ok]  cluster-sizes: 61% of the points are in the left cluster
     [FIX] cluster-shape: the left cluster should be tilted. Its x and y have a correlation of 0.03, and about 0.7 is expected
-[wait]  plot_points: uses Xtr, so fix points_check first
+
+Next:   write_draw
+        Complete the TODOs in draw(), in points.py
 ```
+
+**`Next` is what you have to do now.** Here it is still `draw()`, since its check failed. When the check passes, it goes on to the plot.
 
 | Mark | What it means |
 |---|---|
@@ -97,12 +114,13 @@ $ python lab_build.py --through plot_points
 | `[wait]` | It uses something from a step that you have to fix first |
 | `[saved]` | A slow step that did not run again, because nothing changed. Add `--redo` and its name to run it anyway |
 | `[skip]` | A paid grade, which you did not ask for |
+| `[note]` | Something to do that the lab can't check for you, such as an explanation in the README |
 
-**Fix the first `[FIX]` or `[TODO]`,** and run it again. Checks are free.
+Then run it again. Checks are free.
 
 ## Step 5. Look at what you made
 
-> **You:** Fixed. Show me the first few points, and the plot.
+> **You:** I fixed it, and wrote the plot. Run it, and show me the first few points and the plot.
 >
 > **Claude:** All three checks pass. *(shows three rows of `Xtr`, and `results/scatter.png`)* The left cluster now rises to the right.
 
@@ -135,7 +153,7 @@ python lab_build.py --grade grade_points
 
 ## Step 7. Go on, and hand it in
 
-Do the next part in the same way: `fit`, `density_check`, `plot_density`, and then its grade. **Work on one part leaves the others as they are:** after
+Do the next part in the same way: follow `Next`, and then have the part graded. **Work on one part leaves the others as they are:** after
 a change to `width.py`, the results and the grades of parts 1 and 2 still count. But part 2 uses the points of part 1, so after a change to
 `points.py`, check part 2 again too.
 

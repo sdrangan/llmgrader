@@ -8,15 +8,16 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 - **The student guide on labs starts from the student's own files and an agent.** [Do a Lab](docs/student/lab.md) is rewritten, and
   [Do a Lab in Steps](docs/student/labsteps.md) and [A Lab Graded from GitHub](docs/student/labgithub.md) are new. All guides and both skills now say
-  **course repo** for the public repository that students read, and **work repo** for a student's own. `llmgrader-lab` 0.9.1 has the skill.
+  **course repo** for the public repository that students read, and **work repo** for a student's own. `llmgrader-lab` 0.10.0 has the skill.
   A lab's `RUBRIC.md` says so too: publish your labs again to update theirs.
 - The example lab `labs/kde` takes a folder, a zip or a link to GitHub. It took only a link.
-- **Labs in steps** (`llmgrader-lab` 0.9.0). Your build file lists small steps, with checks between them, and a student runs up to any
-  of them with `python lab_build.py --through STEP`. A unit asks for it with `<checks src="checks.py" steps="lab_build.py">`. A
+- **Labs in steps** (`llmgrader-lab` 0.10.0). Your build file lists small steps, with checks between them, and a student runs up to any
+  of them with `python lab_build.py --through STEP`. A unit asks for it with `<checks src="checks.py" steps="lab_build.py">`.
+  An `InstructionStep` says what the student has to do, and each run ends with the next one. A
   failed check holds back only what uses its variables, and an edit puts out of date only the questions and parts that it can change. A
   `GradeStep` has the portal grade a question or a part, only with `--grade STEP`, and asks before it is paid. `llmgrader_publish_lab`
   runs every step on your solution. See "A lab in steps" in the Lab Format page, and `example_repo/labs/kde_steps`. Labs without
-  steps work as before. To use it, the portal needs this version, and students need `llmgrader-lab>=0.9`. Run `llmgrader_agent_setup`
+  steps work as before. To use it, the portal needs this version, and students need `llmgrader-lab>=0.10`. Run `llmgrader_agent_setup`
   to get the authoring skill that knows it.
 - **Fixed in the student's tool:** `grade --part` on uploaded files left out code that only another part lists, even if the checks ran
   on it. The portal then called the results out of date.

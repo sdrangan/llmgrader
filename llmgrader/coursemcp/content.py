@@ -462,8 +462,9 @@ HOW_TO_USE_RESULTS = (
 
 
 HOW_TO_USE_STEPS = (
-    "This lab runs in steps. In the lab's folder, `python {build}` runs them in order and says how each one went. Add "
-    "--list to list them, or --through STEP to stop after one. The student writes ordinary classes in the listed files, and "
+    "This lab runs in steps. In the lab's folder, `python {build}` runs them in order, says how each one went, and "
+    "ends with what the student has to do next. Add --list to list what the student does and what the lab runs, or --through STEP to "
+    "stop after one. The student writes ordinary classes in the listed files, and "
     "does not edit {build}."
 )
 

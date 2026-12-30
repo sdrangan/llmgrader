@@ -16,7 +16,7 @@ The folder `units/one/problems` below is only an example. `llmgrader_work units`
 
 Do these yourself, and say in a line what you did. Skip what is already there.
 
-1. **The command.** Run `llmgrader_work --version`. If it is not found or is older than 0.9, install it: `python -m pip install --upgrade llmgrader-lab`. If
+1. **The command.** Run `llmgrader_work --version`. If it is not found or is older than 0.10, install it: `python -m pip install --upgrade llmgrader-lab`. If
    Python refuses, make a virtual environment outside this repository.
 2. **The course repo.** `CLAUDE.md` has its address. Clone it beside this folder, under its own name (`../course` below), or run
    `git -C ../course pull --ff-only` if it is there. Without Git, download its zip from GitHub, and unpack it there. If there is no address,
@@ -118,9 +118,11 @@ python lab_build.py --list
 python lab_build.py --through points_check
 ```
 
-- **Work step by step with the student.** Show the next step's method and what it has to set, let them write it, run through the check
+- **In the list, `YOU` is what the student does,** `runs` is what the lab does, and `paid` is a grade. Each run ends with `Next`: the instruction to follow now.
+- **Work step by step with the student.** Tell them what `Next` says, show that part of the file, let them write it, run through the check
   after it, and talk about what it says. Don't write the whole lab at once unless they ask for that.
 - `[TODO]` is not written yet, `[FIX]` is wrong, and `[wait]` uses something from an earlier step. So fix the first `[FIX]` or `[TODO]` first.
+  `[note]` is something to do that no step can check: remind them of it before that part is graded.
   `[ok]` on a step that is not a check says only that it ran.
 - **To see what a step made,** use `python -c "from llmgrader_lab.steps import load; print(load('draw')['Xtr'][:5])"`, and show the student
   a few rows or the plot in `results/`. Only for results that this student's own run made: opening them can run code.
