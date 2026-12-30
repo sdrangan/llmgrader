@@ -720,13 +720,15 @@ its one question: then `part=` on `<file>` and `<check>` holds labels. A run and
 (tool) say what one part needs, and must agree. The build
 copies `checks.py` to `unit_documents/<unit>/_checks/`, to compare its hash.
 
-**A lab in steps** (`plans/lab_steps.md`, steps 1 to 3 of 5 built) is `lab_tool/src/llmgrader_lab/steps.py`. A step is a method of the
+**A lab in steps** (`plans/lab_steps.md`, steps 1 to 4 of 5 built) is `lab_tool/src/llmgrader_lab/steps.py`. A step is a method of the
 student's ordinary class. `Lab` swaps each object's class for a watching subclass while a step runs, which is how it knows
 what the step read and set, and what a failed check holds back. Never cache a variable between runs: only a step with
 `needs` is skipped, by the dates of its files. It imports the standard library only; NumPy only if the lab already did.
 `check` runs the same engine: `runner.run_steps` finds the lab through `steps.hosted`, and `parts.run_steps` writes every question's
 record from one run. `uses` in a record says which files each check and plot came from, and `Results.out_of_date` goes by it. A
 result with no entry may depend on anything. A lab without steps must keep giving the same bytes.
+A `GradeStep` costs money, so it runs only for `--grade <step>`, which names one and runs nothing else; `check` must always skip it. It
+imports `grade.py` when it runs and never sooner, since the runner loads `steps.py` in a Python that may lack the tool.
 In the XML, `steps=` takes the place of `function=`. The version of the checks is a hash of both of the author's files (`rules.checks_hash`), so
 use `lab_documents.checks_files`, never `checks["src"]` alone. The validator parses the build file and never runs it.
 

@@ -113,10 +113,10 @@ def by_label(rows: list[tuple[str, tuple[bool, str]]], part: Part) -> list[tuple
     return [(label, found) for label, found in grouped.items() if found]
 
 
-def run_checks(work: Work, q: Question) -> bool:
+def run_checks(work: Work, q: Question, then: bool = True) -> bool:
     """Run a lab question's checks, and say what they found: all of it, or for the part that was asked for.
 
-    All of the checks run either way. The program runs once, and one record covers it."""
+    All of the checks run either way. The program runs once, and one record covers it. *then* also says what to run next."""
     folder, whole, part, label = work.path(q.entry), q.part, q.needs, q.label
     rows, printed = [], ""          # a row is (the part it belongs to, (whether it is fine, the text))
     if whole.checks:
@@ -166,7 +166,9 @@ def run_checks(work: Work, q: Question) -> bool:
     if part.checks and any("No module named" in r.note or "is not installed" in r.note for r in results):
         print(f"\n  The code runs with {sys.executable}. Install the package there.")
 
-    if parts.same(folder, whole):
+    if not then:
+        pass
+    elif parts.same(folder, whole):
         print(f"  {FINAL} has these results.")
     else:
         print(f"  {FINAL} does not have these results. To submit them, run:\n"
@@ -197,8 +199,9 @@ def check_results(work: Work, q: Question) -> tuple[bool, str]:
 
 # ------------------------------------------------------------------ copy_results
 
-def copy_results(work: Work, chosen: list[Question]) -> int:
-    print(work.said.unit)
+def copy_results(work: Work, chosen: list[Question], then: bool = True) -> int:
+    if then:
+        print(work.said.unit)
     problems = 0
     for q in chosen:
         part = q.needs
@@ -216,6 +219,8 @@ def copy_results(work: Work, chosen: list[Question]) -> int:
         failed = [i for i in done.failed if i in {c.id for c in part.checks.items}] if part.checks else []
         if failed:
             print(f"  Some checks failed in this run: {', '.join(failed)}. You can still have it graded.")
+        if not then:
+            continue
         if not takes_folder(q):
             print("  Commit and push it before you have it graded")
         print(f"  To have it graded: {command('grade', work, q)}")

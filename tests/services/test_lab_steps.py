@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -58,7 +59,7 @@ class LabChecks:
         c.that("double", self.two.y == 2, f"y is {self.two.y}")
         return c
 '''
-BUILD = '''from llmgrader_lab.steps import FunctionStep, Lab
+BUILD = '''from llmgrader_lab.steps import FunctionStep, GradeStep, Lab
 from checks import LabChecks
 from lab import One
 from two import Two
@@ -70,6 +71,7 @@ lab = Lab()
 lab.add(FunctionStep("set_x", one.set_x))
 lab.add(FunctionStep("plot_1", one.plot, needs=["plot.bin"], files=["p.png"]))
 lab.add(FunctionStep("one_check", checks.one_check))
+lab.add(GradeStep("grade_one", "Lab one"))
 lab.add(FunctionStep("set_y", two.set_y))
 lab.add(FunctionStep("plot_2", two.plot, files=["q.png"]))
 lab.add(FunctionStep("two_check", checks.two_check))
@@ -280,3 +282,16 @@ def test_from_the_published_lab_to_a_grade(mine, client, model, capsys):  # noqa
     assert "2 of 2 points" in capsys.readouterr().out and "value: passed" in model[0]
     assert work_main(["grade", str(mine), "typed", "--yes"]) == 1
     assert "two.py changed" in capsys.readouterr().out and len(model) == 1
+
+
+def test_a_grade_step_against_the_real_portal(mine, client, model):  # noqa: F811
+    def run(*options):
+        return subprocess.run([sys.executable, "lab_build.py", *options], cwd=mine, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, encoding="utf-8")
+
+    done = run()
+    assert "[skip]  grade_one" in done.stdout and not model
+    done = run("--grade", "grade_one", "--yes")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "2 of 2 points" in done.stdout and "[ok]    grade_one" in done.stdout
+    assert len(model) == 1 and "value: passed" in model[0] and "grade_one" not in model[0]

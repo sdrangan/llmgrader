@@ -114,7 +114,7 @@ python lab_build.py --grade grade_points        # have it graded. Paid
 | `[TODO]` | It is not written yet: it did nothing, or it left `self.x = ...` in place |
 | `[wait]` | It uses a variable that is not set, or that a failed step or check is about |
 | `[saved]` | A step with `needs`, whose files are current |
-| `[skip]` | A grade step that was not asked for |
+| `[skip]` | A grade step that was not asked for. It is no failure |
 
 An error in the student's code is shown with its file and line, as `check` does now.
 
@@ -265,6 +265,7 @@ for that question or part.
 - **`--grade` names one step.** If it meant all of them, a student would pay for each part, and then for the whole lab.
 - It asks before a payment, and does not grade unchanged work again, since `grade` does both.
 - Asking for a grade is the choice that `copy_results` stands for, so it copies without another question.
+- It runs all of the lab's checks first, afresh, since one run writes every record. The other steps do not run a second time.
 - **It never commits or pushes.** If the lab is graded through a public link, it stops and says what to push.
 - The points come from the rubric and the AI grader. Checks stay evidence, as in `lab_checks.md`.
 
@@ -364,3 +365,15 @@ show that a lab without steps still works. Nothing from a course's private repos
 - `llmgrader_publish_lab` already publishes the build file with `checks.py`. The rest of "Publishing" is step 5.
 - A needed file that is not Python, such as `radio.json`, is compared by the tool and not by the portal, which reads only the
   listed files and `.py` modules. List it in `<submission>` if it matters.
+
+**Step 4 is built:** `GradeStep`, with `python lab_build.py --grade <step>`. What it settled:
+
+- **`--grade` runs that step alone.** The step runs the whole lab through `check`, so running the steps before it would do
+  everything twice. `--through`, `--keep-going` and `--redo` do not go with it.
+- `--yes` grades without the question, as for `llmgrader_work grade`. Without a terminal and without `--yes`, nothing is graded.
+- A lab with no grade step has no `--grade` option.
+- `question=None` means the lab questions that this folder answers, and not the unit's others. A question that is answered
+  with another folder is refused, since the checks of this one would say nothing about it.
+- **Work with a failed check can still be graded,** as with the three commands. Checks that could not run stop it before a payment.
+- To choose a model, or to grade unchanged work again, use `llmgrader_work grade`.
+- A step may raise `StepFailed("...")` to say why it did not work, without a file and line of code. A capture step can use it.

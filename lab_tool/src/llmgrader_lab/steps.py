@@ -34,15 +34,19 @@ from .rules import RESULTS, RuleError, clean_path
 STEPS = "steps"                         # in RESULTS: the variables that each step set
 DEBUGGERS = re.compile(r"[\\/](pydevd|debugpy|_pydevd?_\w+|pdb\.py|bdb\.py)")
 
-OK, FIX, TODO, WAIT, SAVED = "ok", "FIX", "TODO", "wait", "saved"
-#: What a later step can build on.
-GOOD = (OK, SAVED)
+OK, FIX, TODO, WAIT, SAVED, SKIP = "ok", "FIX", "TODO", "wait", "saved", "skip"
+#: What is not a failure.
+GOOD = (OK, SAVED, SKIP)
 
 Key = tuple[int, str]                   # a variable: the id of a watched object, and the attribute's name
 
 
 class LabError(Exception):
     """The author's build file has a mistake."""
+
+
+class StepFailed(Exception):
+    """A step did not work, and this says why. The message is for the student, and is printed as it is."""
 
 
 class _Wait(BaseException):
@@ -57,6 +61,8 @@ class Config:
     keep_going: bool = False            # also run what uses a failed result
     redo: tuple[str, ...] = ()          # steps to run even if their files are current
     debug: bool = False                 # let an error in a step through, for a debugger
+    grade: str | None = None            # run this `GradeStep`, and nothing else
+    yes: bool = False                   # do not ask before a paid grade
     params: dict = field(default_factory=dict)          # the lab's own settings
 
 
@@ -161,6 +167,29 @@ class FunctionStep(LabStep):
 
     def run(self, config: Config) -> Any:
         return self.function()
+
+
+class GradeStep(LabStep):
+    """Has the portal grade one question of the lab, or one part of it, or without *question* all of the lab's
+    questions. Only `Config.grade` runs it, since it costs money."""
+
+    def __init__(self, name: str, question: str | None = None, part: str | None = None):
+        super().__init__(name)
+        if part is not None and question is None:
+            raise LabError(f"the step '{name}' names a part, so it has to name its question too")
+        self.question, self.part = question, part
+        what = f"{question or 'the lab'}" + (f", part {part}" if part is not None else "")
+        self.description = f"Have the portal grade {what}. Paid, and only with --grade {name}"
+
+    def run(self, config: Config) -> str:
+        from . import grade                     # only now: nothing else here needs the portal
+        from .common import Stop
+        try:
+            if grade.from_step(Path.cwd(), self.question, self.part, config.yes):
+                raise StepFailed("not everything was graded. See above")
+        except (Stop, RuleError) as e:
+            raise StepFailed(str(e)) from e
+        return "graded. See above"
 
 
 def _paths(name: str, what: str, paths) -> tuple[str, ...]:
@@ -348,6 +377,10 @@ class Lab:
         for name in (*config.redo, *([config.through] if config.through else [])):
             if name not in names:
                 raise LabError(f"there is no step named '{name}'")
+        # `check` runs the whole lab afresh, and that run is the one that is graded.
+        steps = self.steps if config.grade is None else [s for s in self.steps if s.name == config.grade]
+        if config.grade is not None and not (steps and isinstance(steps[0], GradeStep)):
+            raise LabError(f"there is no grade step named '{config.grade}'")
         if self._start is None:
             self._start = {i: dict(vars(o)) for i, (o, _, _) in self._objects.items()}
         for i, (o, _, _) in self._objects.items():
@@ -362,7 +395,7 @@ class Lab:
         back = os.getcwd()
         os.chdir(self.folder)
         try:
-            for step in self.steps:
+            for step in steps:
                 self._touched: set[int] = set()
                 outcome = self._out[step.name] = self._step(step)
                 outcome.sources = self._sources(step, outcome)
@@ -389,6 +422,8 @@ class Lab:
     # ------------------------------------------------------------------- one step
 
     def _step(self, step: LabStep) -> Outcome:
+        if isinstance(step, GradeStep) and self._config.grade != step.name:
+            return Outcome(step.name, SKIP, f"to have it graded, add --grade {step.name}")
         results = Path(RESULTS)
         files = [results / f for f in step.files]
         makers = {f: s.name for s in self.steps[:self.steps.index(step)] for f in s.files}
@@ -462,7 +497,7 @@ class Lab:
         except LabError:
             raise
         except (Exception, SystemExit) as e:
-            if self._config.debug and not call.wait:
+            if self._config.debug and not call.wait and not isinstance(e, StepFailed):
                 raise
             error = e
         finally:
@@ -487,6 +522,8 @@ class Lab:
             return WAIT, "\n".join(filter(None, [str(checks or ""), call.wait])), checks
         if isinstance(error, NotImplementedError):
             return TODO, str(error) or "it is not written yet", checks
+        if isinstance(error, StepFailed):
+            return FIX, str(error), checks
         if error is not None:
             text = describe(error, self.folder)
             if call.checks:             # a check that did not get to its end still says which variables it is about
@@ -581,14 +618,24 @@ class Lab:
         ap.add_argument("--redo", metavar="STEP", choices=names, action="append", default=[],
                         help="run this step even if its files are up to date")
         ap.add_argument("--debug", action="store_true", help="stop at an error with Python's own message, or in your debugger")
+        grades = [s.name for s in self.steps if isinstance(s, GradeStep)]
+        if grades:
+            ap.add_argument("--grade", metavar="STEP", choices=grades, help="run all of the lab's checks, copy the results to "
+                            f"results_final, and have the portal grade what this step names. Paid. One of: {', '.join(grades)}")
+            ap.add_argument("--yes", action="store_true", help="with --grade: do not ask before a paid grade")
+        ap.set_defaults(grade=None, yes=False)
         a = ap.parse_args(argv)
+        if a.grade and (a.through or a.keep_going or a.redo):
+            ap.error("use --grade without --through, --keep-going or --redo. It runs the whole lab")
+        if a.yes and not a.grade:
+            ap.error("--yes goes with --grade")
         if a.list:
             width = max(map(len, names), default=0)
             for s in self.steps:
                 print(f"  {s.name:{width}}  {s.description}".rstrip())
             return
         try:
-            done = self.run(Config(a.through, a.keep_going, tuple(a.redo), a.debug, params or {}))
+            done = self.run(Config(a.through, a.keep_going, tuple(a.redo), a.debug, a.grade, a.yes, params or {}))
         except LabError as e:
             print(f"The lab has a mistake: {e}. Please tell your instructor", file=sys.stderr)
             _exit(2)

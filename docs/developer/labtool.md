@@ -24,7 +24,7 @@ real autograder.
 
 `steps.py` runs a lab in steps, from the author's build file. The plan is
 [`plans/lab_steps.md`](../../plans/lab_steps.md). `check` runs it through `runner.run_steps` and `parts.run_steps`, for
-a unit whose `<checks>` has `steps=`.
+a unit whose `<checks>` has `steps=`. A `GradeStep` calls `grade.from_step`, and only for `--grade`.
 
 The students' skill is `lab_tool/src/llmgrader_lab/skills/llmgrader-work/SKILL.md`.
 
