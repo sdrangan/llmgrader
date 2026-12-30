@@ -38,7 +38,8 @@
               <xs:element name="title" type="xs:token" minOccurs="0"/>
               <xs:element name="instructors" type="xs:token" minOccurs="0"/>
               <!-- The portal that serves this course, https://host, for
-                   llmgrader_upload.  The portal itself ignores it. -->
+                   llmgrader_upload, and for the files that llmgrader_publish_lab
+                   gives to students.  The portal itself ignores it. -->
               <xs:element name="portal" minOccurs="0">
                 <xs:simpleType>
                   <xs:restriction base="xs:token">

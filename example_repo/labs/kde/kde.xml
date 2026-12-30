@@ -8,7 +8,7 @@
 
      Each question is a part of the lab, which students can submit by itself
      (plans/lab_checks.md).  <checks> names a function of checks.py, which
-     llmgrader_lab runs on the student's computer. -->
+     llmgrader_work runs on the student's computer. -->
 
 <unit id="kde" title="Lab: Density Estimation" version="1.0">
 

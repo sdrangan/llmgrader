@@ -2,7 +2,7 @@
   "format": 1,
   "lab": "kde",
   "part": "best-width",
-  "checks": "sha256:68ddfa9bdca0821abe218a96b3a420c12b7a6fa9bd077ce599cbe0d521ff0f80",
+  "checks": "sha256:edba609f1c335dbac4f630557d7f54dc90082bc62e27dfa1ecb5efe39c56111e",
   "files": {
     "lab.py": "sha256:c755e465b637b3a521661cc285d097838e1007c70206842280ec281869267c74",
     "results_final/width.png": "sha256:bbfdc95d2cdaf5c4668fc8e219e2c41963c0d4e5cdc26cb7a6ae4e563c9e9bad"

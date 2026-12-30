@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, urlsplit
 
 from . import __version__
 
@@ -36,35 +36,36 @@ class PortalError(Exception):
 
 @dataclass(frozen=True)
 class Address:
-    """A question's address on a portal: https://<host>/c/<course>/q/<unit>/<question>."""
+    """A course on a portal: https://<host>/c/<course>."""
     base: str
     course: str
-    unit: str
-    question: str
 
     @property
     def host(self) -> str:
         return urlsplit(self.base).netloc
 
     @property
+    def origin(self) -> str:
+        parts = urlsplit(self.base)
+        return f"{parts.scheme}://{parts.netloc}"
+
+    @property
     def course_url(self) -> str:
         return f"{self.base}/c/{quote(self.course, safe='')}"
 
 
-def parse_address(url: str) -> Address:
+def address(portal: str, course: str) -> Address:
+    """The address in ``responses.xml``. A key is sent there, so it has to be a safe one."""
     try:
-        parts = urlsplit(url.strip())
+        parts = urlsplit(portal.strip())
         host, _ = parts.hostname, parts.port
     except ValueError:
         parts, host = urlsplit(""), None
-    head, _, rest = parts.path.partition("/c/")
-    names = [unquote(p) for p in rest.strip("/").split("/")]
-    if not host or parts.username or len(names) != 4 or names[1] != "q" or not all(names):
-        raise PortalError(f"'{url}' is not the address of a question on the portal. It looks like "
-                          "https://<portal>/c/<course>/q/<unit>/<question>. Open the question there, and copy its link")
-    if parts.scheme != "https" and not (parts.scheme == "http" and host in LOCAL):
+    if not host or parts.username or parts.query or parts.fragment or parts.scheme not in ("https", "http"):
+        raise PortalError(f"'{portal}' in responses.xml is not a portal's address. It looks like https://portal.example.com")
+    if parts.scheme != "https" and host not in LOCAL:
         raise PortalError(f"The portal's address starts with {parts.scheme}://, and your API key is only sent over https://")
-    return Address(f"{parts.scheme}://{parts.netloc}{head}", names[0], names[2], names[3])
+    return Address(f"{parts.scheme}://{parts.netloc}{parts.path.rstrip('/')}", course)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -94,13 +95,14 @@ class Portal:
             return {k: self.clean(v) for k, v in value.items()}
         return [self.clean(v) for v in value] if isinstance(value, list) else value
 
-    def request(self, url: str, body: bytes | None = None, content_type: str = "application/json") -> dict:
+    def request(self, url: str, body: bytes | None = None, content_type: str = "application/json",
+                timeout: float = TIMEOUT) -> dict:
         host = self.address.host
         request = urllib.request.Request(url, data=body, headers={
             "User-Agent": f"llmgrader-lab/{__version__}", "Accept": "application/json",
             **({"Content-Type": content_type} if body is not None else {})})
         try:
-            with self.opener.open(request, timeout=TIMEOUT) as answer:
+            with self.opener.open(request, timeout=timeout) as answer:
                 status, raw = answer.status, answer.read()
         except urllib.error.HTTPError as e:
             with e:
@@ -131,19 +133,20 @@ class Portal:
     def course_url(self, *path: str) -> str:
         return "/".join([self.address.course_url, *(quote(p, safe="") for p in path)])
 
-    def question(self) -> tuple[str, str]:
-        """``(unit's name, qtag)`` of the address."""
-        try:
-            d = self.request(self.course_url("api", "question", self.address.unit, self.address.question))
-            return str(d["unit"]), str(d["qtag"])
-        except KeyError:
-            raise PortalError(f"{self.address.host} is an older portal, which this command cannot use") from None
-
-    def unit(self, name: str) -> dict:
+    def unit(self, name: str, timeout: float = TIMEOUT) -> dict:
         """The unit as the page gets it: its questions under ``items``, by qtag."""
-        d = self.request(self.course_url("unit", name))
-        if not isinstance(d.get("items"), dict):
+        try:
+            d = self.request(self.course_url("unit", name), timeout=timeout)
+        except PortalError as e:
+            if e.status == 404:
+                raise PortalError(f"{self.address.host} has no unit '{name}' in the course '{self.address.course}'. The course "
+                                  "changed: update your copy of its repository, and run 'llmgrader_work start' again", 404) from None
+            raise
+        if not isinstance(d.get("items"), dict) or not all(isinstance(i, dict) for i in d["items"].values()):
             raise PortalError(f"{self.address.host} sent no questions for {name}")
+        # The JSON is sorted by name. "qtags" has the course's order.
+        order = {qtag: n for n, qtag in enumerate(d.get("qtags") or [])}
+        d["items"] = dict(sorted(d["items"].items(), key=lambda i: order.get(i[0], len(order))))
         return d
 
     def models(self) -> dict:
@@ -173,9 +176,12 @@ class Portal:
     def job(self, job_id: str) -> dict:
         return self.request(self.course_url("grade", "jobs", job_id))
 
-    def sign(self, unit: str, results: str) -> str:
-        return str(self.request(self.course_url("api", "sign", unit),
-                                json.dumps({"results_json": results}).encode())["signature"])
+    def submission(self, unit: str, grades: dict) -> dict:
+        """``results_json``, ``results_txt`` and ``signature`` for Gradescope, from grades that the portal gave."""
+        d = self.request(self.course_url("api", "submission", unit), json.dumps({"grades": grades}).encode())
+        if not isinstance(d.get("results_json"), str) or not isinstance(d.get("results_txt"), str):
+            raise PortalError(f"{self.address.host} did not make a submission")
+        return d
 
 
 def form(fields: dict, files: list[bytes]) -> tuple[bytes, str]:

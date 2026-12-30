@@ -1,6 +1,6 @@
-"""The lab's checks. llmgrader_lab runs them on your code:
+"""The lab's checks. llmgrader_work runs them on your code:
 
-    llmgrader_lab check labs/kde --part 1
+    llmgrader_work check labs/kde points
 
 They look at the variables that lab.py leaves, so keep the names Xtr, G, density,
 htest, loglike and hbest. A check is a first look, and not a grade.

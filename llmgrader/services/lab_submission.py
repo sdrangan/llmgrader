@@ -264,7 +264,7 @@ def read_results(checks: dict | None, files: list[SubmittedFile],
     elif results.checks != checks["hash"]:
         report.state = "stale"
         report.problem = (f"{part.record} is from another version of the lab's checks. Get the new one with "
-                          f"'llmgrader_lab start'. {RUN_AGAIN} {_then(source)}")
+                          f"'llmgrader_work start'. {RUN_AGAIN} {_then(source)}")
     else:
         about = {c.id: c.description for c in part.checks.items}
         report.state = "current"

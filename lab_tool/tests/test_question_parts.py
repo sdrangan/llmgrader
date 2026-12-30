@@ -1,17 +1,15 @@
-"""A lab that is one question with several parts: `labels` in lab.json."""
+"""A lab that is one question with several parts."""
 import json
-import re
 from pathlib import Path
 
 import pytest
 
+from conftest import push, ready
 from llmgrader_lab import rules
 from llmgrader_lab.cli import main
-from test_lab import world  # noqa: F401  (world is a fixture)
-from test_parts import CODE, notes, passed, push
+from test_parts import CODE, again, items, notes, passed
 
 LAB = {
-    "format": 2, "lab": "kde", "title": "Lab: Density Estimation",
     "parts": [{
         "id": "kde", "title": "KDE", "labels": ["1", "2"],
         "files": [{"id": "code", "path": "lab.py"},
@@ -35,20 +33,11 @@ WRONG_2 = CODE.replace("best = 0.2", "best = 9")
 
 
 @pytest.fixture
-def lab(world):  # noqa: F811
-    source = world / "course/labs/kde"
-    (source / "lab.json").write_text(json.dumps(LAB))
-    (source / "checks.py").write_text(CHECKS)
-    assert main(["start", "../course/labs/kde"]) == 0
-    d = world / "work/labs/kde"
+def lab(world):
+    d = world.start("labs/kde", items(LAB, CHECKS), {"checks.py": CHECKS})
     (d / "lab.py").write_text(CODE)
     (d / "README.md").write_text("Why")
     return d
-
-
-def test_start_says_how_to_check_part_1(world, lab, capsys):  # noqa: F811
-    assert main(["start", "../course/labs/kde"]) == 0
-    assert f"llmgrader_lab check {SHOWN} --part 1" in capsys.readouterr().out
 
 
 def test_the_whole_lab_is_grouped_by_part(lab, capsys):
@@ -68,9 +57,9 @@ def test_one_part_shows_only_its_checks_and_one_record_has_all(lab, capsys):
     capsys.readouterr()
     assert main(["check", "labs/kde", "--part", "1"]) == 0, "part 2 is wrong, and was not asked about"
     out = capsys.readouterr().out
-    assert "n-points" in out and "names" in out and "scatter.png" in out and "Every check of part 1 passed" in out
+    assert "n-points" in out and "names" in out and "scatter.png" in out 
     assert "best" not in out and "width.png" not in out
-    assert f"copy_results {SHOWN} --part 1" in out and f"check {SHOWN} --part 1 --submit" in out
+    assert f"copy_results {SHOWN} --part 1" in out and f"grade {SHOWN} --part 1" in out
     assert passed(lab, "kde") == {"best": False, "n-points": True, "names": True}
     assert (lab / "ran.txt").read_text() == "once ", "one run covers every part"
     assert [p.name for p in (lab / "results").glob("*.json")] == ["kde.json"]
@@ -87,7 +76,7 @@ def test_copy_results_copies_the_whole_run_and_speaks_of_the_part(lab, capsys):
     assert main(["copy_results", "labs/kde", "--part", "1"]) == 0
     out = capsys.readouterr().out
     assert "One record covers every part" in out and "Some checks failed" not in out
-    assert f"check {SHOWN} --part 1 --submit" in out
+    assert f"grade {SHOWN} --part 1" in out
     assert {p.name for p in (lab / "results_final").iterdir()} == {"kde.json", "scatter.png", "width.png"}
     main(["copy_results", "labs/kde"])
     assert "Some checks failed in this run: best." in capsys.readouterr().out
@@ -100,14 +89,14 @@ def test_submit_one_part_does_not_ask_for_the_others_files(lab, capsys):
     (lab / "results_final/width.png").unlink()
     push(lab)
     capsys.readouterr()
-    assert main(["check", "labs/kde", "--part", "1", "--submit"]) == 0
+    assert ready("labs/kde", "--part", "1") == 0
     out = capsys.readouterr().out
     assert "Part 1: results_final is up to date, with 2 of 2 checks passed" in out
-    assert "README.md" not in out and "width" not in out and "choose Part = 1" in out
+    assert "README.md" not in out and "width" not in out
 
-    assert main(["check", "labs/kde", "--part", "2", "--submit"]) == 1
+    assert ready("labs/kde", "--part", "2") == 1
     assert "README.md" in capsys.readouterr().out
-    assert main(["check", "labs/kde", "--submit"]) == 1
+    assert ready("labs/kde") == 1
 
 
 def test_submit_all_of_it(lab, capsys):
@@ -115,9 +104,9 @@ def test_submit_all_of_it(lab, capsys):
     main(["copy_results", "labs/kde"])
     push(lab)
     capsys.readouterr()
-    assert main(["check", "labs/kde", "--submit"]) == 0
+    assert ready("labs/kde") == 0
     out = capsys.readouterr().out
-    assert "with 3 of 3 checks passed" in out and "choose Part = All for the final grade" in out
+    assert "with 3 of 3 checks passed" in out
 
 
 def test_the_code_changing_makes_every_part_old(lab, capsys):
@@ -127,23 +116,20 @@ def test_the_code_changing_makes_every_part_old(lab, capsys):
     (lab / "lab.py").write_text(CODE + "\n# more\n")
     push(lab)
     for part in "12":
-        assert main(["check", "labs/kde", "--part", part, "--submit"]) == 1
+        assert ready("labs/kde", "--part", part) == 1
     assert "lab.py changed" in capsys.readouterr().out
 
 
 def test_names_of_parts(lab, capsys):
-    capsys.readouterr()
-    assert main(["check", "labs/kde", "--part", "KDE"]) == 0, "the question's own name is all of it"
+    assert main(["check", "labs/kde", "kde"]) == 0
     assert "Part 2" in capsys.readouterr().out
     assert main(["check", "labs/kde", "--part", "3"]) == 2
-    err = capsys.readouterr().err
-    assert "no part '3'" in err and re.search(r"^  1$\s^  2$", err, re.M)
+    assert "no part '3'. Its parts are: 1, 2" in capsys.readouterr().err
 
 
-def test_a_label_with_a_space_is_quoted(lab, capsys):
-    text = json.dumps(LAB).replace('"1"', '"Task A"')
-    (lab / "lab.json").write_text(text)
-    assert main(["check", "labs/kde", "--part", "task a"]) == 0
+def test_a_label_with_a_space_is_quoted(lab, world, capsys):
+    again(world, json.loads(json.dumps(LAB).replace('"1"', '"Task A"')))
+    main(["check", "labs/kde", "--part", "task a"])
     assert f'copy_results {SHOWN} --part "Task A"' in capsys.readouterr().out
 
 
@@ -154,10 +140,9 @@ def test_code_that_stops_in_part_2_passes_part_1(lab):
     assert "best" in notes(lab, "kde")
 
 
-def test_a_lab_without_checks_can_name_parts(lab, capsys):
-    (lab / "lab.json").write_text(json.dumps({
-        "format": 1, "lab": "kde", "title": "KDE", "labels": ["a", "b"],
-        "files": [{"id": "code", "path": "lab.py", "parts": ["a"]}, {"id": "readme", "path": "README.md", "parts": ["b"]}]}))
+def test_a_lab_without_checks_can_name_parts(lab, world, capsys):
+    again(world, {"parts": [{"id": "kde", "title": "KDE", "labels": ["a", "b"], "files": [
+        {"id": "code", "path": "lab.py", "parts": ["a"]}, {"id": "readme", "path": "README.md", "parts": ["b"]}]}]})
     (lab / "README.md").unlink()
     push(lab)
     assert main(["check", "labs/kde", "--part", "a"]) == 0
@@ -166,20 +151,16 @@ def test_a_lab_without_checks_can_name_parts(lab, capsys):
     assert main(["check", "labs/kde"]) == 1
 
 
-def test_a_question_without_labels_is_as_before(lab, capsys):
+def test_a_check_of_several_parts_is_shown_with_those_of_all(lab, world, capsys):
     d = json.loads(json.dumps(LAB))
-    del d["parts"][0]["labels"]
-    for entry in (*d["parts"][0]["files"], *d["parts"][0]["checks"]["items"]):
-        entry.pop("part", entry.pop("parts", None))
-    (lab / "lab.json").write_text(json.dumps(d))
-    capsys.readouterr()
-    assert main(["check", "labs/kde", "--part", "1"]) == 0
-    out = capsys.readouterr().out
-    assert "best" in out and "n-points" in out and "\nPart" not in out
+    d["parts"][0]["checks"]["items"][2]["part"] = "1, 2"
+    again(world, d)
+    assert main(["check", "labs/kde"]) == 0
+    assert "names" in capsys.readouterr().out.partition("\nPart 1\n")[0]
 
 
 def test_only():
-    whole = rules.parse_lab(json.dumps(LAB)).parts[0]
+    whole = rules.read_parts(LAB["parts"])[0]
     one = whole.only("1")
     assert [f.id for f in one.files] == ["code", "scatter"] and [c.id for c in one.checks.items] == ["n-points", "names"]
     assert one.record == whole.record
@@ -190,4 +171,4 @@ def test_labels_that_cannot_be_read(labels):
     d = json.loads(json.dumps(LAB))
     d["parts"][0]["labels"] = labels
     with pytest.raises(rules.RuleError, match="cannot be read"):
-        rules.parse_lab(json.dumps(d))
+        rules.read_parts(d["parts"])

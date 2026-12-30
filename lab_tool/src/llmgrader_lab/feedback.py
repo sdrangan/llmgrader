@@ -189,6 +189,7 @@ STYLE = """
 body { font: 16px/1.55 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem }
 h1 { font-size: 1.5rem } h2 { font-size: 1.25rem; margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1rem }
 h3 { font-size: 1rem; margin-bottom: 0 } h4 { margin: 1rem 0 .3rem }
+img { max-width: 100% } details { margin: 1rem 0 }
 .score { font-size: 1.1rem; font-weight: 600 } .about { color: var(--quiet); font-size: .85rem; overflow-wrap: anywhere }
 pre, code { font-family: ui-monospace, Consolas, monospace; font-size: .9em }
 pre { overflow-x: auto; border: 1px solid var(--line); padding: .6rem; border-radius: 4px }
@@ -196,18 +197,36 @@ pre { overflow-x: auto; border: 1px solid var(--line); padding: .6rem; border-ra
 
 
 def page(title: str, sections: list[dict]) -> str:
-    """The feedback as one HTML file. A section has heading, score, about (lines), feedback and explanation."""
+    """The feedback as one HTML file. A section has heading, score, about (lines), feedback,
+    explanation and, for a typed one, answer."""
     body = [f"<h1>{html.escape(plain(title))}</h1>"]
     for s in sections:
         body += [f"<h2>{html.escape(plain(s['heading']))}</h2>", f'<p class="score">{html.escape(plain(s["score"]))}</p>',
                  "<h3>Feedback</h3>", markdown(s["feedback"])]
         if s["explanation"].strip():
             body += ["<h3>Explanation</h3>", markdown(s["explanation"])]
+        if s.get("answer", "").strip():
+            body += [f"<details><summary>Your answer, as it was graded</summary><pre>{html.escape(plain(s['answer']))}</pre></details>"]
         body += [f'<p class="about">{"<br>".join(html.escape(plain(a)) for a in s["about"])}</p>']
-    text = "\n".join(body)
+    return document(title, "\n".join([*body, '<p class="about">Graded on the course portal. This page is not a submission.</p>']))
+
+
+def document(title: str, text: str) -> str:
     # Only for a page with math, and only to draw it: without the network, the formulas stay as they were typed.
     math = f'<script async src="{MATH}"></script>\n' if re.search(r"\\\(|\\\[", text) else ""
     return (f'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-            f"<title>{html.escape(plain(title))}</title>\n<style>{STYLE}</style>\n{math}</head>\n<body>\n{text}\n"
-            '<p class="about">Graded on the course portal. This page is not a submission.</p>\n</body>\n</html>\n')
+            f"<title>{html.escape(plain(title))}</title>\n<style>{STYLE}</style>\n{math}</head>\n<body>\n{text}\n</body>\n</html>\n")
+
+
+def questions(title: str, origin: str, asked: list[dict]) -> str:
+    """The unit's questions, to read beside the editor. Each has heading, points, how, text and address.
+
+    The text is the course's own HTML, as the portal shows it to every student. Its figures stay on the portal."""
+    body = [f"<h1>{html.escape(title)}</h1>"]
+    for q in asked:
+        text = re.sub(r"""(\s(?:src|href)\s*=\s*["'])/(?!/)""", lambda m: m[1] + origin + "/", q["text"])
+        body += [f"<h2>{html.escape(q['heading'])}</h2>", f'<p class="score">{html.escape(q["points"])}</p>', text,
+                 f'<p class="about">{html.escape(q["how"])}' + (
+                     f'<br><a href="{html.escape(q["address"])}">This question on the portal</a>' if q["address"] else "") + "</p>"]
+    return document(title, "\n".join(body))

@@ -25,7 +25,7 @@ STUDENTS = LAB / "students"
 def make(name: str) -> str:
     """Run every part of a submission and copy its results. Returns what the checks found."""
     root = ET.parse(LAB / "kde.xml").getroot()
-    lab = rules.parse_lab(json.dumps({"format": 2, "lab": "kde", "parts": lab_documents.lab_parts(root)}))
+    lab = rules.Lab("kde", rules.read_parts(lab_documents.lab_parts(root)))
     final = STUDENTS / name / "results_final"
     final.mkdir(exist_ok=True)
     found = []

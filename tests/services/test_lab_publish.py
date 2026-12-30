@@ -8,12 +8,13 @@ import ast
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
 from llmgrader.scripts.llmgrader_publish_lab import main
-from llmgrader.services import lab_rules
+from llmgrader.services import lab_documents, lab_rules
 from llmgrader.services.authoring_check import check_unit
 from llmgrader.services.lab_publish import PublishError, make_plan, write_plan
 from llmgrader.services.lab_skeleton import MARKERS, SkeletonError, check_parses, make_skeleton
@@ -22,6 +23,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "lab_tool" / "src"))
 KDE = REPO / "example_repo/labs/kde"
 sys.path.insert(0, str(REPO / "tests" / "services"))
+from llmgrader_lab import responses  # noqa: E402
 from test_labs import png  # noqa: E402
 
 PY = '''import numpy as np
@@ -210,20 +212,19 @@ def test_what_is_published(lab, public):
     write_plan(make_plan(lab, public, repo="https://github.com/ada/course"))
     files = published(public)
     assert set(files) == {"docs/labs/a/images/ref.png", *(f"labs/a/{name}" for name in (
-        "RUBRIC.md", "lab.json", "lab.py", "more.ipynb", "helper.py", "data.npz"))}
+        "RUBRIC.md", "responses.xml", "lab.py", "more.ipynb", "helper.py", "data.npz"))}
     assert files["labs/a/data.npz"] == b"PK\0\r\n\xff"
 
-    parsed = lab_rules.parse_lab(files["labs/a/lab.json"].decode())
-    assert (parsed.name, parsed.title, parsed.portal_url) == (
-        "a", "Lab One", "https://portal.example.com/c/alpha/q/one/lab-one")
-    assert [f.paths for f in parsed.files] == [("lab.py", "more.ipynb"), ("plots/p.png",)]
+    said = responses.parse(files["labs/a/responses.xml"])
+    assert (said.portal, said.course, said.unit) == ("https://portal.example.com", "alpha", "Lab  1")
+    assert [(e.qtag, e.kind, e.value) for e in said.entries] == [("Lab one", "folder", ".")]
 
     rubric = files["labs/a/RUBRIC.md"].decode()
     assert "An estimate is not a grade" in rubric and "Right shape" in rubric and "+2 points" in rubric
     assert "https://github.com/ada/course/blob/HEAD/docs/labs/a/images/ref.png" in rubric
-    assert "`llmgrader_lab start ../course/labs/a`" in rubric and "`llmgrader_lab check labs/a`" in rubric
+    assert "`llmgrader_work start ../course/labs/a`" in rubric and "`llmgrader_work check labs/a`" in rubric
     assert "Look at the axes." in rubric and "The expected numbers." in rubric
-    assert "<img" not in rubric and parsed.portal_url in rubric
+    assert "<img" not in rubric and "(https://portal.example.com/c/alpha/q/one/lab-one)" in rubric
     assert "`code`" not in rubric.partition("## The instructor's files")[2]     # only the grading notes name it
 
 
@@ -289,7 +290,7 @@ def test_an_annotated_file_given_whole_is_caught(lab, public):
 def test_validation_refuses(lab, public, old, new, says):
     change(lab, old, new)
     assert any(says in e for e in check_unit(lab / "a.xml").errors), check_unit(lab / "a.xml").errors
-    with pytest.raises(PublishError, match="The lab has errors"):
+    with pytest.raises(PublishError, match="The unit has errors"):
         make_plan(lab, public)
 
 
@@ -311,9 +312,9 @@ def test_it_is_published_only_into_another_repository(lab, public, tmp_path):
         make_plan(lab, tmp_path / "gone")
 
 
-def test_the_lab_is_found_or_explained(lab, public):
+def test_the_unit_is_found_or_explained(lab, public):
     assert make_plan(lab / "a.xml", public).unit == make_plan(lab, public).unit
-    with pytest.raises(PublishError, match="The labs in it are: a"):
+    with pytest.raises(PublishError, match="The units in its folders are: a/a.xml"):
         make_plan(lab.parent, public)
     write_plan(make_plan(lab, public))
     with pytest.raises(PublishError, match="looks like the published copy"):
@@ -388,12 +389,12 @@ def test_a_lab_with_checks_is_published_in_parts(checked, public):
     write_plan(plan)
     assert plan.checked == ["Lab one: all 1 check(s) pass on the solution, and 0 on the starting files"]
     files = published(public)
-    assert files["labs/a/checks.py"].decode() == CHECKS_PY and files["labs/a/.gitignore"] == b"results/\n"
+    assert files["labs/a/checks.py"].decode() == CHECKS_PY
     assert not any("p.png" in name for name in files)
-    part, = lab_rules.parse_lab(files["labs/a/lab.json"].decode()).parts
+    part, = lab_rules.read_parts(lab_documents.lab_parts(ET.parse(checked / "a.xml").getroot()))
     assert (part.id, part.record, part.checks.function) == ("lab-one", "results_final/lab-one.json", "one")
     rubric = files["labs/a/RUBRIC.md"].decode()
-    assert "`llmgrader_lab copy_results labs/a`" in rubric and "--part" not in rubric and "- `value`: x is one" in rubric
+    assert "`llmgrader_work copy_results labs/a`" in rubric and "--part" not in rubric and "- `value`: x is one" in rubric
 
 
 @pytest.mark.parametrize("name, old, new, says", [
@@ -445,8 +446,7 @@ def test_the_example_lab_publishes(public):
     plan = make_plan(KDE, public, run_checks=False)     # they need scikit-learn, which tests do without
     write_plan(plan)
     files = published(public)
-    assert set(files) == {"labs/kde/lab.json", "labs/kde/RUBRIC.md", "labs/kde/lab.py",
-                          "labs/kde/checks.py", "labs/kde/.gitignore",
+    assert set(files) == {"labs/kde/responses.xml", "labs/kde/RUBRIC.md", "labs/kde/lab.py", "labs/kde/checks.py",
                           "docs/labs/kde/images/scatter.png", "docs/labs/kde/images/kde.png"}
     student = files["labs/kde/lab.py"].decode()
     ast.parse(student)
@@ -462,20 +462,19 @@ def test_the_example_lab_publishes(public):
 def test_a_lab_that_is_uploaded(lab, public):
     write_plan(make_plan(lab / "a.xml", public))
     before = published(public)
-    assert "sources" not in json.loads(before["labs/a/lab.json"]), "a lab for GitHub is as it was"
+    assert "Commit and push" in before["labs/a/RUBRIC.md"].decode()
 
     change(lab, 'type="github"', 'sources="folder,zip"')
     write_plan(make_plan(lab / "a.xml", public))
     after = published(public)
-    assert json.loads(after["labs/a/lab.json"])["sources"] == ["folder", "zip"]
     rubric = after["labs/a/RUBRIC.md"].decode()
-    assert "choose this folder" in rubric and "make a zip" in rubric and "GitHub" not in rubric.partition("## Lab one")[0]
+    assert "choose this folder" in rubric and "choose a zip of this folder" in rubric and "GitHub" not in rubric.partition("## Lab one")[0]
     assert "`lab.py` or `more.ipynb` (`code`): The code" in rubric
-    assert {k for k in before if before[k] != after[k]} == {"labs/a/lab.json", "labs/a/RUBRIC.md"}
+    assert {k for k in before if before[k] != after[k]} == {"labs/a/RUBRIC.md"}
 
     change(lab, 'sources="folder,zip"', 'sources="folder,github"')
     write_plan(make_plan(lab / "a.xml", public))
-    assert "public GitHub repository" in published(public)["labs/a/RUBRIC.md"].decode()
+    assert "paste the link to the folder on GitHub" in published(public)["labs/a/RUBRIC.md"].decode()
 
 
 def test_the_questions_of_a_lab_have_one_folder(lab, public):
@@ -485,3 +484,59 @@ def test_the_questions_of_a_lab_have_one_folder(lab, public):
     (lab / "a.xml").write_text(text.replace(question, question + second), encoding="utf-8")
     with pytest.raises(PublishError, match="allow different sources"):
         make_plan(lab / "a.xml", public)
+
+
+# ------------------------------------------------- any unit, and responses.xml
+
+SMALL = """<unit id="u"><question qtag="{0}"><question_text>TEXT_SENTINEL</question_text><solution>XML_SENTINEL</solution>
+  <grading_notes>XML_SENTINEL</grading_notes>{1}<partial_credit>false</partial_credit>
+  <parts><part><part_label>all</part_label><points>2</points></part></parts></question>{2}</unit>"""
+SECOND = SMALL.partition(">")[2].removesuffix("{2}</unit>")
+
+
+def test_a_unit_of_typed_questions_is_one_small_file(lab, public, capsys, monkeypatch):
+    root = lab.parents[1]
+    (root / "units/one").mkdir(parents=True)
+    more = "".join(SECOND.format(*q) for q in (
+        ("Rubric", ""), ("\u03c3 &amp; \u03bc", "<required>false</required>"), ("What is z = x?", ""),
+        ("Project", "TOOL")))
+    more = re.sub(r"TOOL(.*?)</question>", r"\1<tool>web_search</tool></question>", more, flags=re.S)
+    (root / "units/one/u.xml").write_text(SMALL.format("What is z(x)", "", more), encoding="utf-8")
+    config = root / "llmgrader_config.xml"
+    config.write_text(CONFIG.replace("  </units>", "<unit><name>One &amp; \"two\"</name><source>units/one/u.xml</source>"
+                                     "<destination>u.xml</destination></unit></units>"), encoding="utf-8")
+    assert check_unit(root / "units/one/u.xml").errors == []
+    monkeypatch.chdir(root)
+    assert main(["units/one", "--public", str(public)]) == 0
+    assert "the text, the solution, the rubric" in capsys.readouterr().out
+    files = published(public)
+    assert set(files) == {"units/one/responses.xml"}
+    data = files["units/one/responses.xml"]
+    assert b"SENTINEL" not in data and data.count(b"<!-- optional -->") == 1
+    said = responses.parse(data)
+    assert said.unit == 'One & "two"'
+    assert [(e.qtag, e.kind, e.value) for e in said.entries] == [
+        ("What is z(x)", "response_file", "what-is-z-x.md"), ("Rubric", "response_file", "question-2.md"),
+        ("\u03c3 & \u03bc", "response_file", "question-3.md"), ("What is z = x?", "response_file", "question-4.md"),
+        ("Project", "link", "")]
+
+    # A unit under another name does not take the file over.
+    config.write_text(config.read_text(encoding="utf-8").replace("One &amp;", "Uno &amp;"), encoding="utf-8")
+    with pytest.raises(PublishError, match="is of another unit, 'One & \"two\"'"):
+        make_plan(root / "units/one", public)
+
+
+@pytest.mark.parametrize("old, new, says", [
+    ("<portal>https://portal.example.com</portal>", "", "needs <portal> in <course>"),
+    ("<course_id>alpha</course_id>", "", "needs <course_id> in <course>"),
+    ("labs/a/a.xml", "labs/b/a.xml", "a <unit> with the source a.xml")])
+def test_what_the_config_has_to_say(lab, public, old, new, says):
+    change(lab.parents[1], old, new, "llmgrader_config.xml")
+    with pytest.raises(PublishError, match=says):
+        make_plan(lab, public)
+
+
+def test_where_a_unit_goes():
+    at = lab_documents.published_folder
+    both = ["units/one.xml", "units/two.xml", "labs/my lab/kde.xml", "../soln/x/x.xml", "top.xml"]
+    assert [at(s, both) for s in both] == ["units/one", "units/two", "labs/my lab", "soln/x", "top"]

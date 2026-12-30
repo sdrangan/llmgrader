@@ -2,7 +2,7 @@
   "format": 1,
   "lab": "kde",
   "part": "points",
-  "checks": "sha256:68ddfa9bdca0821abe218a96b3a420c12b7a6fa9bd077ce599cbe0d521ff0f80",
+  "checks": "sha256:edba609f1c335dbac4f630557d7f54dc90082bc62e27dfa1ecb5efe39c56111e",
   "files": {
     "lab.py": "sha256:a520fe789760db18e2d88fb6e5535a8c50de0bc639252de671e5c44614084449",
     "results_final/scatter.png": "sha256:acf6034e61d950ce803b15c28049b52cbed638ccadc28a15e509213e3cc1e571"

@@ -9,6 +9,8 @@
     <semester>Spring 2026</semester>
     <title>LLM Grader for Demo Class</title>
     <instructors>Prof. Sundeep Rangan</instructors>
+    <!-- Where students find the course. llmgrader_publish_lab writes it into their files. -->
+    <portal>https://portal.example.com</portal>
   </course>
 
   <units>

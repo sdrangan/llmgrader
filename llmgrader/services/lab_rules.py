@@ -1,6 +1,6 @@
 """What a lab asks for, and what counts as a valid submission.
 
-The portal and the student's `check` both use this module, so that they cannot
+The portal and the student's tool both use this module, so that they cannot
 disagree. It uses only the standard library, and runs no command.
 """
 from __future__ import annotations
@@ -12,10 +12,8 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from urllib.parse import quote, unquote, urlsplit
 
-LAB_FILE = "lab.json"
-FORMAT = 1
-#: A lab with parts. An older llmgrader-lab cannot run one, so the number differs.
-PARTS_FORMAT = 2
+#: What a student submits for a unit, in the folder where they work. plans/local_answers.md
+RESPONSES = "responses.xml"
 #: Made again on every run, and never committed.
 RESULTS = "results"
 #: Copied from RESULTS by `copy_results`; committed, and graded.
@@ -108,22 +106,9 @@ class Part:
 
 @dataclass(frozen=True)
 class Lab:
+    """The questions of a unit that are answered from one folder."""
     name: str
-    title: str
-    files: tuple[LabFile, ...]
-    portal_url: str = ""
-    parts: tuple[Part, ...] = ()
-    sources: tuple[str, ...] = (GITHUB,)    # those that this version knows
-
-    @property
-    def uploads(self) -> bool:
-        """Whether a student may upload the files."""
-        return any(s in self.sources for s in UPLOADS)
-
-    @property
-    def links(self) -> bool:
-        """Whether a student may give a link to GitHub."""
-        return any(s in self.sources for s in LINKS)
+    parts: tuple[Part, ...]
 
 
 def used_by(label: str, *labels: str) -> bool:
@@ -291,28 +276,40 @@ def one_line(text: str) -> str:
 
 def _labels(names) -> tuple[str, ...]:
     if not isinstance(names, list) or not all(isinstance(n, str) and n for n in names):
-        raise RuleError(f"{LAB_FILE} has a list of parts that cannot be read")
+        raise RuleError("The lab has a list of parts that cannot be read")
     return tuple(names)
 
 
 def _files(entries) -> tuple[LabFile, ...]:
     return tuple(
-        LabFile(f["id"], (clean_path(f["path"]), *((clean_path(f["alt"]),) if "alt" in f else ())),
+        LabFile(f["id"], (clean_path(f["path"]), *((clean_path(f["alt"]),) if f.get("alt") else ())),
                 f.get("description", ""), _labels(f.get("parts", [])))
         for f in entries)
 
 
 def _part(d: dict) -> Part:
     if not _ID.fullmatch(d["id"]):
-        raise RuleError(f"{LAB_FILE} has a part with the id '{d['id']}'. Use lowercase letters, digits and hyphens")
+        raise RuleError(f"The lab has a part with the id '{d['id']}'. Use lowercase letters, digits and hyphens")
     checks = None
-    if "checks" in d:
+    if d.get("checks"):
         c = d["checks"]
         items = tuple(Check(i["id"], i.get("description", ""), i.get("part", "")) for i in c["items"])
         if not items or len({i.id for i in items}) != len(items) or not c["function"].isidentifier():
-            raise RuleError(f"{LAB_FILE} has checks for '{d['id']}' that cannot be run")
+            raise RuleError(f"The lab has checks for '{d['id']}' that cannot be run")
         checks = CheckSpec(clean_path(c["src"]), c["function"], items, int(c.get("time_limit", 120)))
     return Part(d["id"], d.get("title", d["id"]), _files(d["files"]), checks, _labels(d.get("labels", [])))
+
+
+def read_parts(entries: list[dict]) -> tuple[Part, ...]:
+    """The parts of a lab. Each entry has id, title, labels, files and checks, as the portal names them."""
+    try:
+        parts = tuple(map(_part, entries))
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        if isinstance(e, RuleError):
+            raise
+        raise RuleError(f"The lab's list of files cannot be read ({e!r})") from e
+    check_parts(parts)
+    return parts
 
 
 def check_parts(parts: tuple[Part, ...]) -> None:
@@ -329,29 +326,6 @@ def check_parts(parts: tuple[Part, ...]) -> None:
             if path in owner:
                 raise RuleError(f"{path} belongs to two parts, '{owner[path]}' and '{part.id}'")
             owner[path] = part.id
-
-
-def parse_lab(text: str) -> Lab:
-    """Read the text of a lab.json."""
-    try:
-        d = json.loads(text)
-        if d["format"] not in (FORMAT, PARTS_FORMAT):
-            raise RuleError(f"{LAB_FILE} has format {d['format']}, and this version of llmgrader-lab "
-                            f"reads formats {FORMAT} and {PARTS_FORMAT}. Upgrade with: pip install --upgrade llmgrader-lab")
-        parts = tuple(_part(p) for p in d["parts"]) if d["format"] == PARTS_FORMAT else ()
-        check_parts(parts)
-        files = tuple({f.path: f for p in parts for f in p.files}.values()) if parts else _files(d["files"])
-        if not files:
-            raise RuleError(f"{LAB_FILE} lists no files")
-        if not parts and d.get("labels"):       # one question, with nothing to run or to copy
-            parts = (Part(d["lab"], d.get("title", d["lab"]), files, None, _labels(d["labels"])),)
-        # A source of a newer version is left out: the portal lists it, and the rest still work.
-        sources = tuple(s for s in d.get("sources", [GITHUB]) if s in SOURCES) or (GITHUB,)
-        return Lab(d["lab"], d.get("title", d["lab"]), files, d.get("portal_url", ""), parts, sources)
-    except (KeyError, TypeError, AttributeError, ValueError) as e:
-        if isinstance(e, RuleError):
-            raise
-        raise RuleError(f"{LAB_FILE} cannot be read ({e!r}). Copy it again with 'llmgrader_lab start'") from e
 
 
 @dataclass(frozen=True)

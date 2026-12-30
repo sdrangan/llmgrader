@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import subprocess
+import xml.etree.ElementTree as ET
 import sys
 from pathlib import Path
 
@@ -86,7 +87,7 @@ def work(tmp_path, course):  # noqa: F811
     shutil.copy(course / "labs/a/checks.py", folder)
     (folder / "results").mkdir()
     root = ET.parse(course / "labs/a/a.xml").getroot()
-    lab = rules.parse_lab(json.dumps({"format": 2, "lab": "a", "parts": lab_documents.lab_parts(root)}))
+    lab = rules.Lab("a", rules.read_parts(lab_documents.lab_parts(root)))
     assert not tool_parts.run(folder, lab, lab.parts[0]).problem
     assert not tool_parts.copy(folder, lab.parts[0], "check").problem
     return folder
@@ -178,7 +179,7 @@ class TestTwoQuestions:
 
     def test_the_commands_name_the_part(self, client):  # noqa: F811
         got = tool(client, "get_question", unit="Lab", qtag="Typed")[0]["submission"]
-        assert "--part typed" in got["commands"]["check"] and "how_to_use_parts" not in got
+        assert "check labs/a typed" in got["commands"]["check"] and "how_to_use_parts" not in got
 
 
 # ------------------------------------------------------------------ the author
@@ -229,6 +230,9 @@ class TestOnePart:
 def lab(course, tmp_path):  # noqa: F811
     folder = course / "labs/a"
     (course / ".git").mkdir()
+    config = course / "llmgrader_config.xml"
+    config.write_text(config.read_text(encoding="utf-8").replace("</course>", "<portal>https://p.example</portal></course>"),
+                      encoding="utf-8")
     (tmp_path / "public/.git").mkdir(parents=True)
     (folder / "soln/ref.py").write_text(
         "x = 0\n# BEGIN SOLUTION\nx = 1 * 1\nfor n in 'pq': open(f'results/{n}.png', 'w').write('plot')\n# END SOLUTION\n",
@@ -244,7 +248,7 @@ def lab(course, tmp_path):  # noqa: F811
 def test_what_is_published(lab, tmp_path):
     public = tmp_path / "public"
     write_plan(make_plan(lab, public))
-    part, = rules.parse_lab((public / "labs/a/lab.json").read_text(encoding="utf-8")).parts
+    part, = rules.read_parts(lab_documents.lab_parts(ET.parse(lab / "a.xml").getroot()))
     assert part.labels == ("1", "2", "3") and part.files[2].labels == ("2", "3") and part.checks.items[0].label == "1"
     rubric = (public / "labs/a/RUBRIC.md").read_text(encoding="utf-8")
     assert "Add `--part 1` to a command. The parts are 1, 2, 3." in rubric

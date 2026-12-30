@@ -414,25 +414,18 @@ WAYS_TO_SUBMIT = {
     ),
 }
 
-HOW_TO_USE_COMMANDS_FILES = (
+HOW_TO_USE_COMMANDS = (
     "Run these in the student's own folder for the course, with the course "
     "repository beside it. start copies the lab's starting files and its "
-    "rubric, and never overwrites the student's work. submit, or else check, says "
-    "what is missing, and how to submit. grade, "
-    "which costs the student money, has the portal grade it from the terminal. They save time and are not required. "
-    "RUBRIC.md in the lab's folder has the rubric, for an assistant that reads "
-    "the student's files."
+    "rubric, and never overwrites the student's work. check says what is "
+    "missing, {before}. grade, which costs the student money, has the portal "
+    "grade it and brings back the feedback. submit writes the zip that the "
+    "student uploads to Gradescope. They save time and are not required. "
+    "RUBRIC.md in the lab's folder has the rubric, for an assistant that "
+    "reads the student's files."
 )
-
-HOW_TO_USE_COMMANDS = (
-    "Run these in the student's own repository, with the course repository "
-    "cloned beside it. start copies the lab's starting files and its rubric, "
-    "and never overwrites the student's work. check, after they commit and "
-    "push, says what is missing and prints the link to paste. grade, which "
-    "costs the student money, has the portal grade it from the terminal. They save time "
-    "and are not required. RUBRIC.md in the lab's folder has the rubric, for "
-    "an assistant that reads the student's files."
-)
+BEFORE_GITHUB = "after the student commits and pushes"
+BEFORE_FILES = "and needs no Git if the files can be uploaded"
 
 
 ONE_OF_THE_PARTS = "This question is one part of the lab, and the commands name it. "
@@ -448,8 +441,7 @@ HOW_TO_USE_RESULTS_FILES = (
     "The code "
     "writes its files in results/. check runs the "
     "lab's checks and says what to fix. copy_results copies that run to "
-    "results_final/, which is graded, and submit says whether "
-    "all is ready. After any change to the code, run check and copy_results "
+    "results_final/, which is graded. After any change to the code, run check and copy_results "
     "again, or the portal calls the results out of date."
 )
 
@@ -457,8 +449,7 @@ HOW_TO_USE_RESULTS = (
     "The code "
     "writes its files in results/, which is not committed. check runs the "
     "lab's checks and says what to fix. copy_results copies that run to "
-    "results_final/, which is committed and graded, and submit says whether "
-    "all is pushed. After any change to the code, run check and copy_results "
+    "results_final/, which is committed and graded. After any change to the code, run check and copy_results "
     "again, or the portal calls the results out of date."
 )
 
@@ -483,7 +474,7 @@ def lab_submission(grader, unit_name: str, question: dict) -> dict:
         if repo:
             submission["course_repository"] = repo
         submission["commands"] = {**student_commands(folder, repo, part, results=results),
-                                  "how_to_use": HOW_TO_USE_COMMANDS_FILES if uploads else HOW_TO_USE_COMMANDS}
+                                  "how_to_use": HOW_TO_USE_COMMANDS.format(before=BEFORE_FILES if uploads else BEFORE_GITHUB)}
     if results:
         submission["how_to_use_results"] = (ONE_OF_THE_PARTS if part else "") + (
             HOW_TO_USE_RESULTS_FILES if uploads else HOW_TO_USE_RESULTS)

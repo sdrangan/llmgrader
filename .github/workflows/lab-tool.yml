@@ -34,8 +34,8 @@ jobs:
       - name: Install it alone, with no other package
         run: |
           pip install --no-deps ./lab_tool
-          llmgrader_lab --version
-          llmgrader-lab check --help
+          llmgrader_work --version
+          llmgrader-work check --help
       - name: Run its tests
         working-directory: lab_tool
         run: |

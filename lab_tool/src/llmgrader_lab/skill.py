@@ -5,7 +5,7 @@ import hashlib
 from importlib import resources
 from pathlib import Path
 
-NAME = "llmgrader-submit"
+NAME = "llmgrader-work"
 #: Beside the copy: the hash of what was copied, to tell a copy that somebody edited.
 MARK = ".installed"
 

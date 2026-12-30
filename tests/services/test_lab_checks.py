@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lab_tool/src"))
 
 from llmgrader_lab import parts  # noqa: E402
-from llmgrader_lab.rules import parse_lab  # noqa: E402
+from llmgrader_lab.rules import Lab, read_parts  # noqa: E402
 
 from llmgrader.services import lab_documents, lab_submission  # noqa: E402
 from llmgrader.services.authoring_check import check_unit  # noqa: E402
@@ -59,7 +59,7 @@ def work(tmp_path, course):  # noqa: F811
 
 def run_and_copy(folder, course):  # noqa: F811
     root = ET.parse(course / "labs/a/a.xml").getroot()
-    lab = parse_lab(json.dumps({"format": 2, "lab": "a", "parts": lab_documents.lab_parts(root)}))
+    lab = Lab("a", read_parts(lab_documents.lab_parts(root)))
     part = lab.parts[0]
     (folder / "results").mkdir(exist_ok=True)
     code = (folder / "lab.py").read_text(encoding="utf-8").split("# plot\n")[0]
@@ -197,7 +197,7 @@ def test_the_student_is_told_before_any_paid_call(client, github, model, work, c
 def test_a_lab_with_one_question_needs_no_part_in_its_commands(client):  # noqa: F811
     asked = {"unit": "Lab", "qtag": "Lab one"}
     got = json.dumps(tool(client, "get_question", **asked)[0])
-    assert "copy_results labs/a" in got and "--submit" in got and "x is one" in got
+    assert "copy_results labs/a" in got and "llmgrader_work submit labs/a" in got and "x is one" in got
     assert "--part" not in got and "one part of the lab" not in got
     assert "[check: shape]" in json.dumps(tool(client, "get_rubric", **asked)[0])
     assert "The results are not here" in json.dumps(tool(client, "get_grading_prompt", **asked)[0])
