@@ -15,6 +15,7 @@ files on your own computer, in any editor, and have them graded from there. It w
 llmgrader_work start ../mycourse/units/one/problems     # make your folder
 # write your answers
 llmgrader_work grade units/one/problems                 # get your grades and feedback
+llmgrader_work copy_grades units/one/problems           # keep them as the ones that count
 llmgrader_work submit units/one/problems                # make the zip for Gradescope
 ```
 
@@ -30,18 +31,29 @@ already:
 pip install --upgrade llmgrader-lab
 ```
 
-The tool reads your key from the environment, and never from an option or a file. Use the one that you have:
-`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. See [API Keys and Models](./openai.md) for how to get one.
+You need a key from OpenAI or Anthropic. See [API Keys and Models](./openai.md) for how to get one. Then save it, once for
+this computer:
+
+```bash
+llmgrader_work set_key
+```
+
+Paste the key, and press Enter. Nothing is shown while you type. The key is saved in the folder `.llmgrader` in your home folder, outside
+your repositories, and it is there in every later session. To save another key, run the command again.
+`llmgrader_work set_key --remove` deletes it.
+
+**Or use an environment variable,** `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. A saved key comes first.
 
 | | For this terminal | For good |
 |---|---|---|
 | Windows (PowerShell) | `$env:OPENAI_API_KEY = "..."` | **Settings → Edit environment variables for your account** |
 | Mac, Linux | `export OPENAI_API_KEY="..."` | Add that line to `~/.zshrc` or `~/.bashrc` |
 
-Restart VS Code after a change. Its terminals keep the keys that were set when it started.
+Restart VS Code after you change a variable. Its terminals keep the ones that were set when it started. Claude Code also reads
+`ANTHROPIC_API_KEY`, and can charge your chats to it. A key saved with `set_key` is used only for grading.
 
 The key goes to your course's portal with your own request, as it does from the page. The command names the
-portal before it asks. It never prints or saves the key.
+portal before it asks. It never prints the key, or puts it in your work folder.
 
 ## Start a unit
 
@@ -116,7 +128,7 @@ llmgrader_work grade units/one/problems derivative       # one question, by its 
 llmgrader_work grade units/one/problems derivative --part b
 ```
 
-The feedback is printed, and all of it is in `feedback.html` too. Anything that is not ready is left out, and you pay
+The feedback is printed, and all of it is in `grades/feedback.html` too. Anything that is not ready is left out, and you pay
 nothing for it.
 
 - **A grade can take a few minutes.** A line shows the time and what the grader is doing, such as "Checking
@@ -138,6 +150,25 @@ nothing for it.
 | `--regrade` | Grade again, and pay again, even if nothing changed |
 | `--yes` | Don't ask before a paid grade |
 
+## Keep the grades that count
+
+You can have an answer graded as often as you like. **Each new grade replaces the last one,** so keep the one that you want:
+
+```bash
+llmgrader_work copy_grades units/one/problems              # every question that has a grade
+llmgrader_work copy_grades units/one/problems derivative   # one question
+```
+
+| Folder | What is in it |
+|---|---|
+| `grades/` | The last grade of each question, with `feedback.html`. Git ignores it |
+| `grades_final/` | The grades that count, with their own `feedback.html` and the zip |
+
+A lower grade never replaces a higher one unless you say so.
+
+If you use Git, **commit `grades_final/`, in a private repository.** It has your answers in it. If you work in the cloud, commit and push it
+after each copy, since that computer is deleted later.
+
 ## Hand it in
 
 **A grade is not a submission.** When you are done:
@@ -147,10 +178,10 @@ llmgrader_work submit units/one/problems
 ```
 
 This is free. It lists your score on each question, says what is not graded or has changed since its grade, and writes
-`submission.zip`. **Upload that file to the assignment on Gradescope.** A required question without a grade counts as 0.
+`grades_final/submission.zip`. **Upload that file to the assignment on Gradescope.** A required question without a grade counts as 0.
+The command stops if you have a grade that you did not copy.
 
-- **The portal signs each grade.** It refuses one that was changed, so don't edit the files in `.llmgrader/`, where your grades
-  are kept.
+- **The portal signs each grade.** It refuses one that was changed, so don't edit the files in `grades_final/`.
 - **Grades from the page and from your files don't mix.** Make the submission where you have all of them.
 
 ## Ask your AI agent
@@ -164,7 +195,8 @@ This is free. It lists your score on each question, says what is not graded or h
 It helps you with the work, sets up `responses.xml`, and explains the feedback. It asks before it commits or pushes
 anything, and grades once for each time that you ask. **Follow your course's rules on using AI.**
 
-**Never paste an API key or a token into the chat.** Set it as above. The agent doesn't need to see it.
+**Never paste an API key or a token into the chat.** Ask the agent to run `set_key`: it opens a window where you paste the key, and
+the agent doesn't see it.
 
 ## If something goes wrong
 
@@ -174,6 +206,8 @@ anything, and grades once for each time that you ask. **Follow your course's rul
 | `has no responses.xml` | Name the unit's own folder, and run `git pull` in the course repository. Your course may not support this for that unit |
 | `This is the course repository` | Go to your own folder, and run the command again |
 | `this is not valid XML` | Look at the line that it names in `responses.xml` |
-| `OPENAI_API_KEY is not set`, but you set it | Open a new terminal, or restart VS Code |
+| `OPENAI_API_KEY is not set` | Run `llmgrader_work set_key`. If you did set the variable, open a new terminal, or restart VS Code |
+| `set_key` opens no window | Open a terminal, and run the command that it prints |
+| `have a grade that is not in grades_final` | Run `llmgrader_work copy_grades`, then `submit` again |
 | `It took longer than 120 seconds` | Run it again with a larger `--timeout`, as it says |
 | `cannot read a repository here yet` | Leave out the model, or choose an OpenAI model |

@@ -1,4 +1,8 @@
-"""The grades that this tool got, kept beside the student's work, and the zip for Gradescope made from them."""
+"""The grades that this tool got, kept beside the student's work, and the zip for Gradescope made from them.
+
+``grades/`` has the last grade of each question, and Git ignores it. ``grades_final/`` has the grades that count.
+Only ``copy_grades`` and ``submit`` write there, so that a new grade never replaces one that the student chose.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -6,20 +10,54 @@ import io
 import json
 import os
 import re
+import shutil
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .common import Stop, shown
 from .rules import RuleError, image_type
 
-FOLDER = ".llmgrader"
+LAST, KEPT = "grades", "grades_final"
+OLD = ".llmgrader"          # where they were before 0.7
+FEEDBACK, ZIP = "feedback.html", "submission.zip"
+IGNORE = "*\n"
 FORMAT = 1
 
 
 def make_home(folder: Path) -> None:
-    """The tool's own folder, in the student's. Git ignores it."""
-    (folder / FOLDER).mkdir(exist_ok=True)
-    (folder / FOLDER / ".gitignore").write_text("*\n", encoding="utf-8")
+    """The folder of the last grades, in the student's. Git ignores it."""
+    home = folder / LAST
+    ignore = home / ".gitignore"
+    if home.exists() and not ignore.is_file() and (not home.is_dir() or any(home.iterdir())):
+        raise Stop(f"{shown(home)} has files that are not from this command, which keeps its grades in a folder of that "
+                   "name. Rename yours")
+    home.mkdir(exist_ok=True)
+    if not ignore.is_file():
+        ignore.write_text(IGNORE, encoding="utf-8")
+    adopt(folder)
+
+
+def adopt(folder: Path) -> None:
+    """Move the grades that an older version kept, so that nobody pays for them again."""
+    old, home = folder / OLD, folder / LAST
+    if not old.is_dir():
+        return
+    # The grades go last: until they are there, this starts again.
+    for source, name in ((old, "files"), (old, "unit.json"), (folder, FEEDBACK), (old, "grades.json")):
+        if (source / name).exists() and not (home / name).exists():
+            os.replace(source / name, home / name)
+    if not any((old / name).exists() for name in ("grades.json", "files")):
+        shutil.rmtree(old, ignore_errors=True)
+
+
+def make_final(folder: Path) -> None:
+    """The folder of the grades that count. Git keeps all of it, byte for byte, whatever the folders above ignore."""
+    home = folder / KEPT
+    home.mkdir(exist_ok=True)
+    for name, text in ((".gitignore", "!*\n"), (".gitattributes", "* -text\n")):
+        if not (home / name).is_file():
+            (home / name).write_bytes(text.encode())
 
 
 @dataclass
@@ -30,10 +68,11 @@ class Question:
 
 
 class Grades:
-    """One unit's grades, in ``.llmgrader/`` of the student's folder. Git ignores it, and it is never submitted."""
+    """One unit's grades in the student's folder: the last ones, or with *final*, those that count."""
 
-    def __init__(self, folder: Path, course_url: str, unit: str):
-        self.home = folder / FOLDER
+    def __init__(self, folder: Path, course_url: str, unit: str, final: bool = False):
+        self.make = make_final if final else make_home
+        self.home = folder / (KEPT if final else LAST)
         self.path = self.home / "grades.json"
         self.all: dict = {"format": FORMAT, "courses": {}}
         if self.path.is_file():
@@ -45,8 +84,9 @@ class Grades:
                 self.questions = {q: Question(dict(v["parts"]), dict(v["jobs"])) for q, v in saved.items()}
                 self.all = d
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-                raise RuleError(f"{self.path} has your saved grades, and cannot be read. Delete it to start again: "
-                                "each question is then graded, and paid for, once more") from e
+                raise RuleError(f"{self.path} has your saved grades, and cannot be read. "
+                                + ("Get it back from Git, or delete it and run copy_grades again" if final else "Delete it to start "
+                                   "again: each question is then graded, and paid for, once more")) from e
         else:
             self.questions = {}
         self._mine = (course_url, unit)
@@ -58,7 +98,7 @@ class Grades:
         course, unit = self._mine
         self.all["courses"].setdefault(course, {})[unit] = {
             q: {"parts": v.parts, "jobs": v.jobs} for q, v in self.questions.items() if v.parts or v.jobs}
-        make_home(self.home.parent)
+        self.make(self.home.parent)
         new = self.path.with_suffix(".new")
         new.write_text(json.dumps(self.all, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(new, self.path)
@@ -67,7 +107,7 @@ class Grades:
 
     def keep(self, files: dict[str, bytes]) -> dict[str, str]:
         """Keep a copy of *files*, and return ``{path: hash}``."""
-        make_home(self.home.parent)
+        self.make(self.home.parent)
         store = self.home / "files"
         store.mkdir(exist_ok=True)
         hashes = {}

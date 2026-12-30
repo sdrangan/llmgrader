@@ -679,13 +679,16 @@ error in `authoring_check`.
 
 **Answers in the student's own files** (`plans/local_answers.md`, `docs/student/local.md`). `llmgrader_work`, in the
 same package, answers typed questions, labs and projects from a folder with `responses.xml`: `start`, `check`,
-`copy_results`, `grade`, `submit`. `responses.xml` (`responses.py`) is the student's: it says what answers each question,
+`copy_results`, `grade`, `copy_grades`, `submit`, `set_key`. `responses.xml` (`responses.py`) is the student's: it says what answers each question,
 is edited as text so that comments stay, and never holds a grade or a key. What a question takes, its files and its
-checks come from the portal's `/unit`, with a copy in `.llmgrader/` for `check` offline. That JSON is sorted, so the
+checks come from the portal's `/unit`, with a copy in `grades/` for `check` offline. That JSON is sorted, so the
 questions' order is in `qtags`. The tool is a client of the page's own routes, and students keep old versions of it, so
-those must stay compatible; `tests/services/test_work_tool.py` runs it against the real app and autograder. Keys and
-the GitHub token come from the environment, never an option, and are in no output or file; no redirect is followed.
-Nothing is paid for twice: a grade is kept with a hash of what was graded, and a job's id as soon as it starts. Model
+those must stay compatible; `tests/services/test_work_tool.py` runs it against the real app and autograder. Keys
+come from `set_key`, which saves them in `~/.llmgrader/keys.json` (`keys.py`), then the environment. The GitHub token comes only from
+the environment. None is ever an option, or in an output or the work folder; no redirect is followed. An agent's shell
+has no terminal, so `set_key` opens a window, and the agent never sees the key.
+`grades/` has the last grade of each question and is ignored by Git; `grades_final/` has those that count, is meant to be committed, and
+is written only by `copy_grades` and `submit` (`grades.py`). Nothing is paid for twice: a grade is kept with a hash of what was graded, and a job's id as soon as it starts. Model
 text is escaped before it is formatted. The students' skill, `skills/llmgrader-work`, ships in the tool, and `start` copies
 it into their repository. It tutors, and never refuses a student who is stuck.
 

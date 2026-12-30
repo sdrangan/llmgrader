@@ -172,7 +172,7 @@ If it stops, fix the cause:
   published file. Use `<allow_shared>` only for a line that says nothing about the
   answer, and show the instructor which.
 
-For the first lab, offer to add `llmgrader-lab>=0.6` to the public repository's
+For the first lab, offer to add `llmgrader-lab>=0.7` to the public repository's
 `requirements.txt`: it is the student's tool for starting a lab, checking it and having it graded
 (`docs/student/local.md`).
 

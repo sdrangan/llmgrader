@@ -26,7 +26,7 @@ the students' files name them:
 </course>
 ```
 
-Add `llmgrader-lab>=0.6` to the `requirements.txt` of your public course repository. It is the students' tool.
+Add `llmgrader-lab>=0.7` to the `requirements.txt` of your public course repository. It is the students' tool.
 
 **2. For each unit,** in your private solutions repository:
 
@@ -67,8 +67,10 @@ students run `start` again, new questions are added to their file, and what they
 - **Students need no GitHub account** for typed answers, or for a lab that allows `folder` or `zip`. Tell them **not to push answers to
   a public repository**, where classmates could read them. The tool warns them.
 - **Grades are the same** as from the page, with the same prompt, and appear in Analytics in the same way.
-- **Turn on [signing](../setup/gskeys.md)** if the unit goes to Gradescope. The grades are kept on the student's
-  computer, and the portal then refuses any that were changed.
+- **Turn on [signing](../setup/gskeys.md)** if the unit goes to Gradescope. The grades are kept in the student's own
+  folder, and the portal then refuses any that were changed.
+- **Students choose the grade that counts.** A new grade replaces the last one in `grades/`, and `copy_grades` puts the one
+  that they choose in `grades_final/`, which makes the zip. So a worse second try costs no points.
 - **The tool brings a skill for AI agents.** It tutors, sets up files, has work graded and explains the feedback. It has no rules
   about what AI may be used for: say yours in the course's own instructions.
 

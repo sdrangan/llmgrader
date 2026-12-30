@@ -66,13 +66,15 @@ def keys(monkeypatch):
 
 
 @pytest.fixture()
-def url(app, monkeypatch):  # noqa: F811
+def url(app, monkeypatch, tmp_path):  # noqa: F811
     server = make_server("127.0.0.1", 0, app, threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr(tool_grade, "POLL", 0.05)
     for name in ("ANTHROPIC_API_KEY", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    for name in ("HOME", "USERPROFILE"):        # not the keys of the person who runs this
+        monkeypatch.setenv(name, str(tmp_path / "home"))
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
     server.server_close()
@@ -154,10 +156,11 @@ def test_from_a_typed_answer_to_gradescope(mine, openai, keys, grader, monkeypat
         "Because $x^2$ é.\n\n![my plot](fig.png)", LINK]
 
     # The zip, as the autograder takes it. The lab has no grade.
+    assert work_main(["copy_grades", str(mine)]) == 0
     assert work_main(["submit", str(mine)]) == 0
     assert "Lab one: 0 of 2, not graded" in capsys.readouterr().out
     there = tmp_path / "gradescope"
-    with zipfile.ZipFile(mine / "submission.zip") as z:
+    with zipfile.ZipFile(mine / "grades_final/submission.zip") as z:
         z.extractall(there)
     assert [p.read_bytes() for p in (there / "images/Typed").iterdir()] == [png("red")]
     (there / "key").write_text(keys)
@@ -173,7 +176,7 @@ def test_from_a_typed_answer_to_gradescope(mine, openai, keys, grader, monkeypat
     assert "signature" in (there / "out/results.json").read_text().lower()
 
     # A grade that the student edits makes no zip.
-    saved = mine / ".llmgrader/grades.json"
+    saved = mine / "grades_final/grades.json"
     saved.write_text(saved.read_text(encoding="utf-8").replace("Good plan.", "Great plan."), encoding="utf-8")
     assert work_main(["submit", str(mine)]) == 2
     assert "No zip was made" in capsys.readouterr().err

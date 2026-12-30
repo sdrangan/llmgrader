@@ -179,8 +179,11 @@ class World:
 
 
 @pytest.fixture
-def fake(monkeypatch):
+def fake(monkeypatch, tmp_path_factory):
     p = FakePortal()
+    for name in ("HOME", "USERPROFILE"):        # no test reads or writes the keys of the person who runs it
+        monkeypatch.setenv(name, str(tmp_path_factory.mktemp("home")))
+    monkeypatch.delenv("CLAUDE_CODE_REMOTE", raising=False)
     monkeypatch.setattr(grade, "POLL", 0.01)
     monkeypatch.setenv("OPENAI_API_KEY", KEY)
     for name in ("ANTHROPIC_API_KEY", GITHUB_TOKEN, "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):

@@ -53,7 +53,7 @@ def test_a_typed_answer(typed_unit, fake, loose, capsys):
         "student_solution": "It is $y^2$.", "api_key": KEY, "timeout": 120}
     assert "8 of 10 points" in out and "Label the axes." in out and "Not answered yet: Second" in out
     assert "Thinking" in out and "\x1b" not in out
-    page = (typed_unit / "feedback.html").read_text(encoding="utf-8")
+    page = (typed_unit / "grades/feedback.html").read_text(encoding="utf-8")
     assert "8 of 10 points" in page and "Your answer, as it was graded" in page and "It is $y^2$." in page
     assert sentinels(loose.root) == [] and "KEY_SENTINEL" not in out, "the key is only in the request"
 
@@ -121,7 +121,7 @@ def test_it_asks_first(typed_unit, fake, capsys, monkeypatch):
     assert main(["grade", AT, "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "G Small" in out and "OPENAI_API_KEY" in out and "127.0.0.1" in out
-    assert fake.started == [] and not (typed_unit / ".llmgrader/grades.json").exists()
+    assert fake.started == [] and not (typed_unit / "grades/grades.json").exists()
 
 
 # -------------------------------------------------- stopped runs and bad answers
@@ -165,15 +165,15 @@ def test_a_lost_answer_does_not_start_a_second_job(typed_unit, fake):
     ({"status": "incomplete", "file_problems": ["lab.py was not found"]}, "lab.py was not found"),
     ({"status": "timed_out"}, "--timeout 240"),
     ({"status": "error", "error": "It broke"}, "It broke"),
-    ({"status": "done", "result": "error", "full_explanation": f"Incorrect API key: {KEY}"}, "restart it after a change"),
-    ({"status": "done", "full_explanation": portal.NO_KEY, "feedback": "A key is needed"}, "Set OPENAI_API_KEY"),
+    ({"status": "done", "result": "error", "full_explanation": f"Incorrect API key: {KEY}"}, "It was your OPENAI_API_KEY. To save another"),
+    ({"status": "done", "full_explanation": portal.NO_KEY, "feedback": "A key is needed"}, "Save your own key with: llmgrader_work set_key"),
 ])
 def test_what_is_not_a_grade_is_not_saved_as_one(typed_unit, fake, capsys, end, says):
     fake.next = [end]
     assert main(RUN) == 1
     out = capsys.readouterr().out
     assert says in " ".join(out.split()) and "KEY_SENTINEL" not in out
-    assert "KEY_SENTINEL" not in (typed_unit / ".llmgrader/grades.json").read_text()
+    assert "KEY_SENTINEL" not in (typed_unit / "grades/grades.json").read_text()
     assert main(["submit", AT]) == 2 and "No zip was made" in capsys.readouterr().err
     fake.next = [fake.done()]
     assert main(RUN) == 0 and len(fake.started) == 2
@@ -186,7 +186,7 @@ def test_a_refusal_by_the_portal(typed_unit, fake, capsys):
 
 
 def test_saved_grades_that_cannot_be_read(typed_unit, fake, capsys):
-    (typed_unit / ".llmgrader/grades.json").write_text("{")
+    (typed_unit / "grades/grades.json").write_text("{")
     assert main(RUN) == 2
     assert "cannot be read" in capsys.readouterr().err and fake.started == []
 
@@ -277,7 +277,7 @@ def test_a_part_of_one_question(loose, fake, capsys):
     fields, files = fake.started[0]
     assert fields["part_label"] == "1" and list(files) == ["a.py"]
     capsys.readouterr()
-    assert main(["submit", "labs/one"]) == 0
+    assert main(["copy_grades", "labs/one"]) == 0 == main(["submit", "labs/one"])
     assert "(from its parts)" in capsys.readouterr().out and list(fake.submitted[0]["One"]) == ["1"]
     assert d.is_dir()
 
@@ -365,15 +365,15 @@ def test_claude_cannot_read_a_project_yet(proposal, capsys, monkeypatch):
 # ---------------------------------------------------------------------- submit
 
 def test_the_zip(two, fake, capsys):
-    assert main(["grade", "labs/two", "points", "--yes"]) == 0
+    assert main(["grade", "labs/two", "points", "--yes"]) == 0 == main(["copy_grades", "labs/two"])
     assert main(["submit", "labs/two"]) == 0
     out = capsys.readouterr().out
     assert "Width (2): 0 of 10, not graded, so it counts as 0" in out and "Nothing is handed in yet" in out
     (two / "a.py").write_text("a = 3\n")          # after the grade: the zip has what was graded
-    assert main(["grade", "labs/two", "2", "--yes"]) == 0
+    assert main(["grade", "labs/two", "2", "--yes"]) == 0 == main(["copy_grades", "labs/two", "2"])
     assert main(["submit", "labs/two"]) == 0
     assert "Points: 8 of 10. Your answer changed since" in capsys.readouterr().out
-    z = zipfile.ZipFile(two / "submission.zip")
+    z = zipfile.ZipFile(two / "grades_final/submission.zip")
     assert z.namelist() == ["results.json", "results.txt", "signature.txt", "files/Points/a.py", "files/Width (2)/b.py"]
     assert z.read("files/Points/a.py") == b"a = 1\r\n" and z.read("signature.txt") == b"SIGNED"
     grade = fake.submitted[-1]["Points"]["all"]
@@ -388,18 +388,18 @@ def test_the_zip_has_the_images_and_no_optional_question(typed_unit, fake, capsy
     (typed_unit / "extra.md").write_text("more")
     (typed_unit / "p.png").write_bytes(PNG)
     (typed_unit / "derivative.md").write_text("![p](p.png)")
-    assert main(RUN) == 0 == main(["submit", AT])
+    assert main(RUN) == 0 == main(["copy_grades", AT]) == main(["submit", AT])
     assert list(fake.submitted[0]) == ["Derivative"] and "Extra" not in capsys.readouterr().out.split("Unit 1")[-1]
-    z = zipfile.ZipFile(typed_unit / "submission.zip")
+    z = zipfile.ZipFile(typed_unit / "grades_final/submission.zip")
     assert z.namelist()[3:] == ["images/Derivative/0.png"] and z.read("images/Derivative/0.png") == PNG
 
 
 def test_no_zip_when_the_portal_refuses_the_grades(typed_unit, fake, capsys):
-    assert main(RUN) == 0
+    assert main(RUN) == 0 == main(["copy_grades", AT])
     fake.refusal = "The grade of Derivative was changed after it was made."
     assert main(["submit", AT]) == 2
     assert "No zip was made. The grade of Derivative was changed" in capsys.readouterr().err
-    assert not (typed_unit / "submission.zip").exists()
+    assert not (typed_unit / "grades_final/submission.zip").exists()
     assert main(["submit", AT, "derivative"]) == 2
 
 

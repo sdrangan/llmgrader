@@ -8,7 +8,7 @@ has_children: false
 # The Student's Lab Tool
 
 `lab_tool/` is `llmgrader-lab`, a package of its own with the command that
-students run, `llmgrader_work`: `start`, `check`, `copy_results`, `grade`, `submit` and `agent_setup`. See
+students run, `llmgrader_work`: `start`, `check`, `copy_results`, `grade`, `copy_grades`, `submit`, `set_key` and `agent_setup`. See
 [Answering in Your Own Editor](../student/local.md) and [Doing a Lab](../student/lab.md) for what they do. It has no dependencies, since
 students install it in every course.
 
