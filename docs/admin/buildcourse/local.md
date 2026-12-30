@@ -89,7 +89,7 @@ With a small public repository that students copy, they can do a whole unit by t
   folder, and the portal then refuses any that were changed.
 - **Students choose the grade that counts.** A new grade replaces the last one in `grades/`, and `copy_grades` puts the one
   that they choose in `grades_final/`, which makes the zip. So a worse second try costs no points.
-- **The tool brings a skill for AI agents.** It tutors, sets up files, has work graded and explains the feedback. It has no rules
+- **The tool brings a skill for AI agents,** and you can [guide it](../students/guidelines.md) for each lab or unit. It tutors, sets up files, has work graded and explains the feedback. It has no rules
   about what AI may be used for: say yours in the course's own instructions.
 
 The example course has a unit with one question of each kind:

@@ -6,6 +6,9 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **`agent_guidelines.md`,** an optional file in the public class repository, says how the students' agent should help with a lab, a unit or the whole
+  course. The students' skill reads it there from `llmgrader-lab` 0.8.2, and `start` does not copy it. The course-authoring skill writes one:
+  run `llmgrader_agent_setup` to get it. The students' skill also shows what a question is about before it asks it.
 - **`llmgrader-lab` 0.8.1.** In a cloud session, the students' skill looks for work on the branches of earlier sessions, and offers to put it on `main`, where the
   next session starts. It says once that it saves to the private repository, and pushes nothing to a public one. It gives only slide links that a tool
   returned, and never guesses a due date. `grade --dry-run` says if there is an API key even when nothing is answered yet.

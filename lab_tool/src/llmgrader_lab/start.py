@@ -17,6 +17,8 @@ QUESTIONS = "questions.html"
 RUBRIC = "RUBRIC.md"
 #: What the tool writes in the student's folder, and Git has no use for.
 MADE = (QUESTIONS,)
+#: The instructor's, for the student's agent, which reads it in the course repository: a copy would go out of date.
+GUIDELINES = "agent_guidelines.md"
 
 
 def course_top(source: Path) -> Path | None:
@@ -69,6 +71,8 @@ def start(source: Path, dest: Path | None) -> int:
         if lab.SKIP & set(rel.parts) or f.is_symlink() or not f.is_file() or rel.as_posix() in (RESPONSES, *MADE):
             continue
         if rel.parts[0] in (LAST, KEPT):        # of somebody who tried the unit in the course's folder
+            continue
+        if rel.name.lower() == GUIDELINES:
             continue
         target = dest / rel
         if target.exists() and rel.as_posix() not in owned:

@@ -39,7 +39,7 @@ release first. If there is none yet, pin `@main`, and deploy with **Manual Deplo
 
 1. [Make the public class repo](./classrepo.md)
 2. [Publish units for students' own files](../buildcourse/local.md)
-3. [Make the template that students copy](../buildcourse/starter.md)
+3. [Make the template that students copy](../buildcourse/starter.md), and, if you like, [guide the students' agent](./guidelines.md)
 4. [Try everything as a student](./launch.md), before you announce it
 
 ## Ask the agent

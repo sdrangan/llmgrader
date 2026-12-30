@@ -53,7 +53,12 @@ Only if students will work with an agent (`docs/admin/buildcourse/starter.md`).
 `llmgrader_publish_starter <template folder> --check` after an update of
 `llmgrader-lab`. A student who already has a copy does not get changes.
 
-## 4. Before they announce it
+## 4. Guidelines for the students' agent
+
+Optional, for a lab or unit where the instructor has a view on how to help: see
+[guidelines.md](guidelines.md). Offer it, and don't write one unasked.
+
+## 5. Before they announce it
 
 Give them the list in `docs/admin/students/launch.md`. A real grade and the upload to
 Gradescope are theirs to try: the grade costs money, and both need their own sign-in or

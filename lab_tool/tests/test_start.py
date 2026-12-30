@@ -17,9 +17,11 @@ AT = "units/one/problems"
 
 
 def test_the_folder_that_is_made(loose, fake, capsys):
-    d = loose.start(AT, UNIT, {"lab.py": "# TODO", "RUBRIC.md": "v1", "__pycache__/x.pyc": "x"})
+    d = loose.start(AT, UNIT, {"lab.py": "# TODO", "RUBRIC.md": "v1", "__pycache__/x.pyc": "x",
+                                "agent_guidelines.md": "Show the TODO first"})
     assert d == loose.work / AT and (d / "derivative.md").read_bytes() == b"" and (d / "lab.py").read_text() == "# TODO"
     assert not (d / "__pycache__").exists()
+    assert not (d / "agent_guidelines.md").exists() and "agent_guidelines" not in capsys.readouterr().out
     assert (d / "responses.xml").read_bytes() == (loose.course / AT / "responses.xml").read_bytes()
     assert (d / ".gitignore").read_text().split() == ["questions.html"] and (d / "grades/.gitignore").read_text() == "*\n"
     page = (d / "questions.html").read_text(encoding="utf-8")
@@ -162,6 +164,7 @@ def test_the_skill_is_kept_up_to_date(loose, capsys):
 
 def test_the_skill_names_only_what_exists(capsys):
     from llmgrader_lab import answers, keys, responses
+    from llmgrader_lab.start import GUIDELINES
     text = skill.shipped()
     has = ""
     for command in set(re.findall(r"llmgrader_work (\w+)", text)) - {"is"}:
@@ -177,6 +180,7 @@ def test_the_skill_names_only_what_exists(capsys):
     for name in (*keys.VARIABLES.values(), answers.GITHUB_TOKEN):
         assert name in text
     assert "not allowed" not in text.lower()
+    assert f"../course/{GUIDELINES}" in text
 
 
 def test_units_lists_what_can_be_started(loose, fake, capsys):
