@@ -10,6 +10,8 @@ version. Read "Upgrading" for every version between yours and the new one.
   [Do a Lab in Steps](docs/student/labsteps.md) and [A Lab Graded from GitHub](docs/student/labgithub.md) are new. All guides and both skills now say
   **course repo** for the public repository that students read, and **work repo** for a student's own. `llmgrader-lab` 0.10.0 has the skill.
   A lab's `RUBRIC.md` says so too: publish your labs again to update theirs.
+- **[Build a Lab in Steps](docs/admin/buildcourse/labsteps.md)** is a new page for instructors: what to ask the agent, what it makes, and what to check.
+  The authoring skill follows it: run `llmgrader_agent_setup` to get it.
 - The example lab `labs/kde` takes a folder, a zip or a link to GitHub. It took only a link.
 - **Labs in steps** (`llmgrader-lab` 0.10.0). Your build file lists small steps, with checks between them, and a student runs up to any
   of them with `python lab_build.py --through STEP`. A unit asks for it with `<checks src="checks.py" steps="lab_build.py">`.

@@ -8,7 +8,8 @@ student's computer. The goal is a lab whose rubric says which file
 settles each item, with reference documents that show the grader a right answer.
 
 The manual is two pages: `docs/admin/buildcourse/labs.md`, with a lab worked through,
-and `docs/admin/buildcourse/labformat.md`, with each piece described. Everything
+and `docs/admin/buildcourse/labformat.md`, with each piece described. For a lab in steps, read
+`docs/admin/buildcourse/labsteps.md` too: it is what the instructor follows, prompt by prompt. Everything
 in [question.md](question.md) about solutions, rubrics and grading notes applies here too.
 
 ## 1. Gather the instructor's material
@@ -33,8 +34,8 @@ Propose, in one message:
   tell a wrong answer: what each looks for, and what it tells the student;
 - **one program, or steps** (`labformat.md#a-lab-in-steps`). Suggest steps for a lab of several parts, one with a slow or a hardware
   step, or one where students need to know early that something is wrong. Suggest one program for a short lab, or if
-  students are to design the program themselves or use a notebook. For steps, list them in order: what the student does, the class and method that the lab then runs, what it sets or which
-  file it makes, and where the checks and the grade steps go;
+  students are to design the program themselves or use a notebook. For steps, propose a table as in `labsteps.md#step-2-divide-it-into-steps`, by the rules there: what the student does,
+  the class and method that the lab then runs, and what the check after it looks at. Ask which mistakes students usually make;
 - **the files that students submit**, with their exact paths
   (`labformat.md#the-files-students-submit`). Ask for each plot as a file: a notebook is read
   without its saved outputs. Offer `alt="lab.ipynb"` if notebooks are fine;
@@ -102,8 +103,7 @@ to `results/`, and `<submission>` asks for `results_final/`.
 **A lab in steps** (`labformat.md#a-lab-in-steps`, and `example_repo/labs/kde_steps` in the LLM Grader repository).
 
 - One class for each part, in a file of its own. Students write methods with no arguments, and keep variables in `self`.
-- **Make each step one thing that a student can finish and look at.** Put a check after each step that later ones build on, and before
-  the plot of it.
+- Divide it as `labsteps.md#step-2-divide-it-into-steps` says, with each check before the plot of what it looks at.
 - **Put an `InstructionStep` before each piece of work of the student,** in the imperative, with the file and what to complete: "Complete the TODOs in
   draw(), in points.py". Also for work without code, such as connecting hardware or explaining a plot. Don't repeat the question or give away the solution.
 - Give every method a docstring, and a stub such as `self.Xtr = ...` for each variable that it has to set.
@@ -113,6 +113,8 @@ to `results/`, and `<submission>` asks for `results_final/`.
   in the whole lab.
 - To convert a lab, move the code into methods and keep its names, numbers and checks. Compare the results before and after. The rubric changes only
   where it names a file.
+- Show the instructor what students get: the starting files, the `--list`, and the message of each check, made by putting in the
+  mistake that it is for.
 
 Then try them. This writes nothing, runs the instructor's solution, and has to pass:
 
