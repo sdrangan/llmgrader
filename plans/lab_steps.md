@@ -18,7 +18,8 @@ Every lab should use the same method.
 - **Nothing is declared about variables.** The tool watches each method run, and sees what it reads and sets.
 - **A check is a method too.** It returns a `Checks` object.
 - **A failed step or check holds back only what uses its variables.**
-- **Everything runs again each time,** except the steps that the author marks as slow.
+- **Everything runs again each time,** except a step that says which files it `needs`. That one runs only when a file it
+  makes is missing or out of date.
 - **A grade step has the portal grade the work,** only when the student asks for it.
 
 ## What each person writes
@@ -89,7 +90,7 @@ python lab_build.py --list                      # the steps, in order
 python lab_build.py --through points_check      # up to this step
 python lab_build.py                             # everything
 python lab_build.py --keep-going                # also what uses a failed result
-python lab_build.py --redo capture              # run a slow step again
+python lab_build.py --redo capture              # run it again, though its files are current
 python lab_build.py --grade grade_points        # have it graded. Paid
 ```
 
@@ -109,7 +110,7 @@ python lab_build.py --grade grade_points        # have it graded. Paid
 | `[FIX]` | It raised an error, a check failed, or a file it should make is not there |
 | `[TODO]` | It set nothing, returned nothing and has no files |
 | `[wait]` | It uses a variable that is not set, or that a failed step or check is about |
-| `[saved]` | A slow step, reused |
+| `[saved]` | A step with `needs`, whose files are current |
 | `[skip]` | A grade step that was not asked for |
 
 An error in the student's code is shown with its file and line, as `check` does now.
@@ -117,7 +118,7 @@ An error in the student's code is shown with its file and line, as `check` does 
 ## The classes
 
 ```
-LabStep             name, files, slow, needs; run(config); completion_text(result)
+LabStep             name, files, needs; run(config); completion_text(result)
 ├── FunctionStep    calls a function or a bound method, with no arguments
 └── GradeStep       calls the portal, only when asked
 ```
@@ -162,23 +163,34 @@ part 1 variable would hold back everything that uses part 1.
 - A debugger that shows `self` reads every attribute. That must not hold back the step being debugged.
 - `vars(self)` and `self.__dict__` are not seen.
 
-## Order, and slow steps
+## Order, and steps that are not repeated
 
-The steps are an ordered list. What each one needs is known only after it has run, so `--through X` runs every step
+The steps are an ordered list. What each one uses is known only after it has run, so `--through X` runs every step
 before X. Lab 1 of introwireless takes about 7 s in all.
 
-**Nothing is cached unless the author says `slow=True`.** The first prototype cached every step, by the source code of
-its function and what that uses. In a trial it gave old results after a change to a constant that was a list, and after a
+**A step without `needs` always runs.** A slow one names the files that it needs and the files that it makes:
+
+```python
+lab.add(FunctionStep("capture", radio.capture, needs=["radio.json"], files=["capture.npz"]))
+lab.add(FunctionStep("read_capture", radio.read_capture))        # sets self.iq from capture.npz
+```
+
+It runs if a file in `files` is missing, or is older than a file in `needs`, as in waveflow's `BuildDag` (Sundeep,
+2026-12-30). `--redo` runs it anyway.
+
+- **The file with the step's own code is always one of its needs.** In `BuildDag` the author adds it as a `SourceStep`, and
+  can forget it. So a slow method belongs in a file of its own, where an edit to another method does not repeat it.
+- **It passes results on in files only.** When it is skipped, its method does not run, so a variable that it sets would be
+  missing. If it sets one, the tool reports a mistake in the lab. The next step reads the file, and is quick.
+- `needs` without `files` is an error, since nothing could then be current.
+- If the step fails, the tool deletes its files. Half a capture must not look current.
+- A need is a file of the lab, or one that an earlier step makes in `results/`. If that step runs again, its file is newer,
+  and so this one runs too.
+
+**No variable is ever reused from an earlier run.** The first prototype did that for every step, by the source code of its
+function and what that uses. In a trial it gave old results after a change to a constant that was a list, and after a
 change to a helper used as `helper.f()`. It also gave another answer when a step changed its input in place. A student
 who fixes a mistake and sees the old answer stops trusting the tool.
-
-A slow step is reused if nothing in its record has changed: its student files, the values of the variables that it read,
-and its output files. `--redo` runs it again.
-
-- `needs` is optional, and is only for a lab with a slow step. If a step has it, `--through` that step runs only the
-  steps named and what comes before them, and so does not start a capture that it doesn't use.
-- **What a step does besides setting variables is lost when it is reused,** such as registering an antenna with a
-  library, or drawing from a shared random generator. The guide says to keep both out of slow steps.
 
 ## Saved results
 
@@ -188,10 +200,11 @@ already imported it, so `llmgrader-lab` still depends on nothing.
 
 - A pickle can run code when it is opened. These files are only opened by the student who made them. They are in
   `results/`, which git ignores, and are never copied, sent or read by the portal.
-- An object that cannot be saved is left out, with a note. It is an error only for a slow step.
+- They are only to look at. No step reads them.
+- An object that cannot be saved is left out, with a note.
 
 `files` are paths in `results/`. The tool deletes them before the step runs, so that an old plot is never taken for a
-new one.
+new one. When a step is skipped, they stay.
 
 ## Checking and grading
 
@@ -214,10 +227,10 @@ new one.
 
 ### `llmgrader_work check`
 
-It runs the build file with the engine that `python lab_build.py` uses, with three differences:
+It runs the build file with the engine that `python lab_build.py` uses, with these differences:
 
-- It runs everything afresh, so a saved result cannot hide a mistake. **A slow step is the exception,** since a
-  capture cannot always be repeated. If it is reused, the record says so, and the grader is told.
+- If it skips a step whose files are current, the record says so, and the grader is told. A capture cannot always be
+  repeated.
 - It goes on past failed checks, as it does now. One mistake in part 1 must not leave part 3 without results.
 - It writes the record, `results/<question>.json`. Only this command does.
 
@@ -257,8 +270,7 @@ steps it also stops if:
 
 - a skeleton file does not compile, such as a method left with no body. A docstring is enough of a body;
 - the solution has a step that is not `[ok]`;
-- the build file marks a step as slow and gives it no way to run on the author's computer. `--run-checks` may
-  reuse a saved result there, and says so.
+- a step with `needs` sets a variable.
 
 It publishes `lab_build.py` and `checks.py` as they are, and asks for the version of `llmgrader-lab` that has steps.
 
@@ -267,10 +279,10 @@ a notebook as the `alt` of a file in a lab with steps. A student can explore in 
 
 ## Order of work
 
-1. **`steps.py` in `llmgrader-lab`:** the classes, watching, `Checks` with `ok=`, saved results, slow steps, the command
+1. **`steps.py` in `llmgrader-lab`:** the classes, watching, `Checks` with `ok=`, saved results, `needs`, the command
    line. Usable alone, with no change to the portal. Standard library only.
 2. **`check` and `copy_results`:** the runner starts the build file, and the record gets `uses`.
-3. **The portal, schema and validator:** `steps=`, `uses`, the hash of both files, the note on a reused step.
+3. **The portal, schema and validator:** `steps=`, `uses`, the hash of both files, the note on a skipped step.
 4. **`GradeStep`.**
 5. **Publishing, an example, the guide and the skills.** The authoring skill says when to use steps and how to divide a
    lab. The students' skill covers `--through`, `load` and `--grade`.
@@ -285,8 +297,9 @@ show that a lab without steps still works. Nothing from a course's private repos
 - Both KDE labs give the same check results for the same code.
 - A mistake, an exception and an unwritten method in part 1: part 2 still runs, and so does part 1 with `--keep-going`.
 - Each limit under "How the tool knows what a step uses".
-- A change to a constant, a helper module or an input shows at once in every step that is not slow.
-- A slow step is reused, and runs again after a change to its file, its inputs or its output file.
+- A change to a constant, a helper module or an input shows at once in every step without `needs`.
+- A step with `needs` is skipped, and runs again after a change to its code or a need, when an output is missing, and after
+  a failed run.
 - An old plot is gone if its step no longer makes one.
 - Editing part 2 leaves part 1's results current, in the tool and on the portal. Editing part 1 does not.
 - `check` and `python lab_build.py` without `--grade` never call the portal to grade.
@@ -295,14 +308,14 @@ show that a lab without steps still works. Nothing from a course's private repos
 
 ## Left out
 
-- **`BuildDag`.** It passes files between steps and compares their dates, which suits Vitis and other programs. These labs
-  pass arrays inside Python.
+- **`BuildDag` itself.** Its rule for files is used here, for steps with `needs`. The rest suits Vitis and other programs,
+  while most steps of these labs pass arrays inside Python.
+- **Comparing contents and not dates.** It would save a run when a file is written again with the same bytes. It can be added
+  if a slow step runs too often.
 - **Points from checks.** The score would come from the student's computer. If it is wanted later, single rubric items
   could be marked as scored by a check.
 - **Steps written inside a notebook.**
 
 ## Still to settle
 
-- Should `needs` be there at all? Instead, `--through X` could skip a slow step that has never run, and a later step that
-  uses it would say to run it first. That is less to explain, but the student must run the slow step by name.
-- Whether watching attributes works well with the VS Code debugger. Try it early in step 1, since it could change the design.
+Whether watching attributes works well with the VS Code debugger. Try it early in step 1, since it could change the design.
