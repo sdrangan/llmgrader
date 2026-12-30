@@ -290,6 +290,8 @@ def test_the_question_has_the_students_commands(client, monkeypatch):
     assert "course_repository" not in got
     assert got["commands"]["start"] == "llmgrader_work start ../COURSE_REPOSITORY/labs/a"
     assert got["commands"]["check"] == "llmgrader_work check labs/a"
+    keys = list(got["commands"])
+    assert keys.index("grade") < keys.index("copy_grades") < keys.index("submit"), "submit stops without copy_grades"
 
     from types import SimpleNamespace
     from llmgrader.coursemcp import content
@@ -307,6 +309,7 @@ def test_the_commands_name_the_folder_that_publishing_writes():
     assert lab_documents.student_commands("labs/my lab", "https://github.com/ada/c.git") == {
         "install": "pip install llmgrader-lab", "start": 'llmgrader_work start "../c/labs/my lab"',
         "check": 'llmgrader_work check "labs/my lab"', "grade": 'llmgrader_work grade "labs/my lab"',
+        "copy_grades": 'llmgrader_work copy_grades "labs/my lab"',
         "submit": 'llmgrader_work submit "labs/my lab"'}
 
 

@@ -15,6 +15,9 @@ it and try again, as many times as they need.
 This page follows one student through one problem. The problem is from the
 demo course that ships with LLM Grader, so you can try it yourself.
 
+They can also answer [in their own files, or with an agent](../student/), with the same grader and
+feedback.
+
 ---
 
 ## The problem
@@ -72,7 +75,7 @@ together cost about 4 cents of grading.
 ## Into the gradebook
 
 When a student is done, the portal's Dashboard shows their score on each
-problem, and **Download Submission** gives them a signed file to upload to a
+problem, and **Download Submission** gives them a file, signed if you turn that on, to upload to a
 Gradescope assignment, where it becomes their grade.
 
 <img src="../images/overview/hw_dashboard.png" alt="The Dashboard: Logistic regression 10 of 10, the other two problems not yet done, and a Download Submission button" width="100%" style="border: 1px solid #d0d7de;">
@@ -84,4 +87,4 @@ Gradescope assignment, where it becomes their grade.
 The demo course is in the repository as
 [`example_repo`](https://github.com/sdrangan/llmgrader/tree/main/example_repo).
 The [example course](../admin/gettingstarted/buildcourse.md#1-start) runs it on your own
-computer in a few minutes; grading uses your own OpenAI API key.
+computer in a few minutes; grading uses your own OpenAI or Claude API key.

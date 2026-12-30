@@ -28,7 +28,8 @@ and the rubric items that grade the wrong way.
 
 Students answer on the portal, typed or as a photo of their work, and get
 rubric-based feedback in seconds: which items they met, and what is missing.
-They try again as often as they like. When they are done, one file uploaded to
+They try again as often as they like. They can also work in files of their own, or
+with an agent such as Claude Code: see the [four ways to work](../student/). When they are done, one file uploaded to
 Gradescope records the score.
 **[Homework with Instant Feedback](./homework.md)** ·
 **[Gradescope Integration](./gsexams.md)**
@@ -36,7 +37,7 @@ Gradescope records the score.
 ### Bigger assignments: labs and coding projects
 
 For work that doesn't fit in an answer box, students write code and make plots on
-their own computer, push them to GitHub, and give the portal one link. Tests that
+their own computer, and hand in the folder, or a link to it on GitHub. Tests that
 you write tell them early when a number is wrong. Then the grader reads the code
 and looks at the plots, against your rubric.
 **[Labs and Coding Projects](./labs.md)** (new)

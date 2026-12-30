@@ -12,7 +12,7 @@ both homework scores and exam grades arrive there as ordinary Gradescope
 assignments, so regrade requests, extensions, late penalties and the export to
 your registrar all work the way they already do.
 
-- **Homework**: students grade their answers on the portal as often as they
+- **Homework**: students have their answers graded as often as they
   like, then upload one file to a Gradescope programming assignment that
   records the score.
 - **Paper exams**: you scan into Gradescope as usual, LLM Grader grades the
@@ -33,6 +33,8 @@ already produced and checks that it is genuine.
 2. **They download a submission.** The portal's dashboard lists their score on
    every problem in the unit. **Download submission** saves one zip with the
    results, any photos they attached, and a readable copy for a human grader.
+   Students who work [in their own files or with an agent](../student/) get
+   the same kind of zip from `llmgrader_work submit`, or by asking the agent.
 3. **They upload it to Gradescope.** The unit's programming assignment has an
    autograder that LLM Grader builds from the unit file with one command. It
    posts the score the dashboard showed, problem by problem, and the zip stays

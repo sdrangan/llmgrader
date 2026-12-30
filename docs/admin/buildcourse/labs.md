@@ -70,7 +70,7 @@ mycourse/                      public
 **3. The student's own repository** is where they work, and what the portal reads:
 
 ```
-mycourse-works/                public, one for each student
+mycourse-labs/                 public here, one for each student
   labs/kde/
     lab.py, checks.py, ...     copied from your public repository
     README.md                  the student's
@@ -78,9 +78,10 @@ mycourse-works/                public, one for each student
     results_final/             the run they chose to submit
 ```
 
-In this example, students' repositories must be **public**. Tell them so, along with your rules on
-sharing work. If you don't want their work to be public, allow `folder` and `zip`, or
-`private-github`: see [Where the files come from](./labformat.md#where-the-files-come-from). With an
+**Better for most courses: let students keep their work private.** This example takes only a link to a
+**public** repository, so its students need one just for labs. Allow `folder` and `zip`, or
+`private-github`, and they can use the same private repository as for
+[the rest of the course](../students/): see [Where the files come from](./labformat.md#where-the-files-come-from). With an
 upload, a student needs no repository at all.
 
 ## The KDE lab, step by step
@@ -368,7 +369,7 @@ It writes into your clone of the public repository, and commits nothing:
 
 The lab's page on the course site is yours to write, and the question can
 [link to it](#1-the-student-reads-the-question). Point students to
-[Do a Lab](../../student/lab.md), which explains the two repositories and the
+[Do a Lab](../../student/lab.md), which explains the repositories and the
 submission.
 
 **Students can use a small tool,** `llmgrader-lab`. `llmgrader_work start` copies the

@@ -9,9 +9,11 @@ has_children: false
 
 Some work doesn't fit in an answer box: a program and its plots, a simulation, a data
 analysis, a project with a report. In LLM Grader, students do that work **on their own
-computer, with their own tools**, push it to GitHub, and give the portal one link. Your
+computer, with their own tools**, and hand in the folder, or a link to it on GitHub. Your
 own tests check the numbers while they work. Then a model reads the code, looks at the
 plots, and grades both on your rubric.
+
+The example below takes a link to a public repository.
 
 <img src="../images/labs/lab_flow.svg" alt="On the student's computer: write code, check it, fix it, and keep a run. The student pushes it to a public GitHub repository and gives the portal the link. The portal grades the files on the rubric, and the student improves the work and pushes again. The instructor writes the starting files, the checks and the rubric" width="100%">
 
@@ -79,8 +81,8 @@ results to say that every test had passed, it still got 1 point of 3.
 - **Starting files come from your solution.** Mark the parts that students write, and one
   command makes their version, with a copy of the rubric. It refuses to publish a line of
   the solution.
-- **Work is public.** The portal reads students' GitHub repositories without an account, so
-  they have to be public. Decide what that means for your rules on sharing work.
+- **Work can stay private.** You choose what a lab takes: a folder or a zip from the
+  student's computer, a private repository, or a public one.
 - **Cost.** Grading 14 parts of the example cost $0.22 with GPT-5.6 Terra, or about
   2 cents for each part graded.
 
