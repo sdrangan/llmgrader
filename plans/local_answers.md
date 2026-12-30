@@ -1,10 +1,10 @@
 # Plan: answer any question in your own editor
 
-**Status: proposed (2026-12-30). Nothing here is built.** Sundeep's idea: typing answers in the portal is
-a pain, so let students answer every kind of question in files on their own computer, grade from there, and
-make the Gradescope submission from there. He agreed that day to the direction and to the rows marked
-"agreed" under Decisions. It replaces the lab-only command in `lab_grade_cli.md`, whose code is on the same
-branch and not released. **That branch should not be merged until this is built.**
+**Status: steps 1 to 3 are built (2026-12-30), in `llmgrader-lab` 0.6.0. Step 4 is not.** Sundeep's idea: typing answers
+in the portal is a pain, so let students answer every kind of question in files on their own computer, grade from there,
+and make the Gradescope submission from there. He agreed to all of the decisions that day. Not done yet: a real grade
+of each kind, a try with a real private repository, and a blind run of the skill. It replaces the lab-only command in
+`lab_grade_cli.md`, which was never released.
 
 The portal's page stays, for students who prefer it.
 
@@ -159,8 +159,8 @@ grade all of them.
 | 3 | Grades are kept apart from `responses.xml` | **Agreed** |
 | 4 | The page moves to signed grades in the same change | **Agreed** |
 | 5 | The skill helps with the work, and never refuses | **Agreed** |
-| 6 | Names | **Open.** Recommended: the command `llmgrader_work`, in the package `llmgrader-lab`. A new package name needs setting up on PyPI again, and `llmgrader` there belongs to someone else. `llmgrader_lab` goes away |
-| 7 | When signed grades go live | **Open.** Recommended: between assignments, as no signed unit may be half done |
+| 6 | Names | **Agreed:** the command `llmgrader_work`, in the package `llmgrader-lab`. A new package name needs setting up on PyPI again, and `llmgrader` there belongs to someone else. `llmgrader_lab` goes away |
+| 7 | When signed grades go live | **Agreed:** any time now, as nothing is in use. Later, between assignments |
 
 ## Steps
 

@@ -16,5 +16,5 @@ Use the links below to jump into the parts you need:
 * [View the dashboard and submitting answers to Gradescope](./dashboard.md)
 * [Submit files: a folder, a zip or a link](./files.md)
 * [Do a lab on your own computer, and submit it](./lab.md)
-* [Grade a lab or a project from the terminal, or with your AI agent](./terminal.md)
+* [Answer in your own editor, with files on your computer, or with your AI agent](./local.md)
 * [Study with your own AI assistant](./mcp.md) (new, early)

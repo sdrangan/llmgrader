@@ -109,6 +109,7 @@ class Live:
 # ------------------------------------------------------------------- the page
 
 _INLINE = re.compile(r"(?P<code>`[^`\n]+`)|(?P<math>\\\(.+?\\\)|\\\[.+?\\\])", re.S)
+_RULE = re.compile(r"\s*\|?(\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?\s*")
 _ITEM = re.compile(r"(\s*)([-*+]|\d+[.)])\s+(.*)")
 
 
@@ -126,6 +127,21 @@ def inline(text: str) -> str:
         out.append(f"<code>{html.escape(m['code'][1:-1])}</code>" if m["code"] else html.escape(m["math"]))
         at = m.end()
     return "".join([*out, _words(text[at:])])
+
+
+def _cells(line: str) -> list[str]:
+    """A table's row. The portal writes a | inside a cell as \\|, also in code and in math."""
+    cells = re.split(r"(?<!\\)\|", line.strip().removeprefix("|"))
+    if len(cells) > 1 and not cells[-1].strip():
+        cells.pop()
+    return [c.strip().replace("\\|", "|") for c in cells]
+
+
+def _table(head: list[str], rows: list[list[str]]) -> str:
+    def row(cells, tag):
+        cells = (cells + [""] * len(head))[:len(head)]
+        return "<tr>" + "".join(f"<{tag}>{inline(c)}</{tag}>" for c in cells) + "</tr>"
+    return "\n".join(["<table>", row(head, "th"), *(row(r, "td") for r in rows), "</table>"])
 
 
 def markdown(text: str) -> str:
@@ -156,6 +172,15 @@ def markdown(text: str) -> str:
                 n += 1
             n += 1
             out.append(f"<pre>{html.escape(chr(10).join(block))}</pre>")
+        elif "|" in line and n < len(lines) and "|" in lines[n] and _RULE.fullmatch(lines[n]):
+            end_words()
+            end_lists()
+            rows = []
+            n += 1
+            while n < len(lines) and "|" in lines[n]:
+                rows.append(_cells(lines[n]))
+                n += 1
+            out.append(_table(_cells(line), rows))
         elif item := _ITEM.fullmatch(line):
             end_words()
             indent, tag = len(item[1]), "ul" if item[2] in "-*+" else "ol"
@@ -189,6 +214,8 @@ STYLE = """
 body { font: 16px/1.55 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem }
 h1 { font-size: 1.5rem } h2 { font-size: 1.25rem; margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1rem }
 h3 { font-size: 1rem; margin-bottom: 0 } h4 { margin: 1rem 0 .3rem }
+table { border-collapse: collapse; margin: 1rem 0; display: block; overflow-x: auto }
+th, td { border: 1px solid var(--line); padding: .3rem .6rem; text-align: left; vertical-align: top }
 img { max-width: 100% } details { margin: 1rem 0 }
 .score { font-size: 1.1rem; font-weight: 600 } .about { color: var(--quiet); font-size: .85rem; overflow-wrap: anywhere }
 pre, code { font-family: ui-monospace, Consolas, monospace; font-size: .9em }

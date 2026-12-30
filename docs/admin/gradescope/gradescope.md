@@ -77,7 +77,7 @@ no submissions, on the bottom right, select **Publish Grades**.  This way studen
 
 ## Submission Signing (Optional)
 
-If the unit XML has `<digitalsign>true</digitalsign>`, the portal signs each submission before the student downloads it. The autograder zip built by `build_autograder` contains the corresponding public key and verifies the signature automatically. No extra steps are needed during testing — a signed submission downloaded from the portal will verify correctly.
+If the unit XML has `<digitalsign>true</digitalsign>`, the portal signs each grade, and makes and signs the submission from grades that it signed. The autograder zip built by `build_autograder` contains the corresponding public key and verifies the signature automatically. No extra steps are needed during testing — a signed submission downloaded from the portal will verify correctly.
 
 If you upload a submission that was not signed, or one whose signature does not match, the autograder will reject it and report an error. This prevents students from uploading hand-crafted or altered files.
 

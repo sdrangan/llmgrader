@@ -36,29 +36,35 @@ version. Read "Upgrading" for every version between yours and the new one.
   to choose. `--upload` leaves out the Git checks for a folder that is on GitHub.
 - `llmgrader-lab` 0.5.0: `check` does not call a private repository a mistake if the lab allows one.
 - `RUBRIC.md` and the MCP's `get_question` say how each lab can be submitted.
-- **Students can have their work graded from the terminal.** `llmgrader-lab` 0.6.0 has `llmgrader_lab grade`, which
-  checks a lab, has the portal grade it, and prints the progress and the feedback. `--feedback feedback.html` writes
-  a page, and `--create_submission` the zip for Gradescope. With `--question` and the question's address, it grades an
-  open project from its GitHub link. Keys come from the environment only, and work that did not change is not graded twice.
-- **A skill for the students' AI agents,** `llmgrader-submit`. `llmgrader_lab start` and `agent_setup` copy it into the
-  student's repository, so that they can say "Submit this for grading and give me the feedback."
-- `RUBRIC.md` and `get_question` name the `grade` command too.
+- **Students can answer any question in files on their own computer.** `llmgrader-lab` 0.6.0 has a new command,
+  `llmgrader_work`. `start` makes a folder from the course's, with the questions as a page and a file for each answer;
+  `check` says what is missing; `grade` has the portal grade typed answers, labs and projects, and shows the
+  feedback; and `submit` makes the zip for Gradescope. `responses.xml` in the folder says what answers each question. Keys
+  come from the environment only, and an answer that did not change is not graded twice. It replaces `llmgrader_lab`.
+- **`llmgrader_publish_lab` publishes any unit,** and not only a lab. It writes `responses.xml`, which replaces `lab.json`.
+- **A skill for the students' AI agents,** `llmgrader-work`. `start` copies it into the student's folder. It helps with
+  the work, and has it graded when asked.
+- **The portal signs each grade.** For a unit with `<digitalsign>`, it makes the submission only from grades that it signed itself.
+  Before, it signed whatever scores the browser sent. The route `/api/sign` is gone.
+- `example_repo/mixed` has one question of each kind.
 
 ### Upgrading
 
-- Nothing to change for an existing course.
+- Nothing to change in an existing course's files.
 - Upgrade the portal before you load a package that uses `sources` or `<show_thinking>`: an older portal
   cannot load a unit that has either.
 - The `submissions` table gets three columns by itself: `submission_source`, `submission_files`
   and `is_test`. In a query of your own, leave out tests with `is_test IS NOT 1`.
 - **To allow more sources in a course:** add `sources` to each `<submission>`, with the one that you
-  recommend first; change any text that tells students to push; list `llmgrader-lab>=0.5` in the course's
-  `requirements.txt` (0.4 is enough without `private-github`); and run `llmgrader_publish_lab` again. An older
-  tool still asks for a public repository.
+  recommend first; change any text that tells students to push; list `llmgrader-lab>=0.6` in the course's
+  `requirements.txt`; and run `llmgrader_publish_lab` again.
 - If `llmgrader_validate` now reports a question with both a file list and `web_search`, remove one of the two.
   Until then, `llmgrader_upload` refuses the course.
-- **For grading from the terminal:** list `llmgrader-lab>=0.6` in the course's `requirements.txt`, and publish each lab
-  again, so that its `RUBRIC.md` names the command. The zip needs a unit with no required questions outside the lab.
+- **For answers in students' own files:** put `<portal>` and `<course_id>` in `llmgrader_config.xml`, list
+  `llmgrader-lab>=0.6` in the course's `requirements.txt`, and run `llmgrader_publish_lab` for each unit. Publish
+  labs again too, and delete their old `lab.json`: the new tool doesn't read it.
+- **Upgrade between assignments if a unit has `<digitalsign>`.** A grade from before has no signature, and the student has to press
+  Grade again before they can submit it.
 - Run `llmgrader_agent_setup` in the course to get the new authoring skill.
 - The portal now needs Flask 3.1 or later.
 - Before students upload, change the portal's start command, or one slow upload holds up every page:

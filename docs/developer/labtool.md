@@ -7,9 +7,9 @@ has_children: false
 
 # The Student's Lab Tool
 
-`lab_tool/` is `llmgrader-lab`, a package of its own with the commands that
-students run: `llmgrader_lab start`, `check`, `copy_results`, `grade` and `agent_setup`. See
-[Doing a Lab](../student/lab.md) and [Grading from the Terminal](../student/terminal.md) for what they do. It has no dependencies, since
+`lab_tool/` is `llmgrader-lab`, a package of its own with the command that
+students run, `llmgrader_work`: `start`, `check`, `copy_results`, `grade`, `submit` and `agent_setup`. See
+[Answering in Your Own Editor](../student/local.md) and [Doing a Lab](../student/lab.md) for what they do. It has no dependencies, since
 students install it in every course.
 
 The rules for paths, links and file types are in
@@ -17,12 +17,12 @@ The rules for paths, links and file types are in
 `llmgrader/services/lab_rules.py`, and a test fails if the two differ. Edit the
 first, then copy it over the second.
 
-`grade` is a client of the portal, and uses the routes that the page uses: `/api/question`, `/unit`, `/api/models`,
-`/grade/jobs` and `/api/sign`. **A change to one of these, or to `buildQuestionResult` in `dashboard.js`, has to keep
-the versions of the tool that students already have working.** `tests/services/test_lab_grade_cli.py` runs the tool
-against the real app, and compares its `results.json` with the page's own code.
+The tool is a client of the portal, and uses the routes that the page uses: `/unit`, `/api/models`, `/grade/jobs` and
+`/api/submission`. **A change to one of these has to keep the versions of the tool that students already have
+working.** `tests/services/test_work_tool.py` publishes a unit, and runs the tool on it against the real app and the
+real autograder.
 
-The students' skill is `lab_tool/src/llmgrader_lab/skills/llmgrader-submit/SKILL.md`.
+The students' skill is `lab_tool/src/llmgrader_lab/skills/llmgrader-work/SKILL.md`.
 
 ## Testing it
 

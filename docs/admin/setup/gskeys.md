@@ -36,11 +36,14 @@ rebuilds the autograder.
 
 When signing is enabled for a unit:
 
-1. A student downloads their submission from the LLM Grader portal
-2. The server signs the submission content (scores, feedback, question ID, and timestamp) using a **private key** stored on Render
-3. The signature is embedded in the downloaded JSON file
-4. When the student uploads that file to Gradescope, the autograder verifies the signature using a **public key** that was embedded in the autograder zip at build time
-5. If the signature is missing or invalid, the autograder rejects the submission
+1. The portal signs each grade as it gives it, using a **private key** stored on Render. The signature covers the question, the points and the feedback
+2. When a student makes their submission, the portal checks those signatures, works out the scores, and signs the result. It refuses a grade that was changed or that it did not give
+3. The student uploads the zip to Gradescope, and the autograder verifies the signature using a **public key** that was embedded in the autograder zip at build time
+4. If the signature is missing or invalid, the autograder rejects the submission
+
+A signature shows that the portal gave these grades. It does not show who wrote the answers.
+
+Turn signing on, or change the key, between assignments. Grades from before have no signature, or an old one, and students would have to grade those answers again.
 
 ---
 

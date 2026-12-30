@@ -38,6 +38,13 @@
       <source>labs/kde/kde.xml</source>
       <destination>lab_kde.xml</destination>
     </unit>
+
+    <!-- One question of each kind that students can answer in their own files. -->
+    <unit>
+      <name>Unit 4:  One of Each</name>
+      <source>mixed/mixed.xml</source>
+      <destination>unit4_mixed.xml</destination>
+    </unit>
   </units>
 
   <assets>

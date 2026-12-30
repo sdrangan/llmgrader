@@ -304,7 +304,7 @@ show their thinking, so the setting does nothing with them.
 
 ## 🔏 `<digitalsign>` Element (Optional)
 
-Controls whether the submission file downloaded by the student is digitally signed by the server.
+Controls whether the portal signs each grade and the student's submission file. See [Submission Signing Keys](../setup/gskeys.md).
 
 Example:
 

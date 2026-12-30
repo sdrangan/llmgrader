@@ -442,6 +442,15 @@ def test_thinking_is_shown_once_and_cannot_move_the_cursor():
     assert said == ["  | First.", "  | Second[2J one.", "  | Third"]
 
 
+def test_the_score_tables_are_tables_on_the_page():
+    got = feedback.markdown("Rubric evaluation:\n| Criteria | Points | Evaluation |\n| --- | --- | --- |\n"
+                            r"| The <b> size | 1 / 2 | Has \(\|x\|\), `a\|b` and c\|d |" "\n| Short | 0 / 1 |\n\nAfter")
+    assert got.count("<table>") == 1 and "<th>Criteria</th><th>Points</th><th>Evaluation</th>" in got
+    assert "<td>The &lt;b&gt; size</td><td>1 / 2</td>" in got and r"\(|x|\), <code>a|b</code> and c|d" in got
+    assert "<tr><td>Short</td><td>0 / 1</td><td></td></tr>\n</table>\n<p>After</p>" in got
+    assert "<table>" not in feedback.markdown("a | b\nc | d")
+
+
 def test_the_page_has_no_html_of_the_model():
     page = feedback.page("A <b>", [{"heading": "Q", "score": "1 of 2", "about": ["x"], "explanation": "", "feedback":
         "**Bold** and `a<b` <img src=x onerror=alert(1)>\n\n- one\n  - two\n- three\n\n```\n<script>\n```\n"

@@ -1,7 +1,7 @@
 # Plan: grade a lab or a project from the terminal
 
-**To be replaced by `local_answers.md`** (2026-12-30), which covers every kind of question. Do not release this
-version.
+**Replaced by `local_answers.md`** (2026-12-30), which covers every kind of question. This version was never
+released. Only step 3 below, the portal reading a project's repository, is still open.
 
 **Status: steps 1 and 2 are built (2026-12-30), in `llmgrader-lab` 0.6.0. Step 3 is not, and needs a plan of its
 own.** Sundeep agreed to decisions 1 and 2 that day. Not done yet: a blind run of the skill, a try with a real private
