@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path, PurePosixPath
 
-from llmgrader.services import lab_documents, lab_submission
+from llmgrader.services import lab_documents, lab_submission, submission_results
 from llmgrader.services.lab_rules import UPLOADS
 from llmgrader.services.unit_parser import UnitParser, clean_cdata
 
@@ -2185,42 +2185,21 @@ def _execute_run(planned, options: RunOptions, env: RunEnvironment, progress) ->
 # every question in the portal first; the cases in a test file are already
 # those answers, already graded, so --gradescope writes the same zip from a run.
 #
-# The layout below is not a format of this module's own invention -- it mirrors
-# `downloadSubmission` in llmgrader/static/js/dashboard.js entry for entry,
-# because the autograder verifies the signature over the exact results.json
-# bytes and rejects anything that differs. Every divergence from that function
-# is a bug here. Two consequences worth naming:
+# results.json and results.txt come from services/submission_results.py, which the
+# portal uses too. The rest of the layout mirrors `downloadSubmission` in
+# llmgrader/static/js/dashboard.js entry for entry. Two consequences worth naming:
 #
-# * Every attempt is graded with part_label="all" (see _grade_attempt), which is
-#   precisely the branch buildQuestionResult takes for a student who graded a
-#   whole question, so the mapping below is a transcription rather than a
-#   reconstruction.
+# * Every attempt is graded with part_label="all" (see _grade_attempt), so a
+#   question's output is that of a student who graded the whole question.
 # * Both text files are written as bytes. json.dumps emits LF, and text mode on
 #   Windows would turn those into CRLF *after* the signature was computed over
 #   the untranslated string -- a zip that verifies on the author's machine and
 #   fails on their colleague's.
 
-#: results.json's top-level ``output``, verbatim from the portal's
-#: RESULTS_OUTPUT_SUMMARY.
-SUBMISSION_OUTPUT_SUMMARY = "See detailed feedback for individual questions"
-
 #: ``--gradescope`` given no path: derive the directory from the unit name.
 GRADESCOPE_DEFAULT_DIR = ""
 
-#: The separator buildResultsTxt puts between questions.
-_SUBMISSION_RULE = "-" * 40
-
 _DATA_URI_RE = re.compile(r"^data:([^;]+);base64,(.+)$", re.DOTALL)
-
-
-def _json_number(value: float):
-    """A whole number as an int, so the JSON reads like the portal's.
-
-    ``JSON.stringify`` writes 10, not 10.0.  Gradescope does not care, but a
-    file that diffs cleanly against a real download is worth three lines.
-    """
-    number = float(value)
-    return int(number) if number.is_integer() else number
 
 
 def _question_total(question_dict: dict) -> float:
@@ -2262,6 +2241,10 @@ class SubmissionQuestion:
     @property
     def answered(self) -> bool:
         return self.case_id is not None
+
+    @property
+    def selected(self) -> str:
+        return "all"
 
     @property
     def output(self) -> str:
@@ -2556,53 +2539,6 @@ def _submission_questions(plan: SubmissionPlan) -> list[SubmissionQuestion]:
     return questions
 
 
-def submission_results_json(questions: list[SubmissionQuestion], course_id: str = "") -> str:
-    """``results.json`` exactly as ``buildResultsJson`` would have written it.
-
-    ``course_id`` sits between ``output`` and ``tests`` because that is where
-    buildResultsJson puts it.  Key order is not cosmetic here: the autograder
-    verifies an Ed25519 signature over these exact bytes, so a key in a
-    different place is a submission that will not verify.
-    """
-    payload = {
-        "score": _json_number(sum(question.score for question in questions)),
-        "output": SUBMISSION_OUTPUT_SUMMARY,
-        "course_id": course_id,
-        "tests": [
-            {
-                "name": question.qtag,
-                "score": _json_number(question.score),
-                "max_score": _json_number(question.max_score),
-                "output": question.output,
-            }
-            for question in questions
-        ],
-    }
-    return json.dumps(payload, indent=2)
-
-
-def submission_results_txt(unit_name: str, questions: list[SubmissionQuestion]) -> str:
-    """``results.txt`` exactly as ``buildResultsTxt`` would have written it."""
-    lines = [f"Unit: {unit_name}", ""]
-    last = len(questions) - 1
-
-    for index, question in enumerate(questions):
-        lines.append(f"Question {question.qtag} (selected part: all)")
-        lines.append(f"Score: {_num(question.score)} / {_num(question.max_score)}")
-        lines.append("")
-        lines.append("Feedback:")
-        lines.append(question.feedback)
-        lines.append("")
-        lines.append("Explanation:")
-        lines.append(question.explanation)
-        lines.append("")
-        lines.append(_SUBMISSION_RULE)
-        if index != last:
-            lines.append("")
-
-    return "\n".join(lines)
-
-
 def _write_submission_text(path: str, text: str) -> None:
     """Write text as bytes -- see the note on newline translation above."""
     with open(path, "wb") as handle:
@@ -2637,7 +2573,7 @@ def _write_submission_files(directory: str, questions: list[SubmissionQuestion])
 def write_gradescope_submission(plan: SubmissionPlan) -> SubmissionResult:
     """Write the submission folder, and the zip of it beside it."""
     questions = _submission_questions(plan)
-    results_json = submission_results_json(questions, plan.course_id)
+    results_json = submission_results.results_json(questions, plan.course_id)
 
     if os.path.isdir(plan.directory):
         shutil.rmtree(plan.directory)
@@ -2646,7 +2582,7 @@ def write_gradescope_submission(plan: SubmissionPlan) -> SubmissionResult:
     _write_submission_text(os.path.join(plan.directory, "results.json"), results_json)
     _write_submission_text(
         os.path.join(plan.directory, "results.txt"),
-        submission_results_txt(plan.unit_name, questions),
+        submission_results.results_txt(plan.unit_name, questions),
     )
 
     if plan.digitalsign:

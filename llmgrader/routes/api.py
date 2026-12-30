@@ -26,8 +26,9 @@ from llmgrader.services.grader import GRADE_STAGES, preferred_model_for
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
 from llmgrader.services.lab_documents import for_part
 from llmgrader.services.lab_rules import GITHUB, PRIVATE_GITHUB, MAX_TOTAL_BYTES, SOURCES, UPLOADS, RuleError, parse_link
-from llmgrader.services import lab_submission
+from llmgrader.services import lab_submission, submission_results
 from llmgrader.services.pkg_assets import is_servable
+from llmgrader.services.signing import private_key_from_env
 from llmgrader.services.question_refs import QuestionRefError, QuestionRefs
 from llmgrader.services.package_archive import MAX_ARCHIVE_BYTES
 from llmgrader.services.package_info import content_sha256, read_package_info
@@ -95,6 +96,9 @@ def portal_origin() -> str:
 # would hand one visitor's session to the next.
 SESSIONLESS_ENDPOINTS = {"course.public_question"}
 PUBLIC_QUESTION_MAX_AGE_S = 300
+
+#: The grades of one unit, sent back to make a submission. They are text.
+MAX_SUBMISSION_BYTES = 5_000_000
 
 
 #: An upload's files, and room for the form around them and what the checks found.
@@ -744,8 +748,27 @@ class APIController:
                 # The answer to save and to submit: what was graded, in place of a link.
                 current["result"] = {**grade_result, "submitted": job["student_soln"]}
             current["finished_at"] = self.utc_now()
+            signed = self.sign_grade(current, lab.get("submission"))
+            if signed:
+                current["result"] = {**current["result"], "signed": signed}
             current["finished_at_ts"] = time.time()
             self.release_active_job_locked(current)
+
+    def sign_grade(self, job: dict, submission) -> dict | None:
+        """The signature of a job's grade, which its submission will need. None if the unit is not signed."""
+        grader = job["grader"]
+        private_key = private_key_from_env()
+        if not private_key or not grader.unit_metadata.get(job["unit"], {}).get("digitalsign"):
+            return None
+        try:
+            return submission_results.sign_grade(
+                private_key, course=grader.course_id or "", unit=job["unit"], qtag=job["qtag"], part=job["part_label"],
+                grade=job["result"], model=job["model"], graded_at=job["finished_at"],
+                answer=submission_results.answer_hash(job["student_soln"], job["solution_images"],
+                                                      submission.record() if submission else None))
+        except Exception as exc:        # a key that cannot be read. The grade itself is fine
+            print(f"A grade could not be signed: {type(exc).__name__}. Check LLMGRADER_PRIVATE_KEY.")
+            return None
 
     def require_authenticated_user(self, f):
         @wraps(f)
@@ -2126,28 +2149,29 @@ class APIController:
             images_dir = self.grader.get_soln_images_path()
             return send_from_directory(images_dir, filename)
 
-        @course_bp.post("/api/sign/<unit_name>")
-        def sign_submission(unit_name):
-            meta = self.grader.unit_metadata.get(unit_name, {})
-            if not meta.get("digitalsign", False):
-                return jsonify({"error": "Signing is not enabled for this unit"}), 400
+        @course_bp.post("/api/submission/<unit_name>")
+        def make_submission(unit_name):
+            """``results.json`` for Gradescope, from the grades that a page or the student's tool kept.
 
-            from llmgrader.services.signing import private_key_from_env, sign_data
-            private_key_b64 = private_key_from_env()
-            if not private_key_b64:
-                return jsonify({"error": "Signing is not configured on this server (LLMGRADER_PRIVATE_KEY not set)"}), 503
-
-            data = request.get_json(silent=True) or {}
-            results_json_str = data.get("results_json")
-            if not results_json_str or not isinstance(results_json_str, str):
-                return jsonify({"error": "results_json is required"}), 400
-
+            The scores are worked out here. In a signed unit, only grades that this portal signed are
+            taken, and nothing else is ever signed. Nothing is stored.
+            """
+            request.max_content_length = MAX_SUBMISSION_BYTES
+            if unit_name not in self.grader.units:
+                return jsonify({"error": "Unknown unit"}), 404
+            private_key = None
+            if self.grader.unit_metadata.get(unit_name, {}).get("digitalsign"):
+                private_key = private_key_from_env()
+                if not private_key:
+                    return jsonify({"error": "This unit is signed, and the portal has no signing key "
+                                             "(LLMGRADER_PRIVATE_KEY is not set). Please tell your instructor."}), 503
+            data = request.get_json(silent=True)
             try:
-                signature = sign_data(results_json_str.encode("utf-8"), private_key_b64)
-            except Exception as exc:
-                return jsonify({"error": f"Signing failed: {exc}"}), 500
-
-            return jsonify({"signature": signature})
+                return jsonify(submission_results.build(
+                    self.grader.course_id or "", unit_name, self.grader.units[unit_name],
+                    data.get("grades") if isinstance(data, dict) else None, private_key))
+            except submission_results.SubmissionResultError as exc:
+                return jsonify({"error": str(exc)}), 400
 
         app.register_blueprint(bp)
         app.register_blueprint(course_bp)

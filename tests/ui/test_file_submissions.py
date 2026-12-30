@@ -361,3 +361,39 @@ def test_the_download_has_the_uploaded_files(view, questions, tmp_path):
     assert "results.json" in names and not [n for n in names if n.startswith("files/")]
     page.wait_for_timeout(200)      # the message comes after the download
     assert len(said) == 1 and "not the files that you uploaded" in said[0], said
+
+
+def test_a_signed_unit_takes_only_the_portals_own_grades(view, questions, monkeypatch, tmp_path):
+    """The page keeps each grade's signature, and the portal makes the submission from them."""
+    import gc
+    from llmgrader.services.course_registry import CourseRegistry
+    from llmgrader.services.signing import generate_key_pair, verify_signature
+    registry = [o for o in gc.get_objects() if type(o) is CourseRegistry][-1]
+    for meta in registry.grader_for("ui_test_course").unit_metadata.values():
+        monkeypatch.setitem(meta, "digitalsign", True)
+    private, public = generate_key_pair()
+    monkeypatch.setenv("LLMGRADER_PRIVATE_KEY", private)
+    gp, page = view
+    for q in questions:
+        q["required"] = True
+    page.reload()
+    expect(page.locator("#file-submission")).to_be_visible(timeout=WAIT)
+    choose(page, folder(tmp_path))
+    gp.grade_button.click()
+    expect(gp.feedback_box).to_contain_text("uploaded", timeout=WAIT)
+    page.reload()
+    expect(gp.feedback_box).to_contain_text("uploaded", timeout=WAIT)
+    names = download(page)
+    assert verify_signature(names["results.json"], names["signature.txt"].decode(), public)
+    assert json.loads(names["results.json"])["score"] > 0
+
+    page.evaluate("""() => {
+        for (const unit of Object.values(sessionState)) for (const q of Object.values(unit))
+            for (const part of Object.values(q.parts || {})) part.points = 99;
+        saveSessionState();
+    }""")
+    said = []
+    page.on("dialog", lambda d: (said.append(d.message), d.accept()))
+    page.locator("#download-submission-btn").click()
+    page.wait_for_timeout(500)
+    assert len(said) == 1 and "No submission was made" in said[0] and "Grade it again" in said[0], said

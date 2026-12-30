@@ -1,5 +1,4 @@
 // Dashboard JavaScript
-const RESULTS_OUTPUT_SUMMARY = 'See detailed feedback for individual questions';
 
 function getSessionPartResult(partData) {
     if (!partData) {
@@ -46,6 +45,9 @@ function getRequiredAnsweredQtags(unitName, sessionState, unitItems) {
     });
 }
 
+// One question's score and feedback, for the table.  The submission's are worked
+// out on the portal, by question_result in services/submission_results.py; a test
+// holds the two together.
 function buildQuestionResult(qtag, qdata, questionData = null) {
     const partMaxPoints = getQuestionMaxPointsByPart(questionData);
     const totalQuestionPoints = getQuestionTotalPoints(questionData);
@@ -298,64 +300,25 @@ function wrapText(text, width = 80) {
     return lines.join('\n');
 }
 
-function buildResultsJson(unitName, sessionState, unitItems) {
-    const qtags = getRequiredQtags(unitItems);
+// The saved grades of a unit's questions, as the portal takes them back: what it
+// gave, with its signature.
+function gradesToSubmit(unitName, sessionState, unitItems) {
     const unitData = sessionState[unitName] || {};
-    const tests = [];
-    let totalScore = 0;
-
-    qtags.forEach(qtag => {
-        const qdata = unitData[qtag];
-        const questionResult = buildQuestionResult(qtag, qdata, unitItems[qtag]);
-
-        totalScore += Number(questionResult.score || 0);
-        tests.push({
-            name: qtag,
-            score: questionResult.score,
-            max_score: questionResult.maxScore,
-            output: questionResult.output
+    const grades = {};
+    getRequiredQtags(unitItems).forEach(qtag => {
+        Object.entries(unitData[qtag]?.parts || {}).forEach(([partLabel, part]) => {
+            grades[qtag] = grades[qtag] || {};
+            grades[qtag][partLabel] = {
+                result: getSessionPartResult(part),
+                points: part.points ?? null,
+                max_points: part.max_points ?? null,
+                feedback: part.feedback ?? '',
+                full_explanation: getSessionPartExplanation(part),
+                signed: part.signed ?? null
+            };
         });
     });
-
-    // course_id sits between output and tests, and services/gradetests.py
-    // writes it in the same place.  Key order is not cosmetic: the autograder
-    // verifies an Ed25519 signature over these exact bytes, so the two writers
-    // have to agree character for character (plans/multicourse.md, decision 8).
-    return {
-        score: totalScore,
-        output: RESULTS_OUTPUT_SUMMARY,
-        course_id: COURSE_ID,
-        tests: tests
-    };
-}
-
-function buildResultsTxt(unitName, sessionState, unitItems) {
-    const qtags = getRequiredQtags(unitItems);
-    const unitData = sessionState[unitName] || {};
-    const lines = [`Unit: ${unitName}`, ''];
-
-    qtags.forEach((qtag, index) => {
-        const qdata = unitData[qtag];
-        const questionResult = buildQuestionResult(qtag, qdata, unitItems[qtag]);
-        const selectedPart = qdata?.selected_part || questionResult.selectedPart || 'all';
-
-        lines.push(`Question ${qtag} (selected part: ${selectedPart})`);
-        lines.push(`Score: ${questionResult.score} / ${questionResult.maxScore}`);
-        lines.push('');
-        lines.push('Feedback:');
-        lines.push(questionResult.feedback || '');
-        lines.push('');
-        lines.push('Explanation:');
-        lines.push(questionResult.explanation || '');
-        lines.push('');
-        lines.push('----------------------------------------');
-
-        if (index !== qtags.length - 1) {
-            lines.push('');
-        }
-    });
-
-    return lines.join('\n');
+    return grades;
 }
 
 // Add each uploaded answer's files to the zip, as files/<qtag>/<path>, for a person
@@ -397,28 +360,22 @@ async function downloadSubmission() {
             return;
         }
 
-        const resultsJson = buildResultsJson(unitName, sessionState, data.items);
-        const resultsTxt = buildResultsTxt(unitName, sessionState, data.items);
-        const resultsJsonStr = JSON.stringify(resultsJson, null, 2);
+        // The portal checks the grades, and writes and signs the results.
+        const made = await fetch(courseUrl(`/api/submission/${encodeURIComponent(unitName)}`), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ grades: gradesToSubmit(unitName, sessionState, data.items) }),
+        });
+        const results = await made.json().catch(() => ({}));
+        if (!made.ok) {
+            alert(`No submission was made. ${results.error || made.statusText}`);
+            return;
+        }
 
         const zip = new JSZip();
-        zip.file('results.json', resultsJsonStr);
-        zip.file('results.txt', resultsTxt);
-
-        if (data.digitalsign) {
-            const signResp = await fetch(courseUrl(`/api/sign/${unitName}`), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ results_json: resultsJsonStr }),
-            });
-            if (!signResp.ok) {
-                const err = await signResp.json().catch(() => ({}));
-                alert(`Submission signing failed: ${err.error || signResp.statusText}. Please contact your instructor.`);
-                return;
-            }
-            const signData = await signResp.json();
-            zip.file('signature.txt', signData.signature);
-        }
+        zip.file('results.json', results.results_json);
+        zip.file('results.txt', results.results_txt);
+        if (results.signature) zip.file('signature.txt', results.signature);
 
         // Add solution images as separate files: images/<qtag>/<index>.<ext>
         const unitData = sessionState[unitName] || {};
