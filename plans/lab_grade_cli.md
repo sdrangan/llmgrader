@@ -1,5 +1,8 @@
 # Plan: grade a lab or a project from the terminal
 
+**To be replaced by `local_answers.md`** (2026-12-30), which covers every kind of question. Do not release this
+version.
+
 **Status: steps 1 and 2 are built (2026-12-30), in `llmgrader-lab` 0.6.0. Step 3 is not, and needs a plan of its
 own.** Sundeep agreed to decisions 1 and 2 that day. Not done yet: a blind run of the skill, a try with a real private
 repository, and a real grade from the terminal. Sundeep asked for a command that grades on the
