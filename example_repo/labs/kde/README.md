@@ -13,7 +13,8 @@ A small lab for testing and for learning the format. See `plans/lab_documents.md
 | `tests/make_results.py` | Makes each submission's `results_final/`. Run it after a change to `checks.py` |
 
 `llmgrader_publish_lab labs/kde --public <public repository> --dry-run`, run in `example_repo/`, lists what
-students would get: a `lab.py` with those parts taken out, the checks, the rubric, and the two `open` plots.
+students would get: a `lab.py` with those parts taken out, the checks, the rubric, and the two `open` plots. Students can submit a folder, a zip, or a link to a
+public GitHub repository.
 
 Do not write what is wrong with a submission inside its folder: the grader would read it.
 

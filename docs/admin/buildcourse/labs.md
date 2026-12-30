@@ -10,11 +10,10 @@ has_children: false
 ## What a lab is
 
 A **lab** is work that students do on their own computer, or on a lab machine, and not in
-the portal's answer box. They write code, run it, and save plots and results in a folder. Then they
-give the portal **one link** to the folder on GitHub, or upload it. The portal reads the files,
-and a model grades them on your rubric, like any other question. You choose
-[which ways to allow](./labformat.md#where-the-files-come-from). The example on this page uses a public
-GitHub repository.
+the portal's answer box. They write code, run it, and save plots and results in a folder of their
+**work repo**, usually with an agent. Then the portal reads the files,
+and a model grades them on your rubric, like any other question. The files come from the student's
+computer, or from GitHub: you choose [which ways to allow](./labformat.md#where-the-files-come-from).
 
 Use one when the answer is too big for a box:
 
@@ -39,7 +38,7 @@ used one yet. Try your lab with [test submissions](#testing-the-lab) first.
 
 ## How it fits together
 
-<img src="../../images/labs/lab_flow.svg" alt="On the student's computer: write code from the starting files, run llmgrader_work check, fix and repeat, then copy_results to keep a run. The student pushes it to their public GitHub repository and pastes the link into the portal. The portal reads the files, grades them on the rubric and returns feedback, and the student improves the work and pushes again" width="100%">
+<img src="../../images/labs/lab_flow.svg" alt="On the student's computer: write code from the starting files, run llmgrader_work check, fix and repeat, then copy_results to keep a run. The files are handed in, as a folder or a link to GitHub. The portal reads them, grades them on the rubric and returns feedback, and the student improves the work and has it graded again" width="100%">
 
 There are three repositories. Two are yours, and each student has one of their own.
 
@@ -55,7 +54,7 @@ mycourse-soln/                 private
     students/, tests/          practice submissions, to test the grading
 ```
 
-**2. Your public course repository** has what students start from. One command,
+**2. Your public [course repo](../students/classrepo.md)** has what students start from. One command,
 [`llmgrader_publish_lab`](#publishing-the-lab), makes it from the first:
 
 ```
@@ -67,22 +66,20 @@ mycourse/                      public
     responses.xml              the questions, for the student's tool
 ```
 
-**3. The student's own repository** is where they work, and what the portal reads:
+**3. The student's work repo** is where they work, beside their other answers:
 
 ```
-mycourse-labs/                 public here, one for each student
+mycourse-work/                 private, one for each student
   labs/kde/
-    lab.py, checks.py, ...     copied from your public repository
+    lab.py, checks.py, ...     copied from the course repo
     README.md                  the student's
-    results/                   every run writes here. Never uploaded
+    results/                   every run writes here. Never graded
     results_final/             the run they chose to submit
 ```
 
-**Better for most courses: let students keep their work private.** This example takes only a link to a
-**public** repository, so its students need one just for labs. Allow `folder` and `zip`, or
-`private-github`, and they can use the same private repository as for
-[the rest of the course](../students/): see [Where the files come from](./labformat.md#where-the-files-come-from). With an
-upload, a student needs no repository at all.
+**Allow `folder` first, as this lab does.** The files then go straight from the student's computer, so their work stays private, and nothing has to be pushed
+before a grade. A lab that takes only a link to a **public** repository makes students keep a separate one, just for labs. See
+[Where the files come from](./labformat.md#where-the-files-come-from).
 
 ## The KDE lab, step by step
 
@@ -95,8 +92,9 @@ student can finish part 1 and get feedback before starting part 2. A lab can als
 
 ### 1. The student reads the question
 
-It is on the portal like any other. Under the question, the page lists the files to submit
-and what the checks look at. The answer box takes a link.
+With an agent, they say "I want to start the density estimation lab. What do I do?" The agent copies the lab into their work repo, and tells them. By hand,
+they run `llmgrader_work start`, and read the question in `questions.html`, or on the portal. Under the question, the portal lists the files to submit
+and what the checks look at. (This picture is from when the lab took only a link to GitHub. It now takes a folder too.)
 
 <img src="../../images/labs/question.png" alt="The Points question on the portal: draw 1000 points from two Gaussian clusters. Below it, the files to submit, lab.py and results_final/scatter.png, then the three checks" width="620" style="border: 1px solid #d0d7de;">
 
@@ -116,7 +114,7 @@ use, the names of the variables that the checks look for), or make the page a
 
 ### 2. They fill in the starting file
 
-`llmgrader_work start` copies the lab into the student's repository. This is part of the
+`llmgrader_work start` copies the lab into the student's work repo. This is part of the
 `lab.py` they get:
 
 ```python
@@ -173,12 +171,12 @@ checks.that("cluster-shape", r > 0.5, f"the left cluster should be tilted. Its x
 
 Every run writes to `results/`, which Git ignores. When the student is happy with one,
 `llmgrader_work copy_results labs/kde points` copies it to `results_final/`, with a record
-of what the checks found. They commit and push, and `llmgrader_work grade labs/kde points` has it
-graded. Pasting the link into the portal does the same.
+of what the checks found. Then `llmgrader_work grade labs/kde points` has it
+graded. Choosing the folder on the portal's page does the same.
 
 ### 5. The portal grades it
 
-The portal reads the files at the student's latest commit. If one is missing, or the
+The portal gets the listed files. If one is missing, or the
 results are older than the code, it says so before anything is paid for. Otherwise the model
 grades the part on your rubric.
 
@@ -197,8 +195,7 @@ line that made it:
 
 <img src="../../images/labs/feedback.png" alt="The portal's feedback: Partial, 2 of 4. The code computes the KDE correctly, 2 of 2. The plots get 0 of 2, because every panel plots density[1], the width-0.25 density. At the bottom: your own run of the lab's checks passed 3 of 3" width="100%" style="border: 1px solid #d0d7de;">
 
-The student fixes one line, runs `check` and `copy_results` again, pushes, and presses
-**Grade** again. The link stays the same.
+The student fixes one line, runs `check` and `copy_results` again, and has it graded again.
 
 ## What the checks do, and what the grader does
 
@@ -254,6 +251,8 @@ A lab can also run [in steps](./labformat.md#a-lab-in-steps). You divide it into
 student runs `python lab_build.py --through points_check` to do the first ones. A failed check holds back only what uses its variables, and an
 edit to part 3 leaves the results of part 1 as they are. It suits a lab of several parts, or one that captures data
 from hardware. A short lab is simpler as one program.
+
+Students read [Do a Lab in Steps](../../student/labsteps.md), which follows this lab [in steps](https://github.com/sdrangan/llmgrader/tree/main/example_repo/labs/kde_steps).
 
 ## Ask the agent
 
@@ -379,11 +378,10 @@ It writes into your clone of the public repository, and commits nothing:
 
 The lab's page on the course site is yours to write, and the question can
 [link to it](#1-the-student-reads-the-question). Point students to
-[Do a Lab](../../student/lab.md), which explains the repositories and the
-submission.
+[Do a Lab](../../student/lab.md), or [Do a Lab in Steps](../../student/labsteps.md).
 
 **Students can use a small tool,** `llmgrader-lab`. `llmgrader_work start` copies the
-lab into their repository, `check` says what is missing, `grade` has the portal grade the work, and
+lab into their work repo, `check` says what is missing, `grade` has the portal grade the work, and
 `submit` makes the zip for Gradescope: see [Do a Unit by Hand](../../student/local.md).
 List `llmgrader-lab>=0.8` in your course's `requirements.txt` (`>=0.9` for a lab in steps), so that
 nobody has to install it separately. `RUBRIC.md` and the course MCP give students

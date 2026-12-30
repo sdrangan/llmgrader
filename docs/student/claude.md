@@ -8,18 +8,18 @@ has_children: false
 # Do a Unit with an Agent
 
 With an agent such as Claude Code, you do a whole unit by asking: start it, answer the questions, have them graded, and make the file for
-Gradescope. Your answers and grades are ordinary files in your repo. You can open and edit them yourself, or go on
+Gradescope. Your answers and grades are ordinary files in your work repo. You can open and edit them yourself, or go on
 [by hand](./local.md) at any time.
 
 This page uses Claude Code. Other agents that can run commands can do the same, if they read the skill in `.claude/skills/`.
 
 ## Before you start
 
-1. [Make your own private repo](./repo.md#1-make-your-own-repo).
+1. [Make your work repo](./repo.md#1-make-your-work-repo).
 2. [Get an API key](./openai.md). The agent does not grade your work: the course portal does, with your key.
-3. Open your repo in [Claude Code](https://claude.com/claude-code):
-   * **On your computer:** clone your repo, and open its folder.
-   * **In the cloud:** open [claude.ai/code](https://claude.ai/code), and choose your repo. Nothing has to be installed. See
+3. Open your work repo in [Claude Code](https://claude.com/claude-code):
+   * **On your computer:** clone your work repo, and open its folder, in VS Code or in the Claude desktop app.
+   * **In the cloud:** open [claude.ai/code](https://claude.ai/code), and choose your work repo. Nothing has to be installed. See
      [In the cloud](#in-the-cloud).
 
 ## A whole unit
@@ -30,7 +30,7 @@ This is a shortened example. Yours will read differently.
 
 > **You:** I would like to start the unit 1 problems.
 >
-> **Claude:** I installed the course tool, and got a copy of the class repo. Unit 1 is in `units/one/problems`. Two questions are required: Derivative and Chain
+> **Claude:** I installed the course tool, and got a copy of the course repo. Unit 1 is in `units/one/problems`. Two questions are required: Derivative and Chain
 > rule. Shall we start with Derivative?
 
 > **You:** Yes, show me the question.
@@ -84,7 +84,7 @@ Then [upload the file](./dashboard.md#upload-the-file) yourself.
 - **What the agent thinks is not a grade.** Only the portal's score counts, and they can differ.
 - **The next grade replaces the last one,** so say when you want to keep one.
 - **It asks before it commits or pushes** on your computer. In the cloud, it tells you once, and then saves as you go.
-- **For a lab,** say "start lab 1". See [Do a Lab](./lab.md).
+- **For a lab,** say "I want to start lab 1. What do I do?" See [Do a Lab](./lab.md).
 
 ## Your API key
 
@@ -105,7 +105,7 @@ Claude can ask you for it with a form. The form may call the field **Token**: pa
 | Before the key | Nothing: no `Bearer` |
 
 - **Use an environment of your own.** Everyone who uses the same environment can spend the key.
-- **Your work is saved to your private repo as you go.** Claude commits and pushes it, since what is not pushed is lost with the computer.
+- **Your work is saved to your work repo as you go.** Claude commits and pushes it, since what is not pushed is lost with the computer.
 - **Say yes when Claude offers to put your work on `main`.** Each cloud session works on a branch of its own, and a new session starts from `main`. If
   your work isn't there, the unit looks empty. Nothing is lost: ask Claude to look for it on your other branches.
 
@@ -117,5 +117,5 @@ Claude can ask you for it with a form. The form may call the field **Token**: pa
 | "With no key of yours" | The key is not saved, or is for the other company. In the cloud, check the header's name |
 | The tool warns that your repository is public | On GitHub: **Settings → General → Change visibility** |
 | Your answers from last time are gone, in the cloud | They are on another branch. Say: "Look for my work on my other branches" |
-| The unit is not found | Ask Claude to update its copy of the class repo |
-| Claude doesn't know what to do with "start the unit" | Your repo has no skill yet. Say: "Install `llmgrader-lab`, and run `llmgrader_work agent_setup`" |
+| The unit is not found | Ask Claude to update its copy of the course repo |
+| Claude doesn't know what to do with "start the unit" | Your work repo has no skill yet. Say: "Install `llmgrader-lab`, and run `llmgrader_work agent_setup`" |

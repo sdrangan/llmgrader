@@ -64,7 +64,7 @@ Then go to the phase:
 | A new question, or a change to a question, solution, rubric or grading notes | [question.md](question.md) |
 | A question that students answer with files, or a change to where the files may come from | [files.md](files.md) |
 | A lab: files, with starting files, checks, reference documents or parts | [lab.md](lab.md) |
-| Students to answer in their own files, or with an agent; the class's public repository; the template that students copy | [students.md](students.md) |
+| Students to answer in their own files, or with an agent; the public course repo; the template that students copy | [students.md](students.md) |
 | Guidelines for the students' agent, on how to help with a lab or unit | [guidelines.md](guidelines.md) |
 | A new unit, an image, a config change, a package build, a local preview | [package.md](package.md) |
 | A question or its solution on the course's HTML slides | [package.md](package.md#questions-on-html-slides) |

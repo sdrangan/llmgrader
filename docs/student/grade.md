@@ -15,7 +15,7 @@ You need:
 
 Your answers and grades are kept **in that one browser**. They are not on your other devices, and they are gone if you clear its data, so
 [save them to a file](#saving-and-loading-your-work) now and then. For long answers, or for a whole course,
-[your own repo](./repo.md) may suit you better.
+[a work repo](./repo.md) may suit you better.
 
 ## Selecting a Course
 

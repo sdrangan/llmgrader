@@ -25,7 +25,7 @@ not from whatever it remembers about the topic in general.
 
 {: .note }
 **This is for discussion, and gives no official grades.** Your assistant can estimate your score, with the portal's own instructions for the grader, but it can't have your answer
-graded or hand it in. For that, use [the portal, or your own repo](./index.md). Then come back here whenever you want to talk something through.
+graded or hand it in. For that, use [the portal, or your work repo](./index.md). Then come back here whenever you want to talk something through.
 
 ---
 

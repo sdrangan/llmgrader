@@ -1,14 +1,15 @@
 ---
-title: The Public Class Repo
+title: The Public Course Repo
 parent: How Students Will Work
 nav_order: 1
 has_children: false
 ---
 
-# The Public Class Repo
+# The Public Course Repo
 
 Your course is in a **private** repository, because it has the solutions. Labs, and answers in students' own files, need a second one that is **public**: students get
-their starting files from it. If your class already has a public repo, for its website or notebooks, use that.
+their starting files from it. If your class already has a public repo, for its website or notebooks, use that. Students know it as the **course repo**, and
+their own as the **work repo**.
 
 You need none if students only type answers on the portal.
 
@@ -17,9 +18,9 @@ You need none if students only type answers on the portal.
 | Repo | Whose | Visible to | What is in it |
 |---|---|---|---|
 | `mycourse-soln` | Yours | You and your TAs | Units, rubrics, solutions. You and the agent work here |
-| `mycourse` | Yours | **Everyone** | What students start from, and anything else for the class |
+| `mycourse` | Yours | **Everyone** | The **course repo**. What students start from, and anything else for the class |
 | `mycourse-work-template` | Yours | **Everyone** | [The template](../buildcourse/starter.md) that students copy, if you offer the agent |
-| `mycourse-work` | Each student's | That student | Their answers and grades |
+| `mycourse-work` | Each student's | That student | Their **work repo**, with their answers and grades |
 | `my-portal` | Yours | You | What Render runs |
 
 The names are up to you. In [Your Workspace](../gettingstarted/workspace.md), the first one is called `robotics`.

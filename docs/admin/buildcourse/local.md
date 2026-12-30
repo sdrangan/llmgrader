@@ -13,7 +13,7 @@ for typed questions, [labs](./labs.md) and projects, in any mix. What students d
 
 Nothing changes in your unit. You publish one small file, `responses.xml`, and students start from it.
 
-Before the first one, you need [a public class repo](../students/classrepo.md) and the course on your [portal](../deploy/), which has to be
+Before the first one, you need [a public course repo](../students/classrepo.md) and the course on your [portal](../deploy/), which has to be
 [newer than release 0.9.0](../students/).
 
 ## Ask the agent
@@ -38,7 +38,7 @@ the students' files name them:
 </course>
 ```
 
-Add `llmgrader-lab>=0.8` to the `requirements.txt` of your public class repo. It is the students' tool.
+Add `llmgrader-lab>=0.8` to the `requirements.txt` of your public course repo. It is the students' tool.
 
 **2. For each unit,** in your private solutions repository:
 

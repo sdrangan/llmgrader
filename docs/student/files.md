@@ -30,7 +30,7 @@ that the question needs are taken out and sent. The zip can't have a password.
 ## A link to GitHub
 
 Push your folder to a **public** repository, and paste the link to the folder. See
-[Do a Lab](./lab.md).
+[A Lab Graded from GitHub](./labgithub.md).
 
 ## A private repository on GitHub
 

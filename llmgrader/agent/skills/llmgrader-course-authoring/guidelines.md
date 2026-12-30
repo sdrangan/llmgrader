@@ -5,7 +5,7 @@ A student's agent has a skill with the general rules of tutoring. An optional
 course. The goal is a short file that makes the agent's help fit this lab. The
 manual is `docs/admin/students/guidelines.md`.
 
-It goes in the **public** class repository: in the folder of the lab or unit, beside its
+It goes in the **public** course repo: in the folder of the lab or unit, beside its
 published `responses.xml`, or at the top for the whole course. Publish the unit first
 ([lab.md](lab.md#6-stop-3-before-publishing)).
 

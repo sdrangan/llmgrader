@@ -43,10 +43,10 @@
             <li>With probability 0.4: mean \((1.5, 1)\), covariance \(\begin{bmatrix}0.2&0\\0&0.2\end{bmatrix}\)</li>
         </ul>
         <p>Keep 500 of them in <code>Xtr</code>, with one point in each row, to fit in the next part. The other 500 are for the last part. Show the points of <code>Xtr</code> in a scatter plot.</p>
-        <p>The lab's folder has a <code>lab.py</code> to start from, with a <code>TODO</code> at each part that you write. You may also write your own from scratch, with any library, if you keep the variable names in the questions: the lab's checks look for them. Submit a link to the folder in your public GitHub repository.</p>
+        <p>The lab's folder has a <code>lab.py</code> to start from, with a <code>TODO</code> at each part that you write. You may also write your own from scratch, with any library, if you keep the variable names in the questions: the lab's checks look for them.</p>
         ]]></question_text>
 
-        <submission type="github">
+        <submission sources="folder, zip, github">
             <file id="code" path="lab.py" alt="lab.ipynb">All of the code</file>
             <file id="scatter" path="results_final/scatter.png">The points</file>
         </submission>
@@ -104,7 +104,7 @@
         <p>Evaluate them on a regular grid that covers the points. Keep the grid in <code>G</code>, with one grid point in each row, and the three densities in the list <code>density</code>, in the order of the widths. The starting file uses scikit-learn's <code>KernelDensity</code>.</p>
         ]]></question_text>
 
-        <submission type="github">
+        <submission sources="folder, zip, github">
             <file id="code" path="lab.py" alt="lab.ipynb">All of the code</file>
             <file id="kde" path="results_final/kde.png">The KDE at three widths, with each width labeled</file>
         </submission>
@@ -160,7 +160,7 @@
         <p>Plot the score against the width. In the README, say in two or three sentences what goes wrong when the width is too small and too large.</p>
         ]]></question_text>
 
-        <submission type="github">
+        <submission sources="folder, zip, github">
             <file id="readme" path="README.md">How to run it, and what goes wrong at small and large widths</file>
             <file id="code" path="lab.py" alt="lab.ipynb">All of the code</file>
             <file id="width" path="results_final/width.png">Score against width</file>

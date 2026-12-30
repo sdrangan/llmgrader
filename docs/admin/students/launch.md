@@ -28,7 +28,7 @@ Use a private browser window, so that you are not signed in as the admin.
 
 Start in a new folder, and use only what you will give to students.
 
-- [ ] Get the class repo, and copy the template into a private repo of your own.
+- [ ] Get the course repo, and make a work repo from the template.
 - [ ] Start the unit, answer one question, and have it graded. With an agent, say "I would like to start the unit 1 problems".
 - [ ] Make the zip, and test it on Gradescope as above.
 - [ ] For a lab, get the starting files, and check that no solution is in them.
@@ -44,7 +44,7 @@ Start in a new folder, and use only what you will give to students.
 > 1. Read the Student Guide, and choose how you want to work: https://sdrangan.github.io/llmgrader/docs/student/
 > 2. Get an API key from OpenAI or Anthropic. You pay for your own grading, usually less than a cent for a question.
 > 3. The course is at: *(the portal's address)*
-> 4. The class repo, and the template for your own private repo: *(their addresses, if you offer them)*
+> 4. The course repo, and the template for your work repo: *(their addresses, if you offer them)*
 > 5. A grade is not a submission. Upload your file for each unit to Gradescope by the due date.
 >
 > **Using AI:** *(your rules)*

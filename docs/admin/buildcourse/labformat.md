@@ -237,7 +237,7 @@ You divide the lab into steps, and put checks between them. The student runs up 
 ```
 
 [`example_repo/labs/kde_steps`](https://github.com/sdrangan/llmgrader/tree/main/example_repo/labs/kde_steps) is the KDE lab
-in steps, to compare with `labs/kde`. Students need `llmgrader-lab` 0.9 or later, and your portal has to be newer than release 0.9.0.
+in steps, to compare with `labs/kde`. Students read [Do a Lab in Steps](../../student/labsteps.md), and need `llmgrader-lab` 0.9 or later, and your portal has to be newer than release 0.9.0.
 
 | | One program | Steps |
 |---|---|---|

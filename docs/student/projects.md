@@ -17,7 +17,7 @@ Some questions ask for a whole project, such as a plan or a program in a GitHub 
 | You work | How to answer with a link |
 |---|---|
 | On the portal | Paste it in the answer box, and press **Grade** |
-| In your repo | Put it in `<link>` in the unit's [`responses.xml`](./local.md#write-your-answers) |
+| In your work repo | Put it in `<link>` in the unit's [`responses.xml`](./local.md#write-your-answers) |
 | With an agent | Say "The link to my project is ..., grade it" |
 
 **After a push, wait about 5 minutes** before you have it graded. GitHub can give the grader older files until then.

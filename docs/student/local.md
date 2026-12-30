@@ -10,7 +10,7 @@ has_children: false
 You write your answers in files, in any editor, and run a few commands. This works for typed questions, [labs](./lab.md) and
 [projects](./projects.md). It is the same grader as on the portal's page, and it costs the same.
 
-First [set up your repository](./repo.md), once. Then, for each unit:
+First [set up your repositories](./repo.md), once. Then, for each unit:
 
 ```bash
 llmgrader_work start ../mycourse/units/one/problems     # make your folder
@@ -25,7 +25,7 @@ An [agent](./claude.md) runs the same commands, on the same files, so you can ch
 
 ## An example
 
-This is the question from [Do a Unit with an Agent](./claude.md#a-whole-unit). Run everything from the top of your own repo.
+This is the question from [Do a Unit with an Agent](./claude.md#a-whole-unit). Run everything from the top of your work repo.
 What the commands print is shortened here.
 **1. Start the unit.** `units` shows what there is:
 
@@ -83,7 +83,7 @@ The rest of this page explains each step.
 
 ## Start a unit
 
-`start` makes the same folder in your repo, with:
+`start` makes the same folder in your work repo, with:
 
 | File | What it is |
 |---|---|
@@ -92,7 +92,7 @@ The rest of this page explains each step.
 | `responses.xml` | Which file, folder or link answers each question |
 | A lab's files | Its starting files, and `RUBRIC.md` |
 
-If the course changes, run `git pull` in the class repo, and the same command again. It adds what is new, and **never overwrites your work**.
+If the course changes, run `git pull` in the course repo, and the same command again. It adds what is new, and **never overwrites your work**.
 
 ## Write your answers
 
@@ -127,7 +127,7 @@ llmgrader_work check units/one/problems
 ```
 
 It says what is answered, what is missing, and what changed since its grade. For a lab with checks, it also
-[runs them](./lab.md#3-check-your-code).
+[runs them](./lab.md#step-4-check-it).
 
 ## Have it graded
 
@@ -195,7 +195,7 @@ The command stops if you have a grade that you did not copy.
 
 ## Ask your AI agent
 
-`start` adds a skill for agents such as Claude Code. Open yours in your repo, and ask it to do any of this. See
+`start` adds a skill for agents such as Claude Code. Open yours in your work repo, and ask it to do any of this. See
 [Do a Unit with an Agent](./claude.md).
 
 ## If something goes wrong
@@ -203,8 +203,8 @@ The command stops if you have a grade that you did not copy.
 | What you see | What to do |
 |---|---|
 | `llmgrader_work` is not recognized, or not found | Run `python -m llmgrader_lab` in its place |
-| `has no responses.xml` | Name the unit's own folder, and run `git pull` in the course repository. Your course may not support this for that unit |
-| `This is the course repository` | Go to your own folder, and run the command again |
+| `has no responses.xml` | Name the unit's own folder, and run `git pull` in the course repo. Your course may not support this for that unit |
+| `This is the course repository` | Go to your work repo, and run the command again |
 | `this is not valid XML` | Look at the line that it names in `responses.xml` |
 | `OPENAI_API_KEY is not set` | Run `llmgrader_work set_key`. If you did set the variable, open a new terminal, or restart VS Code |
 | `set_key` opens no window | Open a terminal, and run the command that it prints |
