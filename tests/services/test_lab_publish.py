@@ -427,7 +427,7 @@ def test_only_publishing_and_run_checks_run_code(checked, public, capsys, monkey
     """--dry-run and --check are commands that an agent may run without asking."""
     from llmgrader.services import lab_publish
     ran = []
-    monkeypatch.setattr(lab_publish, "_run_checks", lambda *args: ran.append(args) or {})
+    monkeypatch.setattr(lab_publish, "_run_checks", lambda *args: ran.append(args) or ({}, None))
     monkeypatch.chdir(checked.parents[1])
     args = ["labs/a", "--public", str(public)]
     assert main([*args, "--dry-run", "--python", "x"]) == 0 and main([*args, "--check"]) == 1 and not ran

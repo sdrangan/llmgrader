@@ -248,6 +248,13 @@ The grader sees which checks passed, as evidence. In the rubric, you say which f
 
 [Lab Format](./labformat.md#checks-that-run-the-students-code) shows how to write them.
 
+## A longer lab: run it in steps
+
+A lab can also run [in steps](./labformat.md#a-lab-in-steps). You divide it into small methods with checks between them, and a
+student runs `python lab_build.py --through points_check` to do the first ones. A failed check holds back only what uses its variables, and an
+edit to part 3 leaves the results of part 1 as they are. It suits a lab of several parts, or one that captures data
+from hardware. A short lab is simpler as one program.
+
 ## Ask the agent
 
 > Make a lab from labs/filter: students smooth a noisy step with a moving
@@ -259,6 +266,9 @@ The grader sees which checks passed, as evidence. In the rubric, you say which f
 
 > Split the KDE lab into three parts, and write checks that tell students early
 > when their points or their kernel are wrong.
+
+> Turn labs/filter into a lab in steps, with a check after each method that students
+> write.
 
 > Let students upload the KDE lab as a folder or a zip, as well as from GitHub.
 
@@ -375,7 +385,7 @@ submission.
 **Students can use a small tool,** `llmgrader-lab`. `llmgrader_work start` copies the
 lab into their repository, `check` says what is missing, `grade` has the portal grade the work, and
 `submit` makes the zip for Gradescope: see [Do a Unit by Hand](../../student/local.md).
-List `llmgrader-lab>=0.8` in your course's `requirements.txt`, so that
+List `llmgrader-lab>=0.8` in your course's `requirements.txt` (`>=0.9` for a lab in steps), so that
 nobody has to install it separately. `RUBRIC.md` and the course MCP give students
 these commands with the lab's own folder in them.
 

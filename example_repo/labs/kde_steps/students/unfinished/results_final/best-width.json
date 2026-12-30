@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "lab": "kde_steps",
+  "part": "best-width",
+  "checks": "sha256:a7024d8511ced4015195e521b3a9590d52048236a7e8986926b45652e07bc78f",
+  "files": {
+    "density.py": "sha256:55ec4f78317407685811dfa673f73e71acf1da5fb734ee37c777f00e777fb1e5",
+    "width.py": "sha256:66f95b0ab808de8d2a62be1cadfc9cde7b6488f4232906c7a582fb6d9360281f"
+  },
+  "results": [
+    {
+      "id": "one-score-per-width",
+      "passed": false,
+      "note": "not reached. width_check: uses loglike, which is not set yet"
+    },
+    {
+      "id": "best-has-top-score",
+      "passed": false,
+      "note": "not reached. width_check: uses loglike, which is not set yet"
+    },
+    {
+      "id": "best-is-inside",
+      "passed": false,
+      "note": "not reached. width_check: uses loglike, which is not set yet"
+    },
+    {
+      "id": "score-per-point",
+      "passed": false,
+      "note": "not reached. width_check: uses loglike, which is not set yet"
+    }
+  ],
+  "notes": [
+    "score: set self.loglike, self.hbest",
+    "width_check: uses loglike, which is not set yet",
+    "plot_width: uses loglike, which is not set yet"
+  ],
+  "uses": {
+    "best-has-top-score": [
+      "density.py",
+      "width.py"
+    ],
+    "best-is-inside": [
+      "density.py",
+      "width.py"
+    ],
+    "one-score-per-width": [
+      "density.py",
+      "width.py"
+    ],
+    "score-per-point": [
+      "density.py",
+      "width.py"
+    ]
+  }
+}

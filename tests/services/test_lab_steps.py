@@ -219,6 +219,9 @@ def test_what_the_students_tool_gets(client, work, course):  # noqa: F811
     checks = client.get("/c/alpha/unit/Lab").get_json()["items"]["Lab one"]["checks"]
     assert checks["steps"] == "lab_build.py" and "function" not in checks
     assert checks["hash"] == parts.checks_hash(work, parts_of(course).parts[0])
+    said = tool(client, "get_question", unit="Lab", qtag="Lab one")[0]["submission"]
+    assert "--through STEP" in said["how_to_use_steps"] and said["commands"]["steps"] == "python lab_build.py"
+    assert "0.9" in said["commands"]["install"]
     assert "The lab runs in steps." in json.dumps(tool(client, "get_grading_prompt", unit="Lab", qtag="Lab one")[0])
 
 

@@ -377,3 +377,15 @@ show that a lab without steps still works. Nothing from a course's private repos
 - **Work with a failed check can still be graded,** as with the three commands. Checks that could not run stop it before a payment.
 - To choose a model, or to grade unchanged work again, use `llmgrader_work grade`.
 - A step may raise `StepFailed("...")` to say why it did not work, without a file and line of code. A capture step can use it.
+
+**Step 5 is built:** publishing, the example, the guide and the skills. `llmgrader-lab` has the version 0.9.0, which goes to PyPI when this is
+on `main`. What it settled:
+
+- **Publishing runs the whole lab once on the solution, and once on the starting files,** and not once for each question.
+- **It names only the steps to fix,** and not those that wait for them. A step with `needs` that sets a variable is one of these.
+- It also stops if the build file cannot start with the starting files, or if a grade step names a question or part that the lab does not have.
+- **All steps run on the solution, a capture included.** So publishing a lab with hardware needs the hardware. If that is a burden, let the
+  author's own capture stand in for the step.
+- `RUBRIC.md` and `get_question` give the command for the steps, and ask for `llmgrader-lab>=0.9`.
+- **The checks of the example passed the solution with 100 seeds.** Its test cases have not been graded by a model, and no blind run of the skills
+  was made. Both cost money.

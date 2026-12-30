@@ -23,6 +23,9 @@ class Run:
     ran: list[tuple[str, float]] = field(default_factory=list)
     printed: str = ""                       # the end of the code's output, if it stopped
     problem: str = ""                       # why nothing was saved
+    steps: dict[str, tuple[str, str]] = field(default_factory=dict)     # of a lab in steps: the state, and why
+    grades: list[list] = field(default_factory=list)                    # its grade steps: name, question, part
+    stopped: str = ""                       # why it did not get to its last step
 
 
 def on_disk(folder: Path, paths: tuple[str, ...]) -> str | None:
@@ -188,9 +191,12 @@ def run_steps(folder: Path, lab: Lab, python: str = sys.executable) -> dict[str,
     if base.problem:
         return dict.fromkeys((p.id for p in asked), base)
     ran = {x["step"]: x for x in lines if "step" in x and "check" not in x}
+    base.steps = {name: (x["state"], clean(x["why"], folder)) for name, x in ran.items()}
+    base.grades = next((x["grades"] for x in lines if "grades" in x), [])
     if end is None:
         now = next((s for x in lines for s in x.get("order", ()) if s not in ran), None)
         stopped += f", in the step {now}" if now else ""
+    base.stopped = clean(stopped or "", folder)
     made = {f"{FINAL}/{f}": x for x in ran.values() for f in x["files"]}
     sources = next((x["sources"] for x in reversed(lines) if "sources" in x and "step" not in x), [])
     sources = [s for s in sources if (folder / s).is_file()]

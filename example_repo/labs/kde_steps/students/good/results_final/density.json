@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "lab": "kde_steps",
+  "part": "density",
+  "checks": "sha256:a7024d8511ced4015195e521b3a9590d52048236a7e8986926b45652e07bc78f",
+  "files": {
+    "density.py": "sha256:68181bf7e2ce852a94711efab2c53a1d45f146928d509555d15c63426d3c7602",
+    "points.py": "sha256:aeea98ea9864e3de81577980ff75107ec3290d27b2ad1b173ef1d5713b787771",
+    "results_final/kde.png": "sha256:a735148bc6cfc5b16dbb5e83679b896867f53905198c1ca15e368ac62dfba996"
+  },
+  "results": [
+    {
+      "id": "one-per-width",
+      "passed": true
+    },
+    {
+      "id": "sums-to-one",
+      "passed": true,
+      "note": "each density adds up to about 1"
+    },
+    {
+      "id": "width-is-std",
+      "passed": true
+    }
+  ],
+  "uses": {
+    "one-per-width": [
+      "density.py",
+      "points.py"
+    ],
+    "results_final/kde.png": [
+      "density.py",
+      "points.py"
+    ],
+    "sums-to-one": [
+      "density.py",
+      "points.py"
+    ],
+    "width-is-std": [
+      "density.py",
+      "points.py"
+    ]
+  }
+}

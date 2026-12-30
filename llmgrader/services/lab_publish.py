@@ -23,7 +23,9 @@ labkit's, from the hwdesign course:
 4. no line taken out of a skeleton may be in any published file;
 5. the public repository is not the private one, or inside it;
 6. a lab's own checks (plans/lab_checks.md) all pass on the solution, and some
-   check of every part fails on the students' starting files.
+   check of every part fails on the students' starting files;
+7. a lab in steps (plans/lab_steps.md) runs to its end on both, and every step
+   works on the solution.
 """
 
 from __future__ import annotations
@@ -260,6 +262,9 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts:
              f"`{commands['start']}` copies this folder into yours. Copying it by hand is fine too."
              + ("" if uploads else f" Yours has to be in a **{repository} GitHub repository of your own**."),
              "Do the work there. These files must be at these paths, capitals included:"]
+    if "steps" in commands:
+        steps.append(f"In the lab's folder, `{commands['steps']}` runs the lab in steps, and says how each one went. Add `--list` to "
+                     "see the steps, or `--through STEP` to stop after one.")
     if parts:
         steps += [f"Your code writes its files to `{lab_rules.RESULTS}/`. `{commands['check']}` runs the lab's checks on "
                   "your code, and says what to fix.",
@@ -295,7 +300,9 @@ def _how_to(portal_url: str, files: list[dict], commands: dict[str, str], parts:
     elif labels:
         out += [f"**You can check one part at a time.** Add `{lab_documents.part_option(labels[0])}` to a command. The parts "
                 f"are {', '.join(labels)}. Have all of them graded together at the end.", ""]
-    return "\n".join([*out, "A notebook is graded without its saved outputs, so save its plots as the files listed."])
+    if "steps" not in commands:         # a lab in steps takes no notebook
+        out.append("A notebook is graded without its saved outputs, so save its plots as the files listed.")
+    return "\n".join(out).rstrip()
 
 
 def _document_note(d: Document, public_paths: dict[str, list[str]], repo: str) -> str:
@@ -392,12 +399,17 @@ def _check_no_leak(texts: dict[str, str], skeletons: list[lab_skeleton.Skeleton]
                     "<allow_shared>...</allow_shared>.")
 
 
-def _run_checks(lab_parts: list[dict], files: dict[str, bytes], python: str) -> dict[str, tuple[list[str], set[str], int]]:
-    """Run a lab's checks as a student would. ``{part: (what is wrong, the checks that passed, how many there are)}``."""
+def _run_checks(lab_parts: list[dict], files: dict[str, bytes], python: str):
+    """Run a lab's checks as a student would. Returns ``{part: (what is wrong, the checks that passed, how many there
+    are)}``, and of a lab in steps the tool's `Run`."""
+    needs = next((lab_documents.STEPS_TOOL for p in lab_parts if p.get("checks", {}).get("steps")), None)
     try:
         from llmgrader_lab import parts as tool, rules
+        if needs:
+            from llmgrader_lab import steps  # noqa: F401
     except ImportError as exc:
-        raise PublishError(f"This lab has checks, and running them needs the student's tool: pip install \"{TOOL}\"") from exc
+        raise PublishError("This lab has checks, and running them needs the student's tool: "
+                           f"pip install \"{needs or TOOL}\"") from exc
     found = {}
     # On Windows, a file that the code left open cannot be deleted at once.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -406,29 +418,57 @@ def _run_checks(lab_parts: list[dict], files: dict[str, bytes], python: str) -> 
             (folder / path).parent.mkdir(parents=True, exist_ok=True)
             (folder / path).write_bytes(data)
         lab = rules.Lab("lab", rules.read_parts(lab_parts))
+        once = tool.run_steps(folder, lab, python) if needs else {}     # one run is of every question
+        run = None
         for part in filter(lambda p: p.checks, lab.parts):
-            run = tool.run(folder, lab, part, python)
+            run = once.get(part.id) or tool.run(folder, lab, part, python)
             if run.problem:
                 raise PublishError(f"The checks of '{part.title}' cannot be run. {run.problem}.")
             wrong = [f"{r.id}: {r.note or 'failed'}" for r in run.results.results if not r.passed]
-            if not run.ran:         # the code stopped, and the notes say where
+            if not run.ran and not needs:       # the code stopped, and the notes say where
                 wrong += run.results.notes
             wrong += [f"{rules.working_path(f.path)}: the code did not make it" for f in part.result_files
                       if not any((folder / rules.working_path(p)).is_file() for p in f.paths)]
             found[part.title] = wrong, {r.id for r in run.results.results if r.passed}, len(run.results.results)
-    return found
+    return found, run if needs else None
 
 
-def _check_the_checks(lab_parts: list[dict], given: dict[str, bytes], solution: dict[str, bytes], python: str) -> list[str]:
+def _wrong_steps(run) -> list[str]:
+    """The steps that do not work, and why. A failed check is not repeated here, and neither is what waits for another."""
+    bad = {name: (state, why) for name, (state, why) in run.steps.items() if state not in ("ok", "saved", "skip")}
+    first = {name: x for name, x in bad.items() if x[0] != "wait"} or bad
+    return [f"the step '{name}': {why}" for name, (_, why) in first.items() if why]
+
+
+def _check_grade_steps(run, questions: list[ET.Element]) -> None:
+    """A wrong name in the build file would be found by a student, on the last evening."""
+    parts = {slugify(q.get("qtag") or ""): {(p.findtext("part_label") or p.get("id") or "all").strip().lower()
+                                            for p in q.findall("parts/part")} for q in questions}
+    for name, question, part in run.grades:
+        if question is not None and slugify(question) not in parts:
+            raise PublishError(f"The grade step '{name}' is for the question '{question}', which this lab does not have. It has: "
+                               f"{', '.join(q.get('qtag') or '' for q in questions)}.")
+        if part is not None and (len(labels := parts[slugify(question)]) < 2 or part.lower() not in labels):
+            raise PublishError(f"The grade step '{name}' is for part {part} of '{question}', which has no such part.")
+
+
+def _check_the_checks(lab_parts: list[dict], questions: list[ET.Element], given: dict[str, bytes],
+                      solution: dict[str, bytes], python: str) -> list[str]:
     """A check that fails a right answer costs every student an evening, and one that
     passes on an empty file says nothing."""
-    right = _run_checks(lab_parts, {**given, **solution}, python)
+    right, steps = _run_checks(lab_parts, {**given, **solution}, python)
     wrong = [f"{part}: {w}" for part, (problems, *_) in right.items() for w in problems]
+    if steps:
+        _check_grade_steps(steps, questions)
+        wrong = [*_wrong_steps(steps), *([steps.stopped] if steps.stopped else []), *wrong]
     if wrong:
         hint = (f"\nThey ran with {python}. Choose another Python with --python."
                 if any("No module named" in w or "is not installed" in w for w in wrong) else "")
-        raise PublishError("The lab's checks do not pass on your own solution:\n  " + "\n  ".join(wrong) + hint)
-    start = _run_checks(lab_parts, given, python)
+        raise PublishError(f"The lab's {'steps and ' if steps else ''}checks do not pass on your own solution:\n  " + "\n  ".join(wrong) + hint)
+    start, begun = _run_checks(lab_parts, given, python)
+    if begun and begun.stopped:         # so a student could not get to the later steps
+        raise PublishError("The lab does not run to its end on the files that students start from: "
+                           f"{begun.stopped}.")
     empty = []
     for part in filter(lambda p: p["title"] in start, lab_parts):
         items, passed = part["checks"]["items"], start[part["title"]][1]
@@ -440,7 +480,8 @@ def _check_the_checks(lab_parts: list[dict], given: dict[str, bytes], solution: 
     if empty:
         raise PublishError(f"Every check of '{empty[0]}' passes on the files that students start from, before they write "
                            "anything. Add a check that fails until the part is done.")
-    return [f"{part}: all {len(passed)} check(s) pass on the solution, and {len(start[part][1])} on the starting files"
+    ran = [f"all {len(steps.steps) - len(steps.grades)} steps work on the solution"] if steps else []
+    return ran + [f"{part}: all {len(passed)} check(s) pass on the solution, and {len(start[part][1])} on the starting files"
             for part, (_, passed, _) in right.items()]
 
 
@@ -589,11 +630,13 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
         except (DocumentError, lab_rules.RuleError) as exc:
             raise PublishError(str(exc)) from exc
         rubric = _rubric(title, questions, documents, public_paths, open_texts, course.question, repo,
-                         lab_documents.student_commands(folder, repo or public.name, results=bool(parts)), parts,
+                         lab_documents.student_commands(folder, repo or public.name, results=bool(parts),
+                                                        steps=next((c["steps"] for p in parts if (c := p.get("checks", {})).get("steps")), "")), parts,
                          lab_sources)
         for src in sorted({f for q in questions if (c := lab_documents.read_checks(q)) for f in lab_documents.checks_files(c)}):
             text = (unit.parent / src).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
-            add(f"{folder}/{src}", text.encode("utf-8"), "the lab's checks, as they are")
+            build = any(src == (lab_documents.read_checks(q) or {}).get("steps") for q in questions)
+            add(f"{folder}/{src}", text.encode("utf-8"), f"the lab's {'steps' if build else 'checks'}, as they are")
             texts[f"{folder}/{src}"] = text
         add(f"{folder}/{RUBRIC_FILE}", rubric.encode("utf-8"), "the question and the points" if len(hidden) == len(questions)
             else "the question, the rubric and the points")
@@ -608,7 +651,7 @@ def make_plan(lab: Path, public: Path, *, repo: str = "", run_checks: bool = Tru
     if run_checks and any("checks" in p for p in parts):
         given = {path.removeprefix(folder + "/"): data for path, (data, _) in outputs.items()
                  if path.startswith(folder + "/")}
-        plan.checked = _check_the_checks(parts, given, _solution_files(root, documents, sources), python)
+        plan.checked = _check_the_checks(parts, questions, given, _solution_files(root, documents, sources), python)
 
     for path, (data, what) in sorted(outputs.items()):
         target = public / path

@@ -47,6 +47,9 @@ CHECKS_DIR = "_checks"
 RUBRIC_FILE = "RUBRIC.md"
 PUBLISH_OWN = (lab_rules.RESPONSES, RUBRIC_FILE)
 
+#: The student's tool, from the version that can run a lab in steps (plans/lab_steps.md).
+STEPS_TOOL = "llmgrader-lab>=0.9"
+
 #: The longest side of an image sent to a model, and its largest size.
 MAX_IMAGE_SIDE = 2000
 MAX_IMAGE_BYTES = 3_500_000
@@ -694,20 +697,22 @@ def published_folder(unit_source: str, others: Iterable[str]) -> str:
     return "/".join(mine if shared or len(mine) < 2 else mine[:-1])
 
 
-def student_commands(folder: str, repo: str = "", part: str | None = None, results: bool = False) -> dict[str, str]:
+def student_commands(folder: str, repo: str = "", part: str | None = None, results: bool = False,
+                     steps: str = "") -> dict[str, str]:
     """The commands of the student's tool for a lab, run in the student's own folder,
     with the course's repository (its GitHub address) beside it.
 
     With *results*, the lab has checks to run or results to copy, and *part* is
-    the question that the commands are for."""
+    the question that the commands are for. *steps* is the build file of a lab in steps."""
     course = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git") or "COURSE_REPOSITORY"
 
     def quoted(path: str) -> str:
         return f'"{path}"' if " " in path else path
 
     where = quoted(folder) + (f" {part}" if part else "")
-    return {"install": "pip install llmgrader-lab",
+    return {"install": f'pip install "{STEPS_TOOL}"' if steps else "pip install llmgrader-lab",
             "start": f"llmgrader_work start {quoted(f'../{course}/{folder}')}",
+            **({"steps": f"python {quoted(steps)}"} if steps else {}),
             "check": f"llmgrader_work check {where}",
             **({"copy_results": f"llmgrader_work copy_results {where}"} if results else {}),
             "grade": f"llmgrader_work grade {where}",

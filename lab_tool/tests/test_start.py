@@ -163,7 +163,7 @@ def test_the_skill_is_kept_up_to_date(loose, capsys):
 
 
 def test_the_skill_names_only_what_exists(capsys):
-    from llmgrader_lab import answers, keys, responses
+    from llmgrader_lab import answers, keys, responses, steps
     from llmgrader_lab.start import GUIDELINES
     text = skill.shipped()
     has = ""
@@ -172,6 +172,11 @@ def test_the_skill_names_only_what_exists(capsys):
             main([command, "--help"])
         assert e.value.code == 0
         has += capsys.readouterr().out
+    lab = steps.Lab()               # python lab_build.py
+    lab.add(steps.GradeStep("grade_it"))
+    with pytest.raises(SystemExit):
+        lab.main(["--help"])
+    has += capsys.readouterr().out
     ours = re.sub(r"`(git|gh) [^`]*`|python -m pip[^`]*", "", text)
     for option in set(re.findall(r"--[a-z][a-z_-]+", ours)) - {"--version"}:
         assert option in has, option

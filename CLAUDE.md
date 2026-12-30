@@ -67,7 +67,7 @@ llmgrader_validate units/unit02_fsm/prob/fsm.xml
 # Publish a unit: responses.xml for students' own files, and a lab's starting files, rubric and open images (free; run in the solutions repo)
 llmgrader_publish_lab labs/kde --dry-run     # or --check; --public ../course without an MCP config
 llmgrader_publish_lab labs/kde --run-checks  # try the lab's own checks: runs the solution (--python for its environment)
-python example_repo/labs/kde/tests/make_results.py    # after a change to that lab's checks.py or submissions
+python example_repo/labs/kde/tests/make_results.py    # after a change to that lab's checks.py or submissions; labs/kde_steps has its own
 
 # Write the starter repository that students copy, into your clone of it (free; run in the solutions repo)
 llmgrader_publish_starter ../mycourse-work-template --dry-run     # or --check
@@ -720,7 +720,7 @@ its one question: then `part=` on `<file>` and `<check>` holds labels. A run and
 (tool) say what one part needs, and must agree. The build
 copies `checks.py` to `unit_documents/<unit>/_checks/`, to compare its hash.
 
-**A lab in steps** (`plans/lab_steps.md`, steps 1 to 4 of 5 built) is `lab_tool/src/llmgrader_lab/steps.py`. A step is a method of the
+**A lab in steps** (`plans/lab_steps.md`, built) is `lab_tool/src/llmgrader_lab/steps.py`. A step is a method of the
 student's ordinary class. `Lab` swaps each object's class for a watching subclass while a step runs, which is how it knows
 what the step read and set, and what a failed check holds back. Never cache a variable between runs: only a step with
 `needs` is skipped, by the dates of its files. It imports the standard library only; NumPy only if the lab already did.
@@ -729,6 +729,8 @@ record from one run. `uses` in a record says which files each check and plot cam
 result with no entry may depend on anything. A lab without steps must keep giving the same bytes.
 A `GradeStep` costs money, so it runs only for `--grade <step>`, which names one and runs nothing else; `check` must always skip it. It
 imports `grade.py` when it runs and never sooner, since the runner loads `steps.py` in a Python that may lack the tool.
+`lab_publish` runs it once on the solution, where every step has to work, and once on the starting files; `Run.steps` and `Run.grades` are for that
+and never in the record. `example_repo/labs/kde_steps` is the example.
 In the XML, `steps=` takes the place of `function=`. The version of the checks is a hash of both of the author's files (`rules.checks_hash`), so
 use `lab_documents.checks_files`, never `checks["src"]` alone. The validator parses the build file and never runs it.
 

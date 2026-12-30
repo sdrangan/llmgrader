@@ -229,7 +229,8 @@ def run_steps(spec: dict, steps, folder: str, send, tail: Tail) -> None:
         raise LabError(f"{spec['steps']} does not end with lab.main()")
     (lab, params), steps.hosted = steps.hosted[0], None
     sources |= {n for s in lab.steps for n in s.needs or () if os.path.isfile(n)} | set(local_modules(folder, spec["src"]))
-    send(sources=students(sources), order=[s.name for s in lab.steps])
+    send(sources=students(sources), order=[s.name for s in lab.steps],
+         grades=[[s.name, s.question, s.part] for s in lab.steps if isinstance(s, steps.GradeStep)])
 
     by_name, done, found = {s.name: s for s in lab.steps}, set(), {}
 
@@ -248,7 +249,7 @@ def run_steps(spec: dict, steps, folder: str, send, tail: Tail) -> None:
             notes.append(f"{outcome.name}: {outcome.why}")
         found[outcome.name] = outcome
         send(step=outcome.name, uses=outcome.uses, files=by_name[outcome.name].files,
-             sources=students(outcome.sources), notes=notes)
+             sources=students(outcome.sources), notes=notes, state=outcome.state, why=outcome.why)
 
     began = time.monotonic()
     try:

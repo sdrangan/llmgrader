@@ -6,11 +6,13 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
-- **Labs in steps, the first four parts** (`plans/lab_steps.md`). `llmgrader_lab.steps` runs a lab one method at a time, with
-  the checks after each step. A unit asks for it with `<checks src="checks.py" steps="lab_build.py">`, and the tool, the
-  validator and the portal can use it. Results go out of date only for the questions and parts that an edit can change.
-  A `GradeStep` has the portal grade a question or a part, only with `python lab_build.py --grade <step>`, and asks before it is paid.
-  Students need `llmgrader-lab` 0.9.0, which is not released yet, so don't convert a lab.
+- **Labs in steps** (`llmgrader-lab` 0.9.0). Your build file lists small steps, with checks between them, and a student runs up to any
+  of them with `python lab_build.py --through STEP`. A unit asks for it with `<checks src="checks.py" steps="lab_build.py">`. A
+  failed check holds back only what uses its variables, and an edit puts out of date only the questions and parts that it can change. A
+  `GradeStep` has the portal grade a question or a part, only with `--grade STEP`, and asks before it is paid. `llmgrader_publish_lab`
+  runs every step on your solution. See "A lab in steps" in the Lab Format page, and `example_repo/labs/kde_steps`. Labs without
+  steps work as before. To use it, the portal needs this version, and students need `llmgrader-lab>=0.9`. Run `llmgrader_agent_setup`
+  to get the authoring skill that knows it.
 - **Fixed in the student's tool:** `grade --part` on uploaded files left out code that only another part lists, even if the checks ran
   on it. The portal then called the results out of date.
 - **`agent_guidelines.md`,** an optional file in the public class repository, says how the students' agent should help with a lab, a unit or the whole

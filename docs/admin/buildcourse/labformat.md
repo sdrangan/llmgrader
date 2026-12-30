@@ -220,6 +220,135 @@ told so, and believes the code when the two disagree. Point to a check with
 
 `llmgrader_validate` warns about a condition that points to a check and to no file.
 
+## A lab in steps
+
+A long lab is easier to do **one small step at a time**: make the points, check them, plot them, go on.
+You divide the lab into steps, and put checks between them. The student runs up to any step:
+
+```
+> python lab_build.py --through plot_points
+
+[ok]    draw: no error
+[FIX]   points_check
+    [ok]  n-points: 500 points in each half
+    [ok]  cluster-sizes: 58% of the points are in the left cluster
+    [FIX] cluster-shape: the left cluster should be tilted. Its x and y have a correlation of -0.03, and about 0.7 is expected
+[wait]  plot_points: uses Xtr, so fix points_check first
+```
+
+[`example_repo/labs/kde_steps`](https://github.com/sdrangan/llmgrader/tree/main/example_repo/labs/kde_steps) is the KDE lab
+in steps, to compare with `labs/kde`. Students need `llmgrader-lab` 0.9 or later, and your portal has to be newer than release 0.9.0.
+
+| | One program | Steps |
+|---|---|---|
+| Good for | A short lab, a notebook, a program that students design themselves | A lab of several parts, a slow or a hardware step, students who need help early |
+| Students write | A script | Methods of classes, in `.py` files that you name |
+| An edit to part 3 | puts the results of every question out of date | leaves those of parts 1 and 2 current |
+
+### What students write
+
+An ordinary class for each part. Its variables are in `self`, and a method takes no arguments:
+
+```python
+class Points:
+    def __init__(self, seed=1):
+        self.seed = seed
+
+    def draw(self):
+        """Draw the points, and split them into halves"""
+        # TODO:  Set self.Xtr and self.Xts
+        self.Xtr = ...
+        self.Xts = ...
+
+    def plot(self):
+        """Plot the training points"""
+        # TODO:  Create a scatter plot of self.Xtr, and return the figure
+```
+
+- **The docstring is what `--list` shows,** and it is also the body that Python needs when the rest is taken out.
+- **`self.Xtr = ...`, with the three dots as they are,** names what the student has to set. Until then the step says `[TODO] draw: set
+  self.Xtr`. Write it as a [stub](#marking-a-solution).
+- A constructor only stores what it is given. All of the objects are made before the first step, so an error in one stops the whole lab.
+- Their files import nothing from `llmgrader-lab`, so they also work in a notebook.
+
+### The build file
+
+`lab_build.py` is yours. It makes the objects, lists the steps in order, and ends with `lab.main()`:
+
+```python
+from llmgrader_lab.steps import FunctionStep, GradeStep, Lab
+
+from checks import KdeChecks
+from density import Density
+from points import Points
+
+points = Points()
+density = Density(points)       # it uses points.Xtr
+checks = KdeChecks(points, density)
+
+lab = Lab()
+lab.add(FunctionStep("draw", points.draw))
+lab.add(FunctionStep("points_check", checks.points_check))
+lab.add(FunctionStep("plot_points", points.plot, files=["scatter.png"]))
+lab.add(GradeStep("grade_points", question="Points"))
+lab.add(FunctionStep("fit", density.fit))
+lab.add(FunctionStep("density_check", checks.density_check))
+
+if __name__ == "__main__":
+    lab.main()
+```
+
+- **You don't say what a step uses or sets.** The tool watches the variables while a step runs. So it knows what a failed check
+  holds back, and which results an edit puts out of date.
+- `files` are what the step makes in `results/`. A figure that a method returns is saved as its one file.
+- **`GradeStep` has the portal grade** one question, one part (`part="1"`) or, without `question`, the whole lab. It runs only with
+  `python lab_build.py --grade grade_points`, and asks before the paid grade.
+- **A slow step can be skipped when nothing changed.** Say which files it needs and makes:
+
+  ```python
+  lab.add(FunctionStep("capture", radio.capture, needs=["radio.json"], files=["capture.npz"]))
+  lab.add(FunctionStep("read_capture", radio.read_capture))
+  ```
+
+  It runs again only if a file that it needs, or its own code, is newer than what it made. It gets and gives results in files only, so
+  the next step reads the file into `self`. Put it in a file of its own, or an edit to another method runs it again.
+- A step can raise `StepFailed("the radio is not plugged in")`, from `llmgrader_lab.steps`, to say what is wrong without a line of code.
+
+### The checks
+
+They are methods too, in `checks.py`, and each returns a `Checks`:
+
+```python
+from llmgrader_lab.steps import Checks
+
+class KdeChecks:
+    def __init__(self, points, density):
+        self.points, self.density = points, density
+
+    def points_check(self):
+        c = Checks()
+        X = np.asarray(self.points.Xtr)
+        if not c.that("n-points", X.shape == (500, 2), f"Xtr has shape {X.shape}, not (500, 2)", ok="500 points"):
+            return c
+        ...
+        return c
+```
+
+`that`, `fraction`, `attempt` and `note` are those of the table above. `ok=` is an optional text for when it passes. Import none of the
+student's files in `checks.py`.
+
+In the XML, `steps` takes the place of `function`, and every question of the lab names the same two files:
+
+```xml
+<checks src="checks.py" steps="lab_build.py">
+  <check id="n-points">Xtr has 500 points</check>
+</checks>
+```
+
+- **An id is used once in the whole lab.** One run fills in the results of every question.
+- Ask for `.py` files. A notebook can't be the `alt` of one.
+- `check`, `copy_results` and the portal work as in any other lab. `check` goes on after a failed check, and never grades.
+
 ## Reference documents
 
 `<documents>` goes at the top of the unit, before its questions. It lists the
@@ -471,6 +600,9 @@ than guess. It stops when:
 - **a check fails on your own solution**, or your solution does not make a file that
   students must submit. The checks run before anything is written, in a copy of the
   students' folder with your solution in it;
+- **a step does not work on your own solution,** in a [lab in steps](#a-lab-in-steps), or the build file cannot start with the
+  students' files, or a grade step names a question or part that the lab doesn't have. All of your steps run, so connect the
+  hardware that one needs;
 - **every check of a part passes on the students' starting files.** Such checks prove
   nothing. This holds for each part of a question that has several;
 - a marker is left in a file that would be published;
@@ -478,6 +610,6 @@ than guess. It stops when:
   nothing away, such as `plt.close(fig)`, allow it with
   `<allow_shared>plt.close(fig)</allow_shared>` after the `<ignore>` lines.
 
-Running the checks needs the student's tool, `llmgrader-lab` 0.6 or later, and the
+Running the checks needs the student's tool, `llmgrader-lab` 0.7 or later (0.9 for a lab in steps), and the
 lab's own packages. If those are in another environment, name its Python with
 `--python`. `--dry-run` and `--check` run none of your code, and so skip the checks.

@@ -131,6 +131,43 @@ gives the points.** So:
 - **A failed check takes no points by itself.** You can submit a run with failed checks, for
   partial credit or for the feedback.
 
+### A lab in steps
+
+Some labs have a `lab_build.py`. It runs your code one step at a time, and you don't change it. You write the methods that
+the starting files list. In the lab's folder:
+
+```bash
+python lab_build.py --list
+python lab_build.py --through points_check
+```
+
+The first lists the steps. The second runs them in order and stops after `points_check`, so you can do a lab bit by bit:
+
+```
+[ok]    draw: no error
+[FIX]   points_check
+    [ok]  n-points: 500 points in each half
+    [FIX] cluster-shape: the left cluster should be tilted. ...
+```
+
+| Mark | What it means |
+|---|---|
+| `[ok]` | It ran without an error. Only a check says more than that |
+| `[FIX]` | Something is wrong, and it says what |
+| `[TODO]` | You have not written it yet |
+| `[wait]` | It uses something from a step that you have to fix first |
+| `[saved]` | A slow step that did not run again, because nothing changed. `--redo` with its name runs it anyway |
+| `[skip]` | A paid grade, which you did not ask for |
+
+- **`python lab_build.py` runs everything,** and `--keep-going` also runs what uses a failed result.
+- **To look at what a step made,** in a notebook or in Python: `from llmgrader_lab.steps import load`, and then
+  `load("draw")["Xtr"]`.
+- **In a debugger,** run `lab_build.py` with `--debug`. It then stops at an error in your code.
+- **To have a part graded,** use the name of its grade step, such as `python lab_build.py --grade grade_points`. It runs
+  `check`, `copy_results` and `grade` for you, and asks before you pay. If the lab is graded from GitHub, commit and push first, as in step 4.
+
+It needs `llmgrader-lab` 0.9 or later. `llmgrader_work check` works here as in any other lab.
+
 ## 4. Keep a run, and push it
 
 Your code writes to `results/`, which is yours to play with. **`results_final/` is what you
@@ -226,5 +263,7 @@ folder, and copy the address from your browser.
 | `GitHub tells capitals apart` | Run the `git mv` command that it shows, then commit and push |
 | `skipped by .gitignore` | Add the file with `git add -f` |
 | `changed since the last run`, or `out of date` | Run `check` and `copy_results` again, then commit and push |
-| `No module named` | The code ran with the Python that has `llmgrader-lab`. Install the package there, or activate your course's environment |
+| `cannot be read (KeyError('function'))` | Your tool is too old for a lab in steps. Run `python -m pip install --upgrade llmgrader-lab` |
+| `No module named 'llmgrader_lab.steps'` | The same |
+| `No module named` something else | The code ran with the Python that has `llmgrader-lab`. Install the package there, or activate your course's environment |
 | `GitHub has commits that you do not` | Run `git pull`, then `git push` |

@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "lab": "kde_steps",
+  "part": "points",
+  "checks": "sha256:a7024d8511ced4015195e521b3a9590d52048236a7e8986926b45652e07bc78f",
+  "files": {
+    "points.py": "sha256:aeea98ea9864e3de81577980ff75107ec3290d27b2ad1b173ef1d5713b787771",
+    "results_final/scatter.png": "sha256:b53f00c2a8fdb44074c570cd624254dfb78da4a7f8be46c2e17c361b3945ac45"
+  },
+  "results": [
+    {
+      "id": "n-points",
+      "passed": true,
+      "note": "500 points in each half"
+    },
+    {
+      "id": "cluster-sizes",
+      "passed": true,
+      "note": "59% of the points are in the left cluster"
+    },
+    {
+      "id": "cluster-shape",
+      "passed": true,
+      "note": "the left cluster is tilted"
+    }
+  ],
+  "uses": {
+    "cluster-shape": [
+      "points.py"
+    ],
+    "cluster-sizes": [
+      "points.py"
+    ],
+    "n-points": [
+      "points.py"
+    ],
+    "results_final/scatter.png": [
+      "points.py"
+    ]
+  }
+}
