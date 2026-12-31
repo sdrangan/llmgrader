@@ -80,7 +80,7 @@ commit, or with short hashes for an upload.
   student's own token.
 - For a project too open for a fixed list, use an
   [open project](./unitxml.md#how-students-answer) instead. A question can't be both:
-  `llmgrader_validate` reports `<submission>` with `web_search` as an error.
+  `llmgrader_validate` reports `<submission>` with `repository` or `web_search` as an error.
 
 ## A lab in parts
 

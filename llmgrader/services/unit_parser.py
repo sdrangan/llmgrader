@@ -523,7 +523,7 @@ class UnitParser:
             return errors, warnings
 
         seen_qtags: set[str] = set()
-        supported_tools = {"web_search"}
+        supported_tools = {"web_search", "repository"}
 
         for index, question in enumerate(questions, start=1):
             qtag = (question.get("qtag") or "").strip() or f"question[{index}]"
@@ -554,8 +554,19 @@ class UnitParser:
             tool_value = (question.findtext("tool") or "").strip()
             if tool_value and tool_value not in supported_tools:
                 warnings.append(
-                    f"{source_label}: {question_path}: Unsupported tool '{tool_value}'. The current grader only supports web_search."
+                    f"{source_label}: {question_path}: Unsupported tool '{tool_value}'. The grader supports web_search and repository."
                 )
+
+            tool_values = {(t.text or "").strip() for t in question.findall("tool")}
+            if "repository" in tool_values:
+                # The model would get only the repository's tools, and nobody would know.
+                if "web_search" in tool_values:
+                    errors.append(f"{source_label}: {question_path}: has both <tool>repository</tool> and "
+                                  "<tool>web_search</tool>. They do not work together yet. Remove one.")
+                if question.find("submission") is not None:
+                    errors.append(f"{source_label}: {question_path}: has both <submission> and <tool>repository</tool>. "
+                                  "Remove <tool> to have the listed files graded, or <submission> if the files cannot "
+                                  "be named in advance.")
 
             part_labels = cls._extract_part_labels_for_validation(question)
             rubric_ids: set[str] = set()

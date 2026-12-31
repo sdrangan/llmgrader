@@ -6,6 +6,11 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **Projects in private repositories.** `<tool>repository</tool>` lets the model read the files that it needs from the student's GitHub repository, public or
+  private, with OpenAI or Claude. For a private one, the student saves a token in Preferences. Upgrade the portal before you load a package that uses it. In a question
+  that used `web_search` for this, change the tool, and take out the grading notes about searching and URLs. See
+  [the `<tool>` element](docs/admin/buildcourse/unitxml.md#-tool-element-optional). Run `llmgrader_agent_setup` for the new authoring skill.
+- For a lab in a private repository, or uploaded, OpenAI is asked not to store the request.
 - **Labs in steps are easier to debug** (`llmgrader-lab` 0.11.1). `Next` names the check that was not run, in place of the next piece. A step that only ran says `[ran]`, and `[ok]` is for a
   check that passed. The starter has a `.vscode/launch.json`, so that F5 runs a lab up to a step, and `start` adds it to a work repo that has none. The students' skill runs a step, looks at a few values,
   and then runs the check. If your own pages show a lab's output, change `[ok]` to `[ran]` on the lines that are not checks.

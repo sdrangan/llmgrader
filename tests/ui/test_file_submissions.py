@@ -73,9 +73,30 @@ def sent(page):
     return got
 
 
-def test_a_folder_from_the_page_to_the_feedback(view, tmp_path):
+@pytest.fixture()
+def received(live_server, monkeypatch):
+    """The bodies of the requests to grade, as they reached the portal.
+
+    Playwright gives no copy of a body that has files in it.
+    """
+    import gc
+    from flask import Flask
+    app = [o for o in gc.get_objects() if isinstance(o, Flask)][-1]
+    serve, bodies = app.wsgi_app, []
+
+    def keep_body(environ, start_response):
+        if environ["PATH_INFO"].endswith("/grade/jobs"):
+            body = environ["wsgi.input"].read(int(environ["CONTENT_LENGTH"]))
+            bodies.append(body)
+            environ["wsgi.input"] = io.BytesIO(body)
+        return serve(environ, start_response)
+
+    monkeypatch.setattr(app, "wsgi_app", keep_body)
+    return bodies
+
+
+def test_a_folder_from_the_page_to_the_feedback(view, received, tmp_path):
     gp, page = view
-    requests = sent(page)
     expect(page.locator("input[name=submission-source]").first).to_have_value("folder")
     expect(page.locator("input[name=submission-source]").first).to_be_checked()
     expect(page.locator("#student-solution")).to_be_hidden()
@@ -86,7 +107,7 @@ def test_a_folder_from_the_page_to_the_feedback(view, tmp_path):
     gp.grade_button.click()
     expect(gp.feedback_box).to_contain_text("uploaded", timeout=WAIT)
     expect(gp.feedback_box).to_contain_text("lab.py")
-    body = requests[0].post_data_buffer
+    body, = received
     assert b"x = 1" in body and b"private" not in body and b"1,2" not in body and b"kde" not in body
 
     # A reload keeps the grade, and asks for the folder again.
@@ -100,14 +121,14 @@ def test_a_folder_from_the_page_to_the_feedback(view, tmp_path):
 
 
 @pytest.mark.parametrize("top", ["", "kde/", "a b/"])
-def test_a_zip_with_and_without_a_folder_at_the_top(view, top):
+def test_a_zip_with_and_without_a_folder_at_the_top(view, received, top):
     gp, page = view
-    requests = sent(page)
     choose(page, zipped(top=top), "zip")
     expect(page.locator(".submission-list li")).to_contain_text(["lab.py", "plots/p.png"], timeout=WAIT)
     gp.grade_button.click()
     expect(gp.feedback_box).to_contain_text("uploaded", timeout=WAIT)
-    assert b"private" not in requests[0].post_data_buffer
+    body, = received
+    assert b"x = 1" in body and PNG in body and b"private" not in body and b"1,2" not in body
 
 
 def test_a_name_that_leads_out_of_the_zip_is_not_used(view):

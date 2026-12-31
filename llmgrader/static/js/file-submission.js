@@ -236,21 +236,27 @@ const FileSubmission = (() => {
         shown = question?.submission ? { unit, qtag, question } : null;
         const source = shown && currentSource();
         composer.classList.toggle("upload", isUpload(source));
+        if (question?.tools?.includes("repository")) {
+            panel.append(privateNote("Put the link to your GitHub repository in your answer. If it is private, the portal "
+                + "reads it with the token that you saved for it. "));
+        }
         if (!shown) return;
 
         const all = sourcesOf(question.submission);
         if (all.length > 1) panel.append(sourceMenu(all, source));
         if (isUpload(source)) panel.append(...picker(source));
-        if (source === "private-github") panel.append(privateNote());
+        if (source === "private-github") {
+            panel.append(privateNote("Paste the link to the folder in your private repository. The portal reads it with "
+                + "the token that you saved for that repository. "));
+        }
     }
 
     function redraw() {
         if (shown) show(shown.unit, shown.qtag, shown.question);
     }
 
-    function privateNote() {
-        const note = element("p", "Paste the link to the folder in your private repository. The portal reads it with "
-            + "the token that you saved for that repository. ", "submission-list");
+    function privateNote(text) {
+        const note = element("p", text, "submission-list");
         const button = element("button", "Private repositories…", "submission-choose");
         button.type = "button";
         button.addEventListener("click", () => {

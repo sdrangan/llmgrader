@@ -22,7 +22,9 @@ import shutil
 from pathlib import Path
 
 from llmgrader.services.course_registry import CoursePackageError, ID_SOURCE_FALLBACK
+from llmgrader.services import repository_tools
 from llmgrader.services.grader import GRADE_STAGES, preferred_model_for
+from llmgrader.services.repository import TOKEN_IN_TEXT, find_link, has_token, open_repository
 from llmgrader.services.mcp_usage import McpUsageStore, usage_db_path
 from llmgrader.services.lab_documents import for_part
 from llmgrader.services.lab_rules import GITHUB, PRIVATE_GITHUB, MAX_TOTAL_BYTES, SOURCES, UPLOADS, RuleError, parse_link
@@ -581,7 +583,9 @@ class APIController:
             stage, item = job.get("progress") or (None, 0)
             if stage in GRADE_STAGES:
                 payload["progress"] = {"stage": stage}
-                if item:
+                if stage == "reading":
+                    payload["progress"]["files"] = int(item)
+                elif item:
                     items = self.count_rubric_items(job["question_dict"], job["part_label"])
                     payload["progress"].update(item=int(item), items=max(int(item), items))
         if job.get("error"):
@@ -702,6 +706,7 @@ class APIController:
         # default course's, and the grade would be filed under it.
         grader = job["grader"]
         lab = {}
+        repository = None
         watch = {"on_progress": lambda stage, item:
                  self.note_grade_progress(job_id, progress=(stage, item))}
         if job["show_thinking"]:
@@ -717,6 +722,17 @@ class APIController:
                     expired = self.grade_jobs.get(job_id, {}).get("status") != "running"
                 if lab["submission"] is None or expired:
                     return
+            elif repository_tools.TOOL in job["tools"]:
+                self.note_grade_progress(job_id, progress=("files", 0))
+                try:
+                    repository = open_repository(
+                        str(job["student_soln"]), github_token, time.monotonic() + repository_tools.GRADE_SECONDS)
+                except lab_submission.SubmissionError as exc:
+                    self.stop_grade_job(job_id, "error", str(exc), error=str(exc))
+                    return
+                github_token = None
+                lab["repository"] = repository
+                self.note_grade_progress(job_id, progress=None)
             self.write_grade_input_debug(
                 scratch_dir=grader.scratch_dir,
                 unit=job["unit"],
@@ -746,6 +762,9 @@ class APIController:
         except Exception as exc:
             self.stop_grade_job(job_id, "error", "Grading job failed.", error=str(exc))
             return
+        finally:
+            if repository is not None:
+                repository.close()
 
         with self.grade_job_lock:
             current = self.grade_jobs.get(job_id)
@@ -1295,6 +1314,19 @@ class APIController:
                 is_test = bool(user and user["is_admin"])
             elif uploaded is not None:
                 return jsonify({"error": "This question does not take files."}), 400
+            elif repository_tools.TOOL in tools:
+                # Before a job exists, so that a token pasted into the answer is not kept anywhere.
+                student_soln = str(student_soln)
+                try:
+                    if has_token(student_soln):
+                        raise lab_submission.SubmissionError(TOKEN_IN_TEXT)
+                    link = find_link(student_soln)
+                    if data.get("github_token") is not None:
+                        lab_submission.token_for(link.repo_url, data["github_token"])
+                        github_token = data["github_token"]     # open_repository checks it again
+                except lab_submission.SubmissionError as exc:
+                    return jsonify({"error": str(exc)}), 400
+                timeout_seconds = repository_tools.GRADE_SECONDS    # whatever the page's setting is
             if data.get("github_token") is not None and github_token is None:
                 # The page sends one only for a private repository, so this is some other program's mistake.
                 return jsonify({"error": "A GitHub token was sent for a request that does not use one. "

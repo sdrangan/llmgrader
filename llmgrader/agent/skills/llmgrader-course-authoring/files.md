@@ -41,7 +41,7 @@ question asks, propose:
 
 - `<submission>` goes after `<question_text>`. In the rubric, point to a file with
   `<file ref="plot"/>`.
-- **Never write `<tool>web_search</tool>` in the same question.** `llmgrader_validate` calls it an
+- **Never write `<tool>repository</tool>` or `<tool>web_search</tool>` in the same question.** `llmgrader_validate` calls it an
   error.
 - **Don't tell students how to submit in the question text.** The page lists the files and the
   sources by itself. A text that says "push to your public repository" is wrong for an upload. If

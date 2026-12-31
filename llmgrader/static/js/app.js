@@ -59,7 +59,8 @@ let DEFAULT_PROVIDER = "openai";
 let modelCatalogPromise = null;
 
 const GRADE_POLL_INTERVAL_MS = 1000;
-const GRADE_MAX_POLL_DURATION_SECONDS = 300;
+// Longer than the server gives any grade: a project's is 300 seconds, and a little more to finish.
+const GRADE_MAX_POLL_DURATION_SECONDS = 360;
 
 function loadModelCatalog() {
     if (!modelCatalogPromise) {
@@ -1919,6 +1920,7 @@ function initSolutionImageAttach() {
 function gradeStageLabel(progress) {
     switch (progress?.stage) {
         case "files": return "Reading your files";
+        case "reading": return `Reading your repository, ${progress.files} file${progress.files === 1 ? "" : "s"} so far`;
         case "explanation": return "Writing the explanation";
         case "feedback": return "Writing the feedback";
         case "rubric": return `Checking rubric item ${progress.item} of ${progress.items}`;
@@ -2007,7 +2009,9 @@ async function gradeCurrentQuestion(allowMissing = false) {
             allow_missing: allowMissing
         };
         if (files) fields.source = files.source;
-        if (files?.github_token) fields.github_token = files.github_token;
+        const token = files ? files.github_token
+            : question?.tools?.includes("repository") && GithubTokens.inAnswer(studentSolution);
+        if (token) fields.github_token = token;
         let body = null;
         if (files?.paths) {
             // An upload: the fields and the paths as JSON, then the files in the same order.

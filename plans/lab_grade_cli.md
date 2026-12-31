@@ -195,8 +195,8 @@ docs ask for a fine-grained token: one repository, Contents read-only, with an e
 
 **For labs the portal is ready.** The tool sends `source: private-github` and
 `github_token: {repository, token}`, as the page does, if the lab allows that source. The portal checks
-that the token is for the linked repository, uses it, and keeps it nowhere. What is still not confirmed
-is that a real fine-grained token works, which needs one try with a private repository.
+that the token is for the linked repository, uses it, and keeps it nowhere. A real
+fine-grained token was confirmed to work on 2026-12-31.
 
 **For projects** it needs the change above.
 

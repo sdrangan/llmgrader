@@ -41,8 +41,9 @@ from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path, PurePosixPath
 
-from llmgrader.services import lab_documents, lab_submission, submission_results
+from llmgrader.services import lab_documents, lab_submission, repository_tools, submission_results
 from llmgrader.services.lab_rules import UPLOADS
+from llmgrader.services.repository import open_repository
 from llmgrader.services.unit_parser import UnitParser, clean_cdata
 
 
@@ -1767,6 +1768,8 @@ class RunReport:
     planned_calls: int = 0
     planned_by_model: dict = field(default_factory=dict)
     dry_run: bool = False
+    #: Of the planned calls, those that read a student's repository, in several requests each.
+    planned_projects: int = 0
     elapsed_seconds: float = 0.0
     report_path: str | None = None
     html_path: str | None = None
@@ -2085,8 +2088,21 @@ def _grade_attempt(item: _PlannedCase, repeat_index: int, options: RunOptions, e
         question_text=str(item.question_dict.get("question_text") or ""),
     )
 
+    repository = None
     try:
         images = load_case_images(item.case, item.file_path)
+        opened = {}
+        if repository_tools.TOOL in (item.question_dict.get("tools") or []):
+            # Public only: a case is a file in a course's repository, with no place for a token.
+            try:
+                repository = open_repository(item.case.solution, None, time.monotonic() + repository_tools.GRADE_SECONDS)
+            except lab_submission.SubmissionError as exc:
+                # As on the portal: no grade, and nothing is paid for.  A case may expect it.
+                attempt.result, attempt.feedback = RESULT_ERROR, str(exc)
+                if item.case.expected_result != RESULT_ERROR:
+                    attempt.error = str(exc)
+                return attempt
+            opened["repository"] = repository
         grade = item.grader.grade(
             item.question_dict,
             item.case.solution,
@@ -2099,10 +2115,14 @@ def _grade_attempt(item: _PlannedCase, repeat_index: int, options: RunOptions, e
             solution_images=images or None,
             session_id=session_id,
             **({"submission": item.submission} if item.submission is not None else {}),
+            **opened,
         )
     except Exception as exc:  # a failed call is a result to report, not a crash
         attempt.error = f"{type(exc).__name__}: {exc}"
         return attempt
+    finally:
+        if repository is not None:
+            repository.close()
 
     attempt.points = grade.get("points")
     attempt.max_points = grade.get("max_points")
@@ -2671,6 +2691,9 @@ def run_test_files(
         for item in planned:
             breakdown[item.model] = breakdown.get(item.model, 0) + repeat
         report.planned_by_model = breakdown
+        # Each of these is one call here, and several requests to the model.
+        report.planned_projects = repeat * sum(
+            repository_tools.TOOL in (item.question_dict.get("tools") or []) for item in planned)
 
         if options.max_calls is not None and report.planned_calls > options.max_calls:
             raise GradeTestError(

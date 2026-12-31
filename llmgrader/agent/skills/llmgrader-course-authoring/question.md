@@ -35,12 +35,14 @@ the proposal. Ask only if it is unclear.
 | --- | --- | --- | --- |
 | **Typed answer** | Text, math, short code, or a photo of handwritten work | Nothing extra | [calculus.xml](examples/calculus.xml) |
 | **File submission** | Files that can be named in advance. Plots are seen, and every student is graded on the same files | `<submission>`: see [files.md](files.md) | [file_submission.xml](examples/file_submission.xml) |
-| **Open project** | Files that can't be named in advance. The answer is text with a public link, which the model browses | `<tool>web_search</tool>` | [open_project.xml](examples/open_project.xml) |
+| **Open project** | Files that can't be named in advance. The answer is text with a link to a GitHub repository, public or private, and the model reads the files that it needs | `<tool>repository</tool>` | [open_project.xml](examples/open_project.xml) |
 
-**Say the limits of an open project** when you propose one: OpenAI models only,
-plots are not seen, and no fixed version is graded, so a student can change the
-repository afterwards. If the main files can be named, suggest a file
-submission. A question is never both.
+**Say the limits of an open project** when you propose one: the model
+chooses what to read, up to 40 files, so it can miss one; it cannot read PDF
+files; and a private repository needs a token that the student saves on the
+portal. The feedback names the commit and the files that were read. If the main
+files can be named, suggest a file submission. A question is never both, and
+`repository` never goes with `web_search`.
 
 ## 1. Find a model to work from
 

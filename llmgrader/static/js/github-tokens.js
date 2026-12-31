@@ -10,6 +10,8 @@ const GithubTokens = (() => {
     const KEY = "github_tokens";        // [{repository: "owner/repo", token}]
     const POLL_MS = 700;
     const POLLS = 60;
+    // Pages of GitHub's own that look like a repository, as in services/repository.py.
+    const NOT_OWNERS = ["apps", "features", "marketplace", "orgs", "settings", "sponsors", "topics", "users"];
 
     function saved() {
         try {
@@ -34,6 +36,18 @@ const GithubTokens = (() => {
     function find(repository) {
         const wanted = repository.toLowerCase();
         return saved().find(e => e.repository.toLowerCase() === wanted) || null;
+    }
+
+    // The entry for the repository that an answer in words links to, as repository.find_link
+    // on the server reads it.  Null if there is no entry, or if it is not clear which
+    // repository is meant: then the server says what to write.
+    function inAnswer(text) {
+        const names = part => [...part.matchAll(/(?<![\w.@/-])(?:https?:\/\/)?(?:www\.)?github\.com\/([^\s<>()\[\]"'`|\\]+)/gi)]
+            .map(m => m[1].split(/[?#]/)[0].replace(/[.,;:!*_~]+$/, "").split("/").slice(0, 2).join("/"))
+            .map(repositoryOf).filter(n => n && !NOT_OWNERS.includes(n.split("/")[0].toLowerCase()));
+        const chosen = [...text.matchAll(/^[\s>*_#-]*repository[\s*_]*:(.*)$/gim)].flatMap(m => names(m[1]));
+        const found = new Map((chosen.length ? chosen : names(text)).map(n => [n.toLowerCase(), n]));
+        return found.size === 1 ? find([...found.values()][0]) : null;
     }
 
     // ------------------------------------------------------ in Preferences
@@ -157,5 +171,5 @@ const GithubTokens = (() => {
         addRow().querySelector("input").focus();
     });
 
-    return { find, repositoryOf, open, save };
+    return { find, inAnswer, repositoryOf, open, save };
 })();

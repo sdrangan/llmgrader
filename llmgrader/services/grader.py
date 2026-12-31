@@ -5,7 +5,7 @@ import json
 import os
 from urllib import response
 import pandas as pd
-from openai import OpenAI, APITimeoutError
+from openai import OpenAI, APIConnectionError, APIStatusError, APITimeoutError
 import re
 import sqlite3
 import time
@@ -26,6 +26,8 @@ from pydantic import ValidationError, ConfigDict, field_validator, model_validat
 
 import sys
 from datetime import datetime, timezone
+from llmgrader.services import repository_tools
+from llmgrader.services.lab_submission import SubmissionError
 from llmgrader.services.prompt import PromptBuilder, lab_images
 from llmgrader.services.package_archive import ArchiveError, extract_package
 from llmgrader.services.package_contents import (
@@ -419,8 +421,9 @@ def _build_message_content(task, ref_images, student_images):
 
 #: What a grading job can say it is doing.  This and a rubric item's number are
 #: all that a student is told, so no text the model wrote can be among it.
-#: "files" is a lab's fetch, which the job itself reports.
-GRADE_STAGES = ("files", "thinking", "explanation", "feedback", "rubric")
+#: "files" is a lab's fetch, or the opening of a project's repository, which the
+#: job itself reports.  "reading" has the number of a project's files read so far.
+GRADE_STAGES = ("files", "reading", "thinking", "explanation", "feedback", "rubric")
 
 
 class ProviderTimeoutError(Exception):
@@ -429,13 +432,20 @@ class ProviderTimeoutError(Exception):
 
 def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
                         student_images, supported_tools, rubric_ids=(), labeled_images=(),
-                        on_progress=None, on_thinking=None):
+                        on_progress=None, on_thinking=None, private=False, reader=None):
     """Build the callable that grades one request through the Responses API.
 
     ``rubric_ids``, ``on_progress`` and ``on_thinking`` are part of the
     interface callers share and are not used here.
+
+    ``private`` says that the request has files that the student has not
+    published.  OpenAI keeps a response for 30 days unless ``store`` is false.
+    (Its abuse monitoring logs, also up to 30 days, are not ours to turn off.)
+
+    ``reader`` (repository_tools.Reader) lets the model read a project's files.
     """
-    client = OpenAI(api_key=api_key)
+    # The reader decides about retries, since the SDK's could pass its deadline.
+    client = OpenAI(api_key=api_key, **({"max_retries": 0} if reader is not None else {}))
     requested_tools = [tool for tool in (tools or []) if tool in supported_tools]
 
     text, image_uris = _build_message_content(task, ref_images, student_images)
@@ -453,6 +463,44 @@ def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
         openai_input = text
 
     spec = get_spec(model)
+
+    def is_busy(exc):
+        if isinstance(exc, APIStatusError):
+            return exc.status_code == 429 or exc.status_code >= 500
+        return isinstance(exc, APIConnectionError)
+
+    def read_and_reply(request_kwargs):
+        """The reply that has the grade, after the model has read what it asked for.
+
+        Nothing is stored, for a public repository too, so that there is one
+        way through here.  So each request sends everything again, the
+        model's reasoning included, which comes back encrypted.
+        """
+        items = openai_input
+        if isinstance(items, str):
+            items = [{"role": "user", "content": items}]
+        request_kwargs = {k: v for k, v in request_kwargs.items() if k not in ("input", "timeout")}
+        request_kwargs.update(store=False, tools=repository_tools.OPENAI_TOOLS)
+        while True:
+            reader.next_round()
+            if reader.final:
+                items = [*items, {"role": "developer", "content": repository_tools.GRADE_NOW}]
+                request_kwargs["tool_choice"] = "none"
+            resp = reader.ask(
+                lambda seconds: client.responses.create(**request_kwargs, input=items, timeout=seconds), is_busy)
+            if resp.usage is not None:
+                details = getattr(resp.usage, "input_tokens_details", None)
+                reader.count(resp.usage.input_tokens, resp.usage.output_tokens,
+                             getattr(details, "cached_tokens", None) or 0)
+            calls = [item for item in resp.output if item.type == "function_call"]
+            if not calls or reader.final:
+                return resp
+            results = []
+            for call in calls:
+                text, image = reader.run(call.name, call.arguments)
+                results.append({"type": "function_call_output", "call_id": call.call_id, "output": text if image is None else [
+                    {"type": "input_text", "text": text}, {"type": "input_image", "image_url": image}]})
+            items = [*items, *resp.output, *results]
 
     def call_openai():
         request_kwargs = {
@@ -479,7 +527,12 @@ def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
                 }
             }
 
-        resp = client.responses.create(**request_kwargs)
+        if reader is not None:
+            resp = read_and_reply(request_kwargs)
+        else:
+            if private:
+                request_kwargs["store"] = False
+            resp = client.responses.create(**request_kwargs)
 
         response_text = resp.output_text or ""
         if not response_text.strip():
@@ -491,6 +544,9 @@ def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
             parsed = GraderRawResult.model_validate_json(normalized_response_text)
         except ValidationError as exc:
             raise ValueError(f"Failed to parse OpenAI JSON response: {exc}") from exc
+
+        if reader is not None:
+            return parsed, reader.tokens_in, reader.tokens_out, reader.summary()
 
         tool_call_summary = summarize_tool_calls(resp)
 
@@ -509,6 +565,8 @@ def _make_openai_caller(*, model, api_key, task, timeout, tools, ref_images,
 #: Claude counts its thinking toward this as well as the reply.  The largest
 #: reply in the probe was a fraction of it.
 CLAUDE_MAX_TOKENS = 16_000
+#: For a project, whose rubric is long and whose evidence is in many files.
+CLAUDE_PROJECT_MAX_TOKENS = 32_000
 
 
 def _nullable(schema: dict) -> dict:
@@ -624,19 +682,22 @@ def claude_reply_progress(text: str, rubric_ids) -> tuple[str, int]:
 
 def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
                            student_images, supported_tools, rubric_ids=(), labeled_images=(),
-                           on_progress=None, on_thinking=None):
+                           on_progress=None, on_thinking=None, private=False, reader=None):
     """Build the callable that grades one request through Claude's Messages API.
 
     The reply is streamed, so that ``on_progress(stage, item)`` can follow it.
     ``on_thinking(text)`` gets all of Claude's summarized thinking so far.  The
     summary is asked for only when ``on_thinking`` is given; otherwise Claude
     sends none.  Asking changes neither the grade nor the bill.
+
+    ``reader`` (repository_tools.Reader) lets Claude read a project's files.
+    ``private`` changes nothing: the Messages API has no stored responses.
     """
     # Imported here so that an environment without the package still grades
     # with OpenAI.
     import anthropic
 
-    if any(tool in supported_tools for tool in (tools or [])):
+    if any(tool in supported_tools for tool in (tools or []) if reader is None or tool != repository_tools.TOOL):
         # grade() refuses these with a message for the student.  Never drop
         # the tool and grade without it.
         raise ValueError("Claude cannot grade a question that uses tools yet.")
@@ -654,7 +715,7 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
 
     client = anthropic.Anthropic(
         api_key=api_key,
-        max_retries=1,
+        max_retries=0 if reader is not None else 1,     # the reader has its own, within its deadline
         http_client=anthropic.DefaultHttpxClient(event_hooks={"request": [note_request]}),
     )
 
@@ -678,9 +739,12 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
         # "adaptive" is what these models do when the field is left out.
         request["thinking"] = {"type": "adaptive", "display": "summarized"}
 
-    def stream_reply(max_retries):
+    earlier_thinking = ""       # a project's, from the rounds before this one
+
+    def stream_reply(max_retries, timeout=timeout):
         """One streamed reply, as a whole message."""
-        text = thinking = ""
+        nonlocal earlier_thinking
+        text, thinking = "", earlier_thinking
         progress = None
 
         def report(stage, item=0):
@@ -689,10 +753,12 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
                 progress = (stage, item)
                 on_progress(stage, item)
 
-        report("thinking")
+        files_read = len(reader.repository.read) if reader is not None else 0
+        report(*(("reading", files_read) if files_read else ("thinking",)))
         if on_thinking is not None:
-            on_thinking("")
-        with client.with_options(max_retries=max_retries).messages.stream(**request) as stream:
+            on_thinking(thinking)
+        with client.with_options(max_retries=max_retries).messages.stream(
+                **{**request, "timeout": timeout}) as stream:
             for event in stream:
                 if time.monotonic() - requests["sent"] > timeout:
                     raise ProviderTimeoutError(f"No whole reply after {timeout:g}s.")
@@ -707,7 +773,42 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
                     elif event.delta.type == "text_delta" and on_progress is not None:
                         text += event.delta.text
                         report(*claude_reply_progress(text, rubric_ids))
-            return stream.get_final_message()
+            message = stream.get_final_message()
+        if reader is not None:
+            earlier_thinking = thinking
+        return message
+
+    def is_busy(exc):
+        if isinstance(exc, anthropic.APIStatusError) and exc.status_code != 200:
+            return exc.status_code == 429 or exc.status_code >= 500
+        return isinstance(exc, anthropic.APIError) and is_retryable(exc)
+
+    def read_and_reply():
+        """The reply that has the grade, after Claude has read what it asked for."""
+        messages = request["messages"]
+        request.update(tools=repository_tools.CLAUDE_TOOLS, max_tokens=CLAUDE_PROJECT_MAX_TOKENS,
+                       # Each round sends all the earlier ones again, at the price of a cache read.
+                       cache_control={"type": "ephemeral"})
+        while True:
+            reader.next_round()
+            if reader.final:
+                messages[-1]["content"].append({"type": "text", "text": repository_tools.GRADE_NOW})
+                request["tool_choice"] = {"type": "none"}
+            resp = reader.ask(lambda seconds: stream_reply(max_retries=0, timeout=seconds), is_busy)
+            # Claude's input_tokens leaves out what was written to the cache or read from it.
+            cached = resp.usage.cache_read_input_tokens or 0
+            reader.count(resp.usage.input_tokens + (resp.usage.cache_creation_input_tokens or 0) + cached,
+                         resp.usage.output_tokens, cached)
+            if resp.stop_reason != "tool_use" or reader.final:
+                return resp
+            results = []
+            for block in resp.content:
+                if block.type == "tool_use":
+                    text, image = reader.run(block.name, block.input)
+                    results.append({"type": "tool_result", "tool_use_id": block.id,
+                                    "content": claude_content(text, [image] if image else [])})
+            # The whole reply goes back unchanged: its thinking is valid only so.
+            messages += [{"role": "assistant", "content": resp.content}, {"role": "user", "content": results}]
 
     def is_retryable(exc):
         if isinstance(exc, anthropic.APIStatusError):
@@ -717,12 +818,12 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
     def call_claude():
         try:
             try:
-                resp = stream_reply(max_retries=1)
+                resp = read_and_reply() if reader is not None else stream_reply(max_retries=1)
             except (ProviderTimeoutError, anthropic.APIConnectionError,
                     anthropic.APIStatusError) as exc:
                 # The SDK retries only until a reply starts, and most of the
                 # wait is after that.  Never more than two requests in all.
-                if requests["count"] > 1 or not is_retryable(exc):
+                if reader is not None or requests["count"] > 1 or not is_retryable(exc):
                     raise
                 resp = stream_reply(max_retries=0)
         except anthropic.APITimeoutError as exc:
@@ -736,13 +837,17 @@ def _make_anthropic_caller(*, model, api_key, task, timeout, tools, ref_images,
                 resp.stop_reason, f"Claude stopped early ({resp.stop_reason}). Try again."
             ))
 
+        text = claude_text(resp)
+        if reader is not None:
+            # With tools, the grade is the last text.
+            text = next((block.text for block in reversed(resp.content) if block.type == "text"), "")
         try:
-            parsed = GraderRawResult.model_validate(
-                fold_claude_reply(json.loads(claude_text(resp)), rubric_ids)
-            )
+            parsed = GraderRawResult.model_validate(fold_claude_reply(json.loads(text), rubric_ids))
         except (json.JSONDecodeError, ValidationError) as exc:
             raise ValueError(f"Failed to parse Claude JSON response: {exc}") from exc
 
+        if reader is not None:
+            return parsed, reader.tokens_in, reader.tokens_out, reader.summary()
         return parsed, resp.usage.input_tokens, resp.usage.output_tokens, ""
 
     return call_claude
@@ -758,7 +863,7 @@ PROVIDER_CALLERS = {
 
 
 class Grader:
-    SUPPORTED_TOOLS = ["web_search"]
+    SUPPORTED_TOOLS = ["web_search", repository_tools.TOOL]
 
     # ------------------------------------------------------------------
     # Compatibility shims.
@@ -1741,7 +1846,7 @@ class Grader:
         )
 
 
-    def _make_llm_caller(self, provider, model, api_key, task, timeout, tools=None, solution_images=None, ref_solution_images=None, rubric_ids=(), labeled_images=(), on_progress=None, on_thinking=None):
+    def _make_llm_caller(self, provider, model, api_key, task, timeout, tools=None, solution_images=None, ref_solution_images=None, rubric_ids=(), labeled_images=(), on_progress=None, on_thinking=None, private=False, reader=None):
         """
         Creates a function that calls the specified LLM provider with the given parameters.
 
@@ -1773,6 +1878,10 @@ class Grader:
             its label.
         on_progress, on_thinking: callable | None
             See :meth:`grade`.
+        private: bool
+            The request has files that the student has not published.
+        reader: repository_tools.Reader | None
+            For a project, what the model reads the repository with.
 
         Returns
         -------
@@ -1810,6 +1919,8 @@ class Grader:
             **({"labeled_images": labeled_images} if labeled_images else {}),
             **({"on_progress": on_progress} if on_progress else {}),
             **({"on_thinking": on_thinking} if on_thinking else {}),
+            **({"private": True} if private else {}),
+            **({"reader": reader} if reader is not None else {}),
         )
 
     def get_admin_key(self, model: str) -> tuple[str | None, str | None]:
@@ -1926,6 +2037,7 @@ class Grader:
             solution_images: list[str] | None = None,
             session_id: str | None = None,
             submission=None,
+            repository=None,
             is_test: bool = False,
             on_progress=None,
             on_thinking=None) -> GradeResult:
@@ -1963,6 +2075,10 @@ class Grader:
             The files of a lab (services/lab_submission.py), which a question
             with a <submission> needs; student_soln is then their link, or
             for an upload their names and hashes.
+        repository: Repository | None
+            The student's open repository (services/repository.py), which a
+            question with the ``repository`` tool needs.  Its deadline takes
+            the place of ``timeout``.
         is_test: bool
             An admin trying a question: stored, and kept out of the statistics.
         on_progress: callable | None
@@ -1983,6 +2099,9 @@ class Grader:
         """
         if question_dict.get("submission") and submission is None:
             raise ValueError(f"'{qtag}' is a lab: it is graded from its files, and none were given.")
+
+        if repository_tools.TOOL in (question_dict.get("tools") or []) and repository is None:
+            raise ValueError(f"'{qtag}' is graded from the student's repository, and none was opened.")
 
         # An explicitly requested model always wins; otherwise the question's
         # preferred_model sets the default, and DEFAULT_MODEL_SIMPLE backstops
@@ -2025,6 +2144,14 @@ class Grader:
             **({"submission": submission} if submission is not None else {}),
         )
         labeled_images = lab_images(question_dict, submission)
+        reader = None
+        # What the database keeps: not the list of files, which can be made again from the commit.
+        stored_prompt = task
+        if repository is not None:
+            reader = repository_tools.Reader(repository, on_progress)
+            timeout = max(1.0, round(reader.left()))
+            stored_prompt = task + repository_tools.RULES
+            task = stored_prompt + repository.overview()
 
         # Before the key check, so nobody is asked for a key that would not help.
         spec = get_spec(model)
@@ -2077,6 +2204,8 @@ class Grader:
                     **({"labeled_images": labeled_images} if labeled_images else {}),
                     **({"on_progress": on_progress} if on_progress else {}),
                     **({"on_thinking": on_thinking} if on_thinking else {}),
+                    **({"private": True} if submission is not None and submission.private else {}),
+                    **({"reader": reader} if reader is not None else {}),
                 )
             except Exception as e:
                 detail = f"Failed to initialize LLM client: {e}"
@@ -2117,7 +2246,11 @@ class Grader:
                     )
                 }
 
-            except (APITimeoutError, ProviderTimeoutError):
+            except SubmissionError as e:
+                # GitHub failed while the model was reading.  The message is for the student.
+                grade = {"result": "error", "full_explanation": str(e), "feedback": str(e)}
+
+            except (APITimeoutError, ProviderTimeoutError, repository_tools.OutOfTime):
                 timed_out = True
                 log_error(f"{provider} API call timed out at the SDK level.")
                 # SDK-level timeout
@@ -2147,6 +2280,12 @@ class Grader:
                 # IMPORTANT: do NOT overwrite grade here
                 executor.shutdown(wait=False, cancel_futures=True)
 
+        if reader is not None:
+            # Also for a grade that failed: its earlier requests were paid for.
+            tokens_in, tokens_out = reader.tokens_in, reader.tokens_out
+            tool_call_summary = reader.summary()
+        kept = repository.submission() if repository is not None else submission
+
         grade = self.grade_post_process(
             grade,
             partial_credit=partial_credit,
@@ -2158,9 +2297,9 @@ class Grader:
             tools=tools,
             tool_call_summary=tool_call_summary,
         ).model_dump()
-        if submission is not None:
+        if kept is not None:
             # In the feedback, so that it reaches the student and Gradescope too.
-            grade["feedback"] = f"{grade['feedback']}\n\n{submission.summary()}".strip()
+            grade["feedback"] = f"{grade['feedback']}\n\n{kept.summary()}".strip()
 
         # ---------------------------------------------------------
         # 4. Save raw response to scratch/resp.json
@@ -2175,7 +2314,6 @@ class Grader:
         saved_image_paths = self.save_solution_images(solution_images or [])
 
         # Files that the student has not published are not kept.
-        stored_prompt = task
         if submission is not None and submission.private:
             stored_prompt, _ = self.build_task_prompt(
                 question_dict, student_soln, part_label=part_label, submission=submission.without_contents())
@@ -2199,9 +2337,9 @@ class Grader:
             ref_soln=solution,
             grading_notes=grading_notes,
             student_soln=student_soln,
-            submission_commit=submission.commit if submission is not None else None,
-            submission_source=(submission.source or None) if submission is not None else None,
-            submission_files=json.dumps(submission.record()) if submission is not None else None,
+            submission_commit=kept.commit if kept is not None else None,
+            submission_source=(kept.source or None) if kept is not None else None,
+            submission_files=json.dumps(kept.record()) if kept is not None else None,
             is_test=1 if is_test else None,
             part_label=part_label,
             unit_name=unit_name,

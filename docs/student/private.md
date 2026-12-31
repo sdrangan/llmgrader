@@ -11,6 +11,9 @@ If a question offers **Private GitHub** next to **Submit from**, your work can s
 private repository. The portal reads it with a **token** that you make on GitHub. You do this
 once for each repository.
 
+A [project](./projects.md) can be in a private repository too, if its page has a **Private
+repositories** button.
+
 If you would rather not make a token, choose your folder or a zip instead, if the question
 offers them. See [Submitting Files](./files.md).
 
@@ -43,6 +46,8 @@ approve the token before it works.
 Push your work. On the question's page, choose **Private GitHub**, paste the link to your
 folder, and press **Grade**. As with a public repository, the portal reads your latest commit,
 so after a change you push and press **Grade** again.
+
+For a project there is nothing to choose: put the link in your answer, and press **Grade**.
 
 ## Keep the token safe
 
