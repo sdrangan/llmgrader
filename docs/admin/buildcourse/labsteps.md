@@ -85,6 +85,8 @@ those parts out.
 
 > **You:** They won't know which way round the rows go. Say in the TODO that each row is a point.
 
+**For a student in a debugger:** if the last line of a method is one that students write, end the method with a `return`. Then they have a line to stop at, after theirs has run.
+
 **By hand:** [What students write](./labformat.md#what-students-write), and [Marking a solution](./labformat.md#marking-a-solution).
 
 ## Step 4. Have it write the checks
@@ -140,7 +142,7 @@ lab.add(FunctionStep("points_check", checks.points_check))
 ```
 
 `draw` is there twice, because the student writes it and then the lab runs it. An instruction counts as done when the steps after it pass, up to the next
-instruction.
+instruction. If a student stops before the check, `Next` names the check.
 
 **What you check:** read only the `YOU` lines. Could a student do the lab from them and the question?
 
@@ -179,7 +181,7 @@ computer, so they are evidence and not proof.
 > **You:** Try the lab on my solution and on the starting files. Then forget the correlation in draw(), as a student would, and show me what they see.
 
 ```
-[ok]    draw: no error
+[ran]   draw: no error
 [FIX]   points_check
     [ok]  n-points: 500 points in each half
     [ok]  cluster-sizes: 61% of the points are in the left cluster

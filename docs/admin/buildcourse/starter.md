@@ -16,7 +16,7 @@ course repository and the portal, so students always get the current ones.
 ## Before you start
 
 - At least one unit is [published for students' own files](./local.md).
-- Your portal is [newer than release 0.9.0](../students/), and the students' tool is `llmgrader-lab` 0.11 or later.
+- Your portal is [newer than release 0.9.0](../students/), and the students' tool is `llmgrader-lab` 0.11.1 or later.
 - `llmgrader_config.xml` has the `<course_id>`, `<name>` and `<portal>`.
 
 ## Ask the agent
@@ -36,7 +36,7 @@ course repository and the portal, so students always get the current ones.
 **2. In your private solutions repository:**
 
 ```bash
-pip install --upgrade "llmgrader-lab>=0.11"
+pip install --upgrade "llmgrader-lab>=0.11.1"
 llmgrader_publish_starter ../mycourse-work-template --dry-run   # list what would be written
 llmgrader_publish_starter ../mycourse-work-template
 ```
@@ -49,12 +49,14 @@ llmgrader_publish_starter ../mycourse-work-template
 | `.claude/skills/` and `.agents/skills/` | The students' skill, from `llmgrader-lab`, where each agent looks for it |
 | `.claude/settings.json` | Lets Claude Code run the free commands and a lab's steps without asking, and use the course connector. A paid grade still asks. Copilot and Codex have settings of their own, so they ask more often |
 | `.mcp.json`, `.vscode/mcp.json` and `.codex/config.toml` | The [course connector](../../student/mcp.md) for Claude Code, Copilot and Codex, if your course has a `llmgrader_mcp_config.xml` |
+| `.vscode/launch.json` and `.vscode/extensions.json` | Lets students run [a lab in steps](../../student/labsteps.md#stop-inside-your-code) in VS Code's debugger, with F5, and suggests the Python extension |
 | `.gitignore` | |
 
 The address of your public course repository comes from the `<code repo=...>` of the MCP config. Without one, add
 `--repo https://github.com/you/mycourse`. `--no-connector` leaves out the connector.
 
-**3. Read it, then commit and push it.** `README.md`, `AGENTS.md` and `CLAUDE.md` are yours from now on, and are never written again. Your rules on using AI belong in the first two.
+**3. Read it, then commit and push it.** `README.md`, `AGENTS.md`, `CLAUDE.md` and the last two files in `.vscode` are yours from now on, and are never written again. Your rules on
+using AI belong in the first two.
 How the agent should help with one lab or unit goes in [`agent_guidelines.md`](../students/guidelines.md), in your public course repo.
 
 **4. On GitHub,** turn on **Settings → General → Template repository**. That gives students the button **Use this template**.
@@ -76,7 +78,7 @@ llmgrader_publish_starter ../mycourse-work-template --check
 `CLAUDE.md`.
 
 **Students who already have a copy don't get your changes.** For the connector in Copilot or Codex, they can copy `.vscode/mcp.json` or `.codex/config.toml` from the template. They rarely need
-anything else: `llmgrader_work start` updates the skill in their copy, for each agent, and the rest comes from the course
+anything else: `llmgrader_work start` updates the skill in their copy, for each agent, and adds `.vscode/launch.json` for a lab in steps if they have none. The rest comes from the course
 repository and the portal. If the address of either changes, tell them.
 
 If your connector needs a token, each student adds it on their own computer. Never put it in this repository.

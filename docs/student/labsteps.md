@@ -94,7 +94,7 @@ As in any lab, write it in your editor, or describe to the agent what you want:
 
 ```
 $ python lab_build.py --through points_check
-[ok]    draw: no error
+[ran]   draw: no error
 [FIX]   points_check
     [ok]  n-points: 500 points in each half
     [ok]  cluster-sizes: 61% of the points are in the left cluster
@@ -104,11 +104,13 @@ Next:   write_draw
         Complete the TODOs in draw(), in points.py
 ```
 
-**`Next` is what you have to do now.** Here it is still `draw()`, since its check failed. When the check passes, it goes on to the plot.
+**`Next` is what you have to do now.** Here it is still `draw()`, since its check failed. When the check passes, it goes on to the plot. If you stop before the check, with
+`--through draw`, it names the check.
 
 | Mark | What it means |
 |---|---|
-| `[ok]` | It ran without an error. Only a check says that a result looks right |
+| `[ran]` | Your step ran without an error. That doesn't say that it is right: look at what it made, and run the check after it |
+| `[ok]` | A check passed |
 | `[FIX]` | Something is wrong, and it says what |
 | `[TODO]` | You have not written it yet |
 | `[wait]` | It uses something from a step that you have to fix first |
@@ -133,7 +135,22 @@ from llmgrader_lab.steps import load
 load("draw")["Xtr"][:3]
 ```
 
-**In a debugger,** run `lab_build.py` with `--debug`. It then stops at an error in your code.
+### Stop inside your code
+
+To see what a line does, run the lab in VS Code's debugger. You need the extension **Python**, from Microsoft.
+
+1. **Open the work repo's own folder,** and not a folder above it. `llmgrader_work start` has put the settings there, in `.vscode/launch.json`.
+2. **Choose the Python that you use for the course:** press `Ctrl+Shift+P` (`Cmd+Shift+P` on a Mac), and run **Python: Select Interpreter**. If `../.venv` isn't in the list, choose
+   **Enter interpreter path**, and give `../.venv/Scripts/python.exe` on Windows, or `../.venv/bin/python` on a Mac or Linux.
+3. **Open your file,** such as `points.py`, and click left of a line number. A red dot appears: a breakpoint.
+4. **Press F5,** choose **Lab: run up to a step** if you are asked, and type the step, such as `draw`.
+
+It stops at your breakpoint, and shows the variables. `F10` runs one line. It also stops at an error in your code, but not at a check that fails: that is
+printed, as always.
+
+**The last line of a method:** a step past it leaves the method, and its variables are gone. To see what the last line did, add a `return` under it, and put the breakpoint there.
+
+In another debugger, run `lab_build.py --through draw --debug`.
 
 ## Step 6. Have a part graded
 

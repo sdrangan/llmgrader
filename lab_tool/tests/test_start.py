@@ -1,4 +1,5 @@
 """`start`, and which folder and question a command is about."""
+import json
 import os
 import re
 import shutil
@@ -8,7 +9,7 @@ import sys
 import pytest
 
 from conftest import lab, project, typed
-from llmgrader_lab import repo, skill
+from llmgrader_lab import repo, skill, vscode
 from llmgrader_lab.cli import main
 
 UNIT = {"Derivative": typed(question_text='<p>Find \\(x\\). <img src="/c/alpha/pkg_assets/a.png"></p>'),
@@ -173,6 +174,21 @@ def test_every_agent_finds_the_skill(loose, capsys):
     assert (loose.work / ".agents/skills/llmgrader-work/SKILL.md").read_text(encoding="utf-8") == skill.shipped()
     out = capsys.readouterr().out.replace("\\", "/")
     assert "up to date, in .claude" in out and "Added a skill for your AI agent, in .agents" in out
+
+
+def test_the_debugger_is_set_up_once(loose, capsys):
+    at = loose.work / ".vscode/launch.json"
+    loose.start(AT, UNIT, {"lab.py": "# TODO"})
+    assert not at.exists(), "only a lab in steps has a use for it"
+    loose.start(AT, UNIT, {"lab_build.py": "# steps"})
+    made = json.loads(at.read_text(encoding="utf-8"))
+    assert "press F5" in capsys.readouterr().out and at.read_bytes() == vscode.files()[vscode.LAUNCH]
+    entry, = made["configurations"]
+    assert entry["program"] == "${fileDirname}/lab_build.py" and entry["args"] == ["--through", "${input:step}", "--debug"]
+    assert made["inputs"][0]["id"] == "step"
+    at.write_text("mine")
+    loose.start(AT, UNIT)
+    assert at.read_text() == "mine" and "F5" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("args", [["grade", ".", "--ye"], ["submit", "--y"], ["copy_grades", "--ye"]])
