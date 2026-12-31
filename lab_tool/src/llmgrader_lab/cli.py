@@ -53,8 +53,15 @@ def copy_results(names: list[str], part: str | None = None) -> int:
     return lab.copy_results(work, chosen)
 
 
+class Parser(argparse.ArgumentParser):
+    """Takes no shortened options, so that a rule about --yes, such as an agent's, also sees each of them."""
+
+    def __init__(self, **kw):
+        super().__init__(**{"allow_abbrev": False, **kw})
+
+
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="llmgrader_work", description="Answer a course's questions, labs and projects in "
+    ap = Parser(prog="llmgrader_work", description="Answer a course's questions, labs and projects in "
                                  "your own editor, have the course portal grade them, and make the zip for Gradescope.")
     ap.add_argument("--version", action="version", version=__version__)
     sub = ap.add_subparsers(dest="command", required=True)

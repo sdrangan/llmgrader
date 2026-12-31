@@ -59,6 +59,12 @@ For example, for a lab on a drone's antenna:
 - After each part, run its checks. Then help them write that part of README.md in their own words.
 ```
 
+**Write it for any agent.** Your students may use Claude Code, GitHub Copilot, Codex or another one, and they can do different things:
+
+- Write "the agent", and say what to do, not which product's command or menu does it.
+- **Let an agent use what it can do, and say what to do without it.** For example: "Search the web for the library's documentation if you can. If not, use the
+  summary in `notes.md`." Or: "Show the plot, or give its path."
+
 {: .warning }
 **It is public.** Never put a solution in it, or anything from a rubric that you [hide until grading](../buildcourse/rubrics.md#hiding-the-rubric-until-grading).
 Nothing checks it for you.
@@ -71,4 +77,4 @@ Nothing checks it for you.
 - **It never affects a grade.** The portal's grader does not see it.
 - **A [chat](../../student/mcp.md) doesn't look for it.** Only an agent with the students' skill, from `llmgrader-lab` 0.8.2 or later, does.
 
-What students may use AI for is another matter: that goes in [the template](../buildcourse/starter.md)'s `README.md` and `CLAUDE.md`.
+What students may use AI for is another matter: that goes in [the template](../buildcourse/starter.md)'s `README.md` and `AGENTS.md`.

@@ -13,7 +13,8 @@ You do this once for a course. You work with **two repositories, side by side**:
 - **Your work repo** is yours, and private. It has your answers, your labs and your grades.
 
 ```
-courses/
+mycourse-fall/         a folder for this course
+  .venv/               the course's Python packages
   mycourse/            the course repo. Read it, don't change it
   mycourse-work/       your work repo, private: answers, labs, grades
 ```
@@ -25,7 +26,7 @@ never collides with your work.
 |---|---|---|
 | 1. Make your work repo | You | You |
 | 2. Get both repos on your computer | You clone yours, and the agent clones the course's | You |
-| 3. Install the tool | The agent | You |
+| 3. Set up Python and the tool | The agent, after it asks you | You |
 | 4. Save your API key | You type it, in a window that the agent opens | You |
 
 **In the cloud,** you do step 1, and save your key in the settings of your cloud environment. There is nothing to install. See [In the
@@ -52,11 +53,12 @@ repository can't be made private.
 
 ## 2. Get both repos on your computer
 
-You need [Git](https://git-scm.com/). In a terminal, make a folder for your courses, and clone the two into it:
+You need [Git](https://git-scm.com/). In a terminal, make a folder for this course, and clone the two into it. Each course gets a folder of its
+own, since each has its own Python packages:
 
 ```bash
-mkdir courses
-cd courses
+mkdir mycourse-fall
+cd mycourse-fall
 git clone https://github.com/<instructor>/mycourse.git
 git clone https://github.com/<your-username>/mycourse-work.git
 ```
@@ -64,15 +66,27 @@ git clone https://github.com/<your-username>/mycourse-work.git
 **With an agent, clone only your work repo.** Open that folder in the agent, and say "I would like to start the unit 1 problems". It does the rest, and
 asks you for the key when it is needed. Go on with [Do a Unit with an Agent](./claude.md).
 
-## 3. Install the tool
+## 3. Set up Python
 
-You need [Python](https://www.python.org/downloads/) 3.10 or later. Your course may have its own set-up page, with other packages to install. The tool is:
+You need [Python](https://www.python.org/downloads/) 3.10 or later. **If your course has its own set-up page, follow that.**
 
-```bash
-pip install --upgrade llmgrader-lab
+Keep the course's packages in a **virtual environment**, so that they don't mix with those of your other work. An agent offers to make it for you. In the cloud, you
+don't need one.
+
+**Manually:** in the folder that holds both repos, on Windows:
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install --upgrade llmgrader-lab -r mycourse/requirements.txt
 ```
 
-See if it works:
+On Mac and Linux, the first line starts with `python3`, and the second is `source .venv/bin/activate`. Leave out `-r mycourse/requirements.txt` if the course has no such file.
+
+- **Activate it again in each new terminal.** In VS Code, choose it once with **Python: Select Interpreter**, in the Command Palette, and new terminals do it for you.
+- **The tool runs a lab's code with its own Python.** So install a lab's packages in this environment too.
+
+See if the tool works:
 
 ```bash
 llmgrader_work --version

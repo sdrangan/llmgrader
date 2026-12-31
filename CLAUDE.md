@@ -587,8 +587,10 @@ or `materials.xml` does (`catalog._place_decks`). **A deck with no unit in the
 course is skipped and reported, never a build error**; any other item with no
 unit still stops the build.
 
-**A slide can tighten its item's policy, never loosen it**: `Catalog.page_policy`
-makes a `data-kind="solution"` slide of an open deck `tutor`. Its
+**A solution on an open slide is a worked example, shown freely**: only an item's
+policy holds anything back, never a slide's `data-kind`. `get_solution` drops
+its instruction too when `Catalog.solution_on_open_slide` finds such a slide. A
+search carries `SEARCH_INSTRUCTION`, which names the hits it is about. A slide's
 `data-question` references resolve against `questions.CourseQuestions` (all
 units the MCP serves) through `services/question_refs.py`; `_link_questions`
 stores the result in `Catalog.deck_pages`, and an unmatched one is only
@@ -698,8 +700,10 @@ it into their repository. It tutors, and never refuses a student who is stuck. T
 `agent_guidelines.md`, in the public course repository, is the one file whose instructions it follows, and only on how to help; `start` never copies it.
 
 **The starter and cloud sessions** (`plans/student_starter.md`). `services/starter.py` writes the public repository that students copy, never fork. A copy
-gets no later change, so nothing that can go out of date goes in; `README.md` and `CLAUDE.md` are the instructor's after the first time. The skill in
-it comes from the installed `llmgrader-lab`. A cloud session of Claude can add a key only as a header, so `header_key` in `routes/api.py` reads
+gets no later change, so nothing that can go out of date goes in; `README.md`, `AGENTS.md` and `CLAUDE.md` are the instructor's after the first time. Every agent reads
+`AGENTS.md`, and `CLAUDE.md` only includes it. The skill comes from the installed `llmgrader-lab`, into `.claude/skills` and `.agents/skills` (`skill.FOLDERS`), since Codex reads
+only the second. The skill and the settings must agree on **one form of each command** (`starter.PLACES`): the environment beside the repos by its path, and the plain command in the
+cloud, where there is no environment. No option of the tool or of `lab_build.py` can be shortened, or a rule about `--yes` or `--grade` would miss it. A cloud session of Claude can add a key only as a header, so `header_key` in `routes/api.py` reads
 `ProviderKey.header`, after the body's key and only for the model's own company. `/api/models` returns `header_keys`, names of companies and never a key.
 `keys.HEADERS` in the tool is a copy, and a test holds them equal.
 

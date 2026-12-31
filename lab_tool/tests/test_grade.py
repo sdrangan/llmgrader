@@ -241,7 +241,7 @@ def test_a_lab_is_graded_from_its_link(linked, fake, capsys):
     assert files is None and (fields["source"], fields["student_solution"]) == (
         "github", "https://github.com/stu/works/tree/main/labs/kde")
     status = subprocess.run(["git", "status", "--porcelain"], cwd=linked, capture_output=True, text=True).stdout
-    assert status in ("", "?? .claude/\n"), "nothing that the tool writes is left for Git"
+    assert status in ("", "?? .agents/\n?? .claude/\n"), "nothing that the tool writes is left for Git"
     (linked / "lab.py").write_text("y = 2\n")
     assert main(["grade", "labs/kde", "--yes"]) == 1, "it is not committed"
     assert "Nothing was graded" in capsys.readouterr().out and len(fake.started) == 1

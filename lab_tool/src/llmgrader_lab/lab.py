@@ -11,7 +11,7 @@ from .common import Stop, show, shown
 from .rules import FINAL, RESULTS, Part, RuleError
 from .work import UPGRADE, Question, Work
 
-SKIP = {RESULTS, "__pycache__", ".ipynb_checkpoints", ".git", ".DS_Store", ".llmgrader", ".claude"}      # .llmgrader: before 0.7
+SKIP = {RESULTS, "__pycache__", ".ipynb_checkpoints", ".git", ".DS_Store", ".llmgrader", ".claude", ".agents"}      # .llmgrader: before 0.7
 MAX_MODULES = 10            # as the portal
 
 

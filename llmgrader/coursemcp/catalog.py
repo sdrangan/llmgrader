@@ -176,13 +176,6 @@ class Catalog:
             doc = PdfDoc(part.path, error="its pages have not been rendered yet")
         return Paged(doc.title, doc.pages, doc.image_path, error=doc.error)
 
-    def page_policy(self, item: Material, page: dict) -> str:
-        """A slide can tighten its item's policy, never loosen it: a worked
-        solution in an open deck is ``tutor``."""
-        if item.policy == "open" and page.get("kind") == SOLUTION:
-            return "tutor"
-        return item.policy
-
     def deck_slides(self):
         """``(item, part, slide)`` for every slide of the HTML decks a
         student's assistant may read."""
@@ -193,6 +186,12 @@ class Catalog:
 
     def slides_for_question(self, unit: str, qtag: str) -> list[tuple]:
         return [s for s in self.deck_slides() if (unit, qtag) in s[2]["questions"]]
+
+    def solution_on_open_slide(self, unit: str, qtag: str) -> bool:
+        """Whether the course shows a question's solution in an open deck: a
+        worked example, then, which the student has anyway."""
+        return any(item.policy == "open" and page["kind"] == SOLUTION
+                   for item, _, page in self.slides_for_question(unit, qtag))
 
     def solution_slides(self, part: Part, page: dict) -> list[tuple]:
         """The slides with the solution to the question *page* poses, its own
@@ -327,7 +326,7 @@ class Catalog:
                                             page.get("description", "")], query)})
             if page.get("slide_id"):
                 hit["slide_id"] = page["slide_id"]
-            if self.page_policy(item, page) == "tutor":
+            if item.policy == "tutor":
                 hit["policy"] = "tutor"
             if paged.linkable(page):
                 url = page_url(self, part, paged, where, slide_url)

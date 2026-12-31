@@ -50,4 +50,4 @@ Start in a new folder, and use only what you will give to students.
 > **Using AI:** *(your rules)*
 
 The AI rules matter most if you offer the agent. It helps students who are stuck and has work graded, and knows of no limit unless you write one: here, and in the
-[template](../buildcourse/starter.md)'s `README.md` and `CLAUDE.md`.
+[template](../buildcourse/starter.md)'s `README.md` and `AGENTS.md`.

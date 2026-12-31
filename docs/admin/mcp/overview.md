@@ -76,7 +76,9 @@ The server also tells every assistant that the material is for studying: help
 the student reason toward an answer, use the rubric and solution to check
 their work or build a hint, and show the solution only when they ask for it.
 The same instruction comes with every worked solution, whether it is a
-question's (`get_solution`) or an item of a kind you mark `tutor`.
+question's (`get_solution`) or an item of a kind you mark `tutor`. A solution
+that is on one of your open slides comes without it: it is a worked example, to
+explain freely.
 
 **Practice grading.** When a student asks how an answer would score, the
 assistant gets the portal's own grading prompt from `get_grading_prompt`,

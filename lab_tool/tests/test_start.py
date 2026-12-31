@@ -1,6 +1,7 @@
 """`start`, and which folder and question a command is about."""
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -159,7 +160,27 @@ def test_the_skill_is_kept_up_to_date(loose, capsys):
     assert main(["agent_setup", "."]) == 0 and at.read_text(encoding="utf-8") == skill.shipped()
     at.write_text("mine", encoding="utf-8")
     assert main(["agent_setup"]) == 0 and at.read_text(encoding="utf-8") == "mine"
-    assert "Left alone" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Left alone" in out and "is up to date, in .agents" in out.replace("\\", "/")
+
+
+def test_every_agent_finds_the_skill(loose, capsys):
+    """Also in a work repo from before Codex was supported."""
+    loose.start(AT, UNIT)
+    shutil.rmtree(loose.work / ".agents")
+    capsys.readouterr()
+    assert main(["agent_setup"]) == 0
+    assert (loose.work / ".agents/skills/llmgrader-work/SKILL.md").read_text(encoding="utf-8") == skill.shipped()
+    out = capsys.readouterr().out.replace("\\", "/")
+    assert "up to date, in .claude" in out and "Added a skill for your AI agent, in .agents" in out
+
+
+@pytest.mark.parametrize("args", [["grade", ".", "--ye"], ["submit", "--y"], ["copy_grades", "--ye"]])
+def test_no_option_can_be_shortened(args, capsys):
+    """An agent's rule about --yes has to see each one."""
+    with pytest.raises(SystemExit) as e:
+        main(args)
+    assert e.value.code == 2 and "unrecognized arguments" in capsys.readouterr().err
 
 
 def test_the_skill_names_only_what_exists(capsys):

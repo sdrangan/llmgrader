@@ -16,7 +16,7 @@ import pytest
 
 import llmgrader.coursemcp.code as code_module
 from llmgrader.coursemcp.catalog import catalog_problems
-from llmgrader.coursemcp.content import QUESTION_SLIDE_NOTE, TUTOR_INSTRUCTION
+from llmgrader.coursemcp.content import EXAMPLE_SLIDE_NOTE, QUESTION_SLIDE_NOTE, TUTOR_INSTRUCTION
 from llmgrader.coursemcp.html_deck import html_text
 from llmgrader.coursemcp.questions import CourseQuestions
 from test_course_code import blocking_git, commit_all, error_text, git, payload, within
@@ -100,29 +100,39 @@ def read(client, slide_id):
 # ---------------------------------------------------------------------------
 
 
-def test_only_the_solution_slide_carries_the_instruction(client) -> None:
-    assert read(client, "two-path-solution")["instruction"] == TUTOR_INSTRUCTION
-    for slide_id in ("many-paths", "two-path-question", "about-two"):
+def test_a_solution_on_an_open_slide_is_an_ordinary_slide(client) -> None:
+    for slide_id in ("two-path-solution", "many-paths", "two-path-question", "about-two"):
         assert "instruction" not in read(client, slide_id)
+    # Nor is the same solution held back when it comes from the portal.
+    assert "instruction" not in payload(tool(client, "get_solution", unit="Alpha Unit", qtag=QTAG))
+    assert payload(tool(client, "get_solution", unit="Alpha Unit", qtag="q2"))["instruction"] == TUTOR_INSTRUCTION
 
 
-def test_the_outline_lists_a_solution_by_title_alone(client) -> None:
+def test_the_solution_slides_of_a_tutor_deck_are_held_back(tmp_path, monkeypatch) -> None:
+    client = make_client(tmp_path, monkeypatch, policy="tutor")
+    assert read(client, "two-path-solution")["instruction"] == TUTOR_INSTRUCTION
+    assert read(client, "two-path-question")["note"].startswith(QUESTION_SLIDE_NOTE)
+    assert payload(tool(client, "get_solution", unit="Alpha Unit", qtag=QTAG))["instruction"] == TUTOR_INSTRUCTION
+    item = payload(tool(client, "get_material", id="multipath"))
+    [line] = [x for x in item["parts"][0]["outline"] if x["slide_id"] == "two-path-solution"]
+    assert "excerpt" not in line and item["instruction"] == TUTOR_INSTRUCTION
+
+
+def test_the_outline_names_questions_and_solutions(client) -> None:
     item = payload(tool(client, "get_material", id="multipath"))
     outline = {line["slide_id"]: line for line in item["parts"][0]["outline"]}
-    assert outline["two-path-solution"] == {"page": 5, "title": "Solution: two paths",
-                                            "slide_id": "two-path-solution", "kind": "solution"}
+    solution = outline["two-path-solution"]
+    assert solution.pop("excerpt")
+    assert solution == {"page": 5, "title": "Solution: two paths", "slide_id": "two-path-solution", "kind": "solution"}
     assert outline["two-path-question"]["kind"] == "question"
     assert outline["two-path-question"]["excerpt"] and "kind" not in outline["many-paths"]
-    assert TUTOR_INSTRUCTION in item["instruction"] and "kind is solution" in item["instruction"]
-    assert "instruction" not in payload(tool(client, "get_material", id="two-paths"))
+    assert "instruction" not in item
 
 
-def test_a_search_hit_on_a_solution_is_marked(client) -> None:
+def test_a_search_hit_on_an_open_solution_is_not_marked(client) -> None:
     result = payload(tool(client, "search_materials", query="quarter of a wavelength"))
-    policies = {h.get("slide_id"): h.get("policy") for h in result["hits"]}
-    assert policies.pop("two-path-solution") == "tutor" and not any(policies.values())
-    assert result["instruction"] == TUTOR_INSTRUCTION
-    assert "instruction" not in payload(tool(client, "search_materials", query="raised cosine"))
+    assert "two-path-solution" in [h.get("slide_id") for h in result["hits"]]
+    assert not any("policy" in h for h in result["hits"]) and "instruction" not in result
 
 
 def test_a_solution_in_a_private_deck_stays_unreadable(tmp_path, monkeypatch) -> None:
@@ -151,7 +161,7 @@ def test_a_stack_marked_as_a_solution_covers_its_slides() -> None:
 
 def test_a_question_slide_says_so_and_names_the_solution(client) -> None:
     slide = read(client, "two-path-question")
-    assert slide["note"] == (QUESTION_SLIDE_NOTE
+    assert slide["note"] == (EXAMPLE_SLIDE_NOTE
                              + " The worked solution is on page 5 (two-path-solution).")
     assert slide["questions"] == [{"unit": "Alpha Unit", "qtag": QTAG,
                                    "portal_url": f"{LINK_URL}/two-path-resolution"}]

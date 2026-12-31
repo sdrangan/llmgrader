@@ -13,7 +13,7 @@ have it graded again. There are four ways to work:
 
 | | [Portal](./grade.md) | [Your work repo](./local.md) | [Your work repo + agent](./claude.md) | [Chat](./mcp.md) |
 |---|---|---|---|---|
-| **What it is** | Answer in a box on the course's web page | Answer in files on your computer, and grade them with commands | The same files, but you ask an agent, such as Claude Code | Discuss the course with Claude, ChatGPT or another assistant that can read it |
+| **What it is** | Answer in a box on the course's web page | Answer in files on your computer, and grade them with commands | The same files, but you ask an agent, such as Claude Code, GitHub Copilot or Codex | Discuss the course with Claude, ChatGPT or another assistant that can read it |
 | **Set-up** | An API key | Clone the course repo, make your work repo, install Python and the tool, save an API key | The same, and an agent. The agent does part of the set-up | Connect the assistant to the course. No API key |
 | **Official grades** | Yes | Yes | Yes | **No**, only practice estimates |
 | **File for Gradescope** | Yes | Yes | Yes | **No** |

@@ -636,6 +636,14 @@ def test_a_check_that_waits_before_its_first_result_is_one_line(tmp_path, capsys
     assert "[wait]  points_check: uses X, which is not set yet\n" in capsys.readouterr().out
 
 
+def test_grade_cannot_be_shortened(tmp_path, capsys):
+    lab = steps.Lab()
+    lab.add(steps.GradeStep("grade_it"))
+    with pytest.raises(SystemExit) as e:
+        lab.main(["--gra", "grade_it"])
+    assert e.value.code == 2 and "unrecognized arguments" in capsys.readouterr().err
+
+
 def test_an_instruction_has_no_outcome(tmp_path):
     lab = guided(tmp_path)
     done = lab.run()
