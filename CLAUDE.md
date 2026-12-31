@@ -673,7 +673,7 @@ for each repository, and match on the whole `owner/repo` only, in the browser an
 leaves the job before anything else runs. **It is never in a message, a log, a prompt, a row or a file,**
 so every error about one is a fixed text. `_token_headers` gives it to three hosts and refuses all others.
 A request with a token neither reads nor fills the file cache. The raw host is asked first, and the contents
-API only when that gives a 404: it is not known here whether raw takes fine-grained tokens. `Submission.private`
+API only when that gives a 404: raw took a real fine-grained token on 2026-12-31, but GitHub does not document it. `Submission.private`
 decides whether file text stays out of `raw_prompt`.
 
 **Uploads in the Gradescope download.** `static/js/graded-files.js` keeps the last graded upload of each
@@ -706,6 +706,12 @@ only the second. The course connector is in three files, one for each agent (`st
 cloud, where there is no environment. No option of the tool or of `lab_build.py` can be shortened, or a rule about `--yes` or `--grade` would miss it. A cloud session of Claude can add a key only as a header, so `header_key` in `routes/api.py` reads
 `ProviderKey.header`, after the body's key and only for the model's own company. `/api/models` returns `header_keys`, names of companies and never a key.
 `keys.HEADERS` in the tool is a copy, and a test holds them equal.
+
+**A student's whole repository** (`plans/private_projects.md`; steps 1 to 3 built, the student's tool not yet). `<tool>repository</tool>`:
+the grade job opens the repository in the answer (`services/repository.py`) before any paid call, and the model asks for files in rounds
+(`services/repository_tools.py`, with a loop in each caller). One deadline covers everything, and **no request to a model starts after it**,
+so the SDKs' own retries are off there. What was sent is never edited, only added to: Claude's thinking is valid only so, and the cache
+needs it. The files' text is in tool results alone, never in `raw_prompt`. `store` is false for these and for private labs.
 
 **Signed grades.** With `<digitalsign>` and `LLMGRADER_PRIVATE_KEY`, a finished job's result has `signed`, a record of
 the grade that the portal signed. `POST /c/<id>/api/submission/<unit>` takes a unit's grades, checks each record, works out the

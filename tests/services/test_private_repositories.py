@@ -1,8 +1,8 @@
 """Files from a private GitHub repository, read with the student's token (plans/file_submissions.md).
 
 A stand-in for GitHub answers as it does: 404 for a private file asked for without a
-token that opens it. No test reaches GitHub. Whether the raw host takes a fine-grained token
-is not known here, so both answers are tried.
+token that opens it. No test reaches GitHub. The raw host took a real fine-grained
+token on 2026-12-31, but GitHub does not document it, so both answers are tried.
 """
 
 import base64
@@ -253,3 +253,23 @@ def test_a_test_waits_for_nobody(client, hub, monkeypatch):  # noqa: F811
 def test_an_assistant_is_told_to_keep_away_from_the_token(client):  # noqa: F811
     said = tool(client, "get_question", unit="Lab", qtag="Lab one")[0]["submission"]["how_to_submit"]
     assert "private GitHub repository" in said and "never ask for it" in said
+
+
+@pytest.mark.parametrize("source, stored", [("private-github", False), ("folder", False), ("github", None)])
+def test_openai_is_asked_not_to_keep_files_that_are_not_published(client, hub, monkeypatch, source, stored):  # noqa: F811
+    from fake_openai import FakeOpenAI
+
+    fake = FakeOpenAI(json.dumps({"full_explanation": "w", "feedback": "f", "points": 1}))
+    monkeypatch.setenv("OPENAI_BASE_URL", fake.url)
+    try:
+        if source == "folder":
+            upload(client, {"lab.py": CODE, "plots/p.png": png()}, source=source)
+        elif source == "private-github":
+            private(client)
+        else:
+            monkeypatch.setattr(lab_submission, "fetch", lambda *a: lab_submission.Submission(source="github", commit=COMMIT))
+            grade(client)
+        request, = fake.requests
+        assert request.get("store") is stored
+    finally:
+        fake.close()

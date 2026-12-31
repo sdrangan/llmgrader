@@ -229,5 +229,5 @@ def test_the_examples_cover_the_response_types_and_the_sources():
     questions = [q for p in EXAMPLES for q in ET.parse(p).getroot().findall("question")]
     files = [read_submission(q)["sources"] for q in questions if q.find("submission") is not None]
     assert set(SOURCES) in map(set, files) and len(files) >= 3
-    assert any(q.findtext("tool") == "web_search" for q in questions)
+    assert any(q.findtext("tool") == "repository" for q in questions)
     assert any(q.find("submission") is None and q.find("tool") is None for q in questions)

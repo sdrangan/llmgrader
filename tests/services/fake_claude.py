@@ -38,6 +38,9 @@ class FakeClaude:
         self.hold_at: str | None = None
         self.holding = threading.Event()
         self.go = threading.Event()
+        #: Tool calls to make before the reply, ``[(name, input), ...]`` for each request.
+        self.tool_rounds: list[list[tuple[str, dict]]] = []
+        self.usage = {"input_tokens": 100}
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -89,7 +92,7 @@ class FakeClaude:
     def events(self, body: dict):
         yield {"type": "message_start", "message": {
             **self.message(body), "content": [], "stop_reason": None,
-            "usage": {"input_tokens": 100, "output_tokens": 1}}}
+            "usage": {**self.usage, "output_tokens": 1}}}
 
         shown = body.get("thinking", {}).get("display") == "summarized"
         for index, summary in enumerate(self.thinking):
@@ -110,6 +113,17 @@ class FakeClaude:
             yield {"type": "content_block_stop", "index": index}
 
         index = len(self.thinking)
+        if self.tool_rounds and body.get("tools") and body.get("tool_choice", {}).get("type") != "none":
+            for number, (name, arguments) in enumerate(self.tool_rounds.pop(0), index):
+                yield {"type": "content_block_start", "index": number, "content_block": {
+                    "type": "tool_use", "id": f"call{len(self.requests)}_{number}", "name": name, "input": {}}}
+                yield {"type": "content_block_delta", "index": number,
+                       "delta": {"type": "input_json_delta", "partial_json": json.dumps(arguments)}}
+                yield {"type": "content_block_stop", "index": number}
+            yield {"type": "message_delta", "usage": {"output_tokens": 40},
+                   "delta": {"stop_reason": "tool_use", "stop_sequence": None}}
+            yield {"type": "message_stop"}
+            return
         yield {"type": "content_block_start", "index": index,
                "content_block": {"type": "text", "text": ""}}
         cut = self.text.index(self.hold_at) if self.hold_at else len(self.text)

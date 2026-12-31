@@ -62,10 +62,10 @@ A question has one of three response types:
 |---|---|---|---|
 | **Typed answer** | Text, math, short code, a photo of handwritten work | Nothing extra | The text and the attached images |
 | **File submission** | Files that you can name in advance. A [lab](./labs.md) is one use of it | [`<submission>`](./labformat.md#the-files-students-submit) | The listed files, plots included |
-| **Open project** | Files that you can't name in advance | [`<tool>web_search</tool>`](#-tool-element-optional) | A public link in the answer, by browsing it |
+| **Open project** | Files that you can't name in advance | [`<tool>repository</tool>`](#-tool-element-optional) | The files that it chooses in the GitHub repository that the answer links to |
 
-An open project has limits: it needs an OpenAI model, the model can't see plots, and it reads
-whatever is at the link at that moment. If you can name the main files, use a file submission. A
+An open project has limits: the model chooses what to read, so it can miss a file, and it can't read
+PDF files. If you can name the main files, use a file submission. A
 question can't be both, and `llmgrader_validate` reports one that tries.
 
 ---
@@ -335,21 +335,34 @@ Requests a built-in tool for the LLM grader when grading this question.
 Example:
 
 ```xml
-<tool>web_search</tool>
+<tool>repository</tool>
 ```
 
-You may include more than one `<tool>` element, but currently only one tool value is supported:
+A question can have one of two tools, and not both:
 
-- `web_search` — allows the model to search the web and open pages during grading
+- `repository` — the model reads files from the student's GitHub repository, public or private
+- `web_search` — the model searches the web and opens pages
+
+### `repository`
+
+Use it for an [open project](#how-students-answer). The student puts a link to a repository, or to a folder in
+it, in the answer, with any notes on where to look. The portal opens the repository at its latest commit and shows the
+model the list of files, and the model asks for the ones that it needs.
+
+- **Private repositories** work with a token that the student saves on the portal. See
+  [Private Repositories](../../student/private.md). The model never gets the token.
+- **Limits:** up to 40 files, of which 10 are images, 12 requests to the model and 5 minutes. It can't read PDF files, so ask for Markdown.
+- **The feedback** names the commit and the files that were read.
+- **Cost:** a large project on a `complex` model can cost one or two dollars. Try one with
+  `llmgrader_test run` first, which reads public repositories only.
+- **Changing from `web_search`:** take out grading notes about searching, URLs and links that can't be opened. If the portal can't open
+  a repository, it says so and grades nothing.
+
+### `web_search`
 
 Why use `web_search`:
 
-Its main use is an [open project](#how-students-answer): the student gives a link to a public GitHub
-repository, and the grader opens and critiques the files. Only OpenAI models can do this. If you can
-name the files, use [`<submission>`](./labformat.md#the-files-students-submit) instead, and never both
-in one question.
-
-It can also be used:
+Only OpenAI models can do this. Use it:
 - when correctness depends on current external information rather than only the reference solution
 - when students must analyze live documentation, standards, product details, or public web resources
 - when you want the grader to verify claims against an authoritative source during evaluation
@@ -416,7 +429,7 @@ Rules of thumb:
   error in step 2 should not necessarily cost the student step 4 — proofs,
   multi-part derivations, short code.
 - **Move to `complex`** for project plans, reports, anything with a long input,
-  and anything using `<tool>web_search</tool>`.
+  and anything using `<tool>`.
 - **Do not upgrade "to be safe."** `complex` costs roughly 18x `simple` per
   graded question, and on routine work it does not grade better.
 

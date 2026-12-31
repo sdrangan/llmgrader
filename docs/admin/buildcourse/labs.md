@@ -22,7 +22,7 @@ Use one when the answer is too big for a box:
 | A derivation, a short answer, a sketch, a few lines of code | An ordinary question |
 | A program with its plots, a simulation, a data analysis, a short report | A lab |
 | A project with files you can name in advance: code, results and a write-up | A lab, with a part for each milestone |
-| A project whose files you can't name in advance | A question with [`<tool>web_search</tool>`](./unitxml.md#-tool-element-optional), which cannot see plots |
+| A project whose files you can't name in advance | A question with [`<tool>repository</tool>`](./unitxml.md#-tool-element-optional) |
 
 A long lab, or one with a slow or a hardware step, can run in steps: see
 [Build a Lab in Steps](./labsteps.md). This page comes first, since most of it is the same.

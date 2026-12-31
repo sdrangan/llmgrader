@@ -1,7 +1,7 @@
 # Plan: file submissions from GitHub or the student's computer
 
-**Status: all four steps are built (2026-12-29). Step 1 is merged.** One thing is not confirmed: that a
-real fine-grained token works, which needs one from Sundeep. Sundeep agreed to all four
+**Status: all four steps are built (2026-12-29). Step 1 is merged.** A real
+fine-grained token was confirmed to work on 2026-12-31, on the raw host too. Sundeep agreed to all four
 decisions on 2026-12-29, as recommended. It extends `lab_documents.md` and
 `lab_checks.md`. The request it answers is at the end, word for word.
 
@@ -220,7 +220,7 @@ upload.
   repository or without Contents access. GitHub may answer the same way for some of these. If
   so, the message names both.
 
-**To confirm first.** Reports disagree on whether `raw.githubusercontent.com` accepts a
+**Confirmed on 2026-12-31: it does.** Reports disagree on whether `raw.githubusercontent.com` accepts a
 fine-grained token, and I found no GitHub page that settles it. If it ignores one, every file
 would look missing. The test needs a small private repository and a token from Sundeep. If it
 fails, GitHub's documented contents API is the way, and that is a third host (decision 4). Its

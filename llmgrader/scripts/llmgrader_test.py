@@ -24,6 +24,7 @@ import os
 import sys
 
 from llmgrader.scripts._columns import column_widths, pad
+from llmgrader.services.repository_tools import MAX_ROUNDS
 from llmgrader.services.gradetests import (
     DEFAULT_REPORT_PATH,
     DEFAULT_TIMEOUT,
@@ -447,6 +448,8 @@ def _print_dry_run(report, options: RunOptions) -> None:
     (model_width,) = column_widths(((model_id,) for model_id in report.planned_by_model), [24])
     for model_id, count in sorted(report.planned_by_model.items()):
         print(f"  {pad(model_id, model_width)}{count:>6}")
+    if report.planned_projects:
+        print(f"  {report.planned_projects} of them read a student's repository, in up to {MAX_ROUNDS} requests each")
 
     # The plan already resolved the submission, so a dry run is where an
     # ambiguous qtag or a missing signing key shows up -- before the money.

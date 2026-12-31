@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- An open project: the files cannot be named in advance, so the model browses a
-     public link.  OpenAI models only, it cannot see plots, and no fixed version is graded.
-     Never put <tool>web_search</tool> and <submission> in one question. -->
+<!-- An open project: the files cannot be named in advance, so the model reads what it
+     needs from the student's GitHub repository, public or private.  It cannot read PDF files.
+     Never put <tool>repository</tool> and <submission> in one question. -->
 
 <unit id="open_project" title="Open project" version="1.0">
     <question qtag="Project proposal" preferred_model="complex">
         <question_text><![CDATA[
-        <p>Propose a project that uses a sensor to control something. Put the proposal in a public GitHub repository, in files of your choice. In your answer, give the link, and say in a few sentences where to find each of these:</p>
+        <p>Propose a project that uses a sensor to control something. Put the proposal in a GitHub repository, in files of your choice. In your answer, give the link, and say in a few sentences where to find each of these:</p>
         <ul>
             <li>The goal, with a number that says when it is met</li>
             <li>The parts of the system, and what passes between them</li>
@@ -21,7 +21,7 @@
         <parts>
             <part><part_label>all</part_label><points>4</points></part>
         </parts>
-        <tool>web_search</tool>
+        <tool>repository</tool>
         <rubrics>
             <item id="goal" point_adjustment="+2">
                 <display_text>The goal has a number that can be measured</display_text>
@@ -34,7 +34,7 @@
         </rubrics>
         <rubric_total>sum_positive</rubric_total>
         <grading_notes><![CDATA[
-        Open the repository, and quote the file that each score rests on. If it cannot be opened, say so and give no points for what could not be read.
+        Quote the file that each score rests on. Give no points for what is not in the repository.
         ]]></grading_notes>
     </question>
 </unit>

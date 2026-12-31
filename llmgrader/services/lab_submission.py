@@ -44,7 +44,7 @@ from llmgrader.services.lab_rules import CheckResult, RuleError
 
 REFS_URL = "https://github.com/{owner}/{repo}.git/info/refs?service=git-upload-pack"
 RAW_URL = "https://raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}"
-#: Only for a private repository, and only if the raw host does not take the token.
+#: Only for a private repository, and only if the raw host does not give the file.
 #: GitHub documents this one for fine-grained tokens. Its limit is the student's own.
 API_URL = "https://api.github.com/repos/{owner}/{repo}/contents/{path}?ref={commit}"
 
@@ -166,7 +166,7 @@ class Submission:
                            for f in self.files if not f.problem)
         source = (f", from commit [`{self.commit[:7]}`]({self.url})" if self.commit
                   else ", uploaded" if self.uploaded else "")
-        text = f"Files graded{source}: {graded}."
+        text = f"Files graded{source}: {graded or 'none'}."
         if self.problems:
             text += " Not graded: " + "; ".join(self.problems) + "."
         if self.checks and self.checks.state == "current":
@@ -376,7 +376,9 @@ def _token_headers(url: str, token: str) -> dict[str, str]:
     if parts.scheme == "https" and parts.netloc == "raw.githubusercontent.com":
         return {"Authorization": f"token {token}"}
     if parts.scheme == "https" and parts.netloc == "api.github.com":
-        return {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw+json"}
+        # The contents of a file as they are, and anything else as JSON.
+        kind = "raw+json" if "/contents/" in parts.path else "json"
+        return {"Authorization": f"Bearer {token}", "Accept": f"application/vnd.github.{kind}"}
     raise SubmissionError(GITHUB_BUSY)
 
 
@@ -455,16 +457,19 @@ def try_token(repository: str, token: str) -> None:
         _branches(session, link, time.monotonic() + FETCH_SECONDS, token)
 
 
-def _branches(session: requests.Session, link: lab_rules.GitHubLink, deadline: float,
-              token: str | None) -> tuple[str | None, dict[str, str]]:
-    """``(default branch, {branch: commit})``."""
+#: For a link that nothing but a public repository can answer.
+PUBLIC_ONLY = "{url} is private, or does not exist. This way of submitting can only read a public repository."
+
+
+def _branches(session: requests.Session, link: lab_rules.GitHubLink, deadline: float, token: str | None,
+              closed: str = PUBLIC_ONLY) -> tuple[str | None, dict[str, str]]:
+    """``(default branch, {branch: commit})``.  *closed* is the message for a repository that needs a token."""
     status, body = http_get(session, REFS_URL.format(owner=quote(link.owner), repo=quote(link.repo)),
                             MAX_REFS_BYTES, deadline, token)
     if status in (401, 403, 404):
         if token:
             raise SubmissionError((BAD_TOKEN if status == 401 else REFUSED_TOKEN).format(repo=_repo_name(link)))
-        raise SubmissionError(f"{link.repo_url} is private, or does not exist. This way of submitting can only read "
-                              "a public repository.")
+        raise SubmissionError(closed.format(url=link.repo_url))
     if 300 <= status < 400:
         raise SubmissionError(f"{link.repo_url} has moved. Give the link to its new address.")
     if status != 200:
@@ -484,6 +489,53 @@ def fetch(url: str, files: list[dict], checks: dict | None = None, token: str | 
         return _fetch(session, url, files, checks, token)
 
 
+def file_reader(session: requests.Session, link: lab_rules.GitHubLink, commit: str, token: str | None,
+                deadline: Callable[[], float]) -> Callable[[str], bytes | None]:
+    """``read(path)`` for one commit of a repository: a file's bytes, or None if it is not there.
+
+    *deadline* is asked at each read, since a project's files are read minutes apart."""
+    def get(address: str, path: str) -> tuple[int, bytes]:
+        until = deadline()
+        if time.monotonic() > until:
+            raise SubmissionError(GITHUB_BUSY)
+        return http_get(session, address.format(owner=quote(link.owner), repo=quote(link.repo), commit=commit,
+                                                path=quote(path)),
+                        lab_rules.MAX_FILE_BYTES, until, token)
+
+    def read(path: str) -> bytes | None:
+        key = (link.owner.lower(), link.repo.lower(), commit, path)
+        data = _cache.get(key)
+        if data is not None:
+            return data
+        status, data = get(RAW_URL, path)
+        if status == 404:
+            return None
+        if status != 200:
+            raise SubmissionError(GITHUB_BUSY)
+        _cache.put(key, data)
+        return data
+
+    # The raw host took a real fine-grained token on 2026-12-31. GitHub does not document that,
+    # and it answers 404 both for a refused one and for a missing file. So ask the API as well, until
+    # one of the two has given a file, and that one alone from then on.
+    addresses = [RAW_URL, API_URL]
+
+    def read_private(path: str) -> bytes | None:
+        for address in list(addresses):
+            status, data = get(address, path)
+            if status == 200:
+                addresses[:] = [address]
+                return data
+            if status in (401, 403) and address == API_URL:
+                raise SubmissionError(REFUSED_TOKEN.format(repo=_repo_name(link)))
+            if status not in (401, 403, 404):
+                raise SubmissionError(GITHUB_BUSY)
+        return None
+
+    # Never through the cache, in either direction.
+    return read_private if token else read
+
+
 def _fetch(session: requests.Session, url: str, files: list[dict], checks: dict | None,
            token: str | None) -> Submission:
     deadline = time.monotonic() + FETCH_SECONDS
@@ -500,47 +552,11 @@ def _fetch(session: requests.Session, url: str, files: list[dict], checks: dict 
     except RuleError as exc:
         raise SubmissionError(f"{exc}.") from exc
 
-    def get(address: str, full: str) -> tuple[int, bytes]:
-        if time.monotonic() > deadline:
-            raise SubmissionError(GITHUB_BUSY)
-        return http_get(session, address.format(owner=quote(link.owner), repo=quote(link.repo), commit=commit,
-                                                path=quote(full)),
-                        lab_rules.MAX_FILE_BYTES, deadline, token)
+    in_repository = file_reader(session, link, commit, token, lambda: deadline)
 
-    def read(path: str) -> bytes | None:
-        full = f"{folder}/{path}" if folder else path
-        key = (link.owner.lower(), link.repo.lower(), commit, full)
-        data = _cache.get(key)
-        if data is not None:
-            return data
-        status, data = get(RAW_URL, full)
-        if status == 404:
-            return None
-        if status != 200:
-            raise SubmissionError(GITHUB_BUSY)
-        _cache.put(key, data)
-        return data
+    def reader(path: str) -> bytes | None:
+        return in_repository(f"{folder}/{path}" if folder else path)
 
-    # Reports differ on whether the raw host takes a fine-grained token, and it answers
-    # 404 both for a refused one and for a missing file. So ask the API as well, until
-    # one of the two has given a file, and that one alone from then on.
-    addresses = [RAW_URL, API_URL]
-
-    def read_private(path: str) -> bytes | None:
-        full = f"{folder}/{path}" if folder else path
-        for address in list(addresses):
-            status, data = get(address, full)
-            if status == 200:
-                addresses[:] = [address]
-                return data
-            if status in (401, 403) and address == API_URL:
-                raise SubmissionError(REFUSED_TOKEN.format(repo=_repo_name(link)))
-            if status not in (401, 403, 404):
-                raise SubmissionError(GITHUB_BUSY)
-        return None
-
-    # Never through the cache, in either direction.
-    reader = read_private if token else read
     source = lab_rules.PRIVATE_GITHUB if token else lab_rules.GITHUB
     found = read_files(files, reader)
     return Submission(found, commit, lab_rules.folder_link(link, commit, folder), read_results(checks, found, reader),
