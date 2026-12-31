@@ -43,13 +43,14 @@ Only if students will work with an agent (`docs/admin/buildcourse/starter.md`).
 
    Without an MCP config, add `--repo <the public course repo's address>` before
    `--dry-run`. Show the list, then run it without `--dry-run`.
-3. **Stop**, and show `README.md` and `CLAUDE.md`. Ask for the course's rules on using
+3. **Stop**, and show `README.md` and `AGENTS.md`. Ask for the course's rules on using
    AI, and write them into both in the instructor's words. If they have none yet,
    say that the students' agent then helps without any limit. Don't invent rules.
 4. The commit, the push and the setting **Settings > General > Template repository**
    on GitHub are theirs. Without the setting, students have no button to copy it.
 
-`README.md` and `CLAUDE.md` are never written again. For the rest, run
+`README.md`, `AGENTS.md` and `CLAUDE.md` are never written again. `CLAUDE.md` holds only the
+line `@AGENTS.md`: if the command says that an older one has more, propose the move. For the rest, run
 `llmgrader_publish_starter <template folder> --check` after an update of
 `llmgrader-lab`. A student who already has a copy does not get changes.
 

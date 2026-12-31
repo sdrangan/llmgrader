@@ -663,7 +663,8 @@ class Lab:
                 stream.reconfigure(errors="replace")
         names = [s.name for s in self.steps]
         ran = [s.name for s in self.steps if not isinstance(s, InstructionStep)]
-        ap = argparse.ArgumentParser(description="Run the lab's steps in order, and say how each one went.")
+        ap = argparse.ArgumentParser(description="Run the lab's steps in order, and say how each one went.",
+                                     allow_abbrev=False)     # so that a rule about --grade also sees each paid run
         ap.add_argument("--list", action="store_true", help="list the steps")
         ap.add_argument("--through", metavar="STEP", choices=names, help="stop after this step")
         ap.add_argument("--keep-going", action="store_true", help="also run the steps that use a failed result")

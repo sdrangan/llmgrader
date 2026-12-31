@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from llmgrader.coursemcp.content import TUTOR_INSTRUCTION
+from llmgrader.coursemcp.content import SEARCH_INSTRUCTION, TUTOR_INSTRUCTION
 from llmgrader.coursemcp.materials import (
     MaterialsError,
     TermIndex,
@@ -287,9 +287,16 @@ def test_a_tutor_items_content_carries_the_instruction(client) -> None:
     assert ok(tool(client, "read_material", id="lab1-soln"))["instruction"] == TUTOR_INSTRUCTION
     found = ok(tool(client, "search_materials", query="SOLUTION_MARKER"))
     assert found["hits"][0]["policy"] == "tutor"
-    assert found["instruction"] == TUTOR_INSTRUCTION
+    assert found["instruction"] == SEARCH_INSTRUCTION and "policy 'tutor'" in SEARCH_INSTRUCTION
     assert "instruction" not in ok(tool(client, "get_material", id="fsm"))
     assert "instruction" not in ok(tool(client, "search_materials", query="mealy"))
+
+
+def test_a_mixed_search_says_which_hits_are_solutions(client) -> None:
+    found = ok(tool(client, "search_materials", query="full"))
+    policies = {h["id"]: h.get("policy") for h in found["hits"]}
+    assert policies["lab1-soln"] == "tutor" and policies["fifo"] is None
+    assert found["instruction"] == SEARCH_INSTRUCTION
 
 
 def test_get_solution_carries_the_same_instruction(client) -> None:

@@ -15,7 +15,7 @@ through it with an agent, and **Manually** says how to do each step without one.
 
 ## Step 1. Open your work repo with an agent
 
-As for [any lab](./lab.md#step-1-open-your-work-repo-with-an-agent): in VS Code, or in a Claude Code session.
+As for [any lab](./lab.md#step-1-open-your-work-repo-with-an-agent): in VS Code with your agent, or in a Claude Code session.
 
 ## Step 2. Start the lab
 

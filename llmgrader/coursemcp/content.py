@@ -45,7 +45,20 @@ TUTOR_INSTRUCTION = (
     "Show it to them only if they ask to see it."
 )
 
-# What a slide that poses a question comes with.
+# The same for a list of search hits, where most are not solutions.
+SEARCH_INSTRUCTION = (
+    "Hits with policy 'tutor' are worked solutions. Use those to help the "
+    "student reason toward the answer, and show them only if the student asks. "
+    "The other hits are ordinary material that you can share freely."
+)
+
+# What a slide comes with when it poses a question that an open slide answers.
+EXAMPLE_SLIDE_NOTE = (
+    "This is a worked example from the lecture. If the student wants to try it "
+    "first, give hints. Otherwise explain it freely, solution included."
+)
+
+# What any other slide that poses a question comes with.
 QUESTION_SLIDE_NOTE = (
     "This slide poses a question for students to work out. Help the student "
     "reason toward the answer; do not work it through unless they ask."

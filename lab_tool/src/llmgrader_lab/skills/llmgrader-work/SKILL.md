@@ -7,8 +7,7 @@ description: Help a student with course questions, labs and projects that they a
 
 The student answers in files in their **work repo**, a private repository of their own. The questions and labs come from the **course repo**, the
 instructor's public one, which is only read. `responses.xml` says which file answers which question, and
-`llmgrader_work` sends the answers to the course portal and brings back a grade. If the command is not found, use
-`python -m llmgrader_lab`. This file is copied from the `llmgrader-lab` package, so don't edit it here.
+`llmgrader_work` sends the answers to the course portal and brings back a grade. This file is copied from the `llmgrader-lab` package, so don't edit it here.
 
 The folder `units/one/problems` below is only an example. `llmgrader_work units` gives the real ones.
 
@@ -16,23 +15,69 @@ The folder `units/one/problems` below is only an example. `llmgrader_work units`
 
 Do these yourself, and say in a line what you did. Skip what is already there.
 
-1. **The command.** Run `llmgrader_work --version`. If it is not found or is older than 0.10, install it: `python -m pip install --upgrade llmgrader-lab`. If
-   Python refuses, make a virtual environment outside this repository.
-2. **The course repo.** `CLAUDE.md` has its address. Clone it beside this folder, under its own name (`../course` below), or run
+1. **The course repo.** `AGENTS.md` or `CLAUDE.md` has its address. Clone it beside this folder, under its own name (`../course` below), or run
    `git -C ../course pull --ff-only` if it is there. Without Git, download its zip from GitHub, and unpack it there. If there is no address,
    ask the student. Never put it inside the work repo.
+2. **Python,** as in [Python and the command](#python-and-the-command).
 3. **The unit.** `llmgrader_work units ../course` lists the units with their folders. If more than one fits what the student said, ask which.
 4. **Earlier work.** In a cloud session, look for it on other branches first: [Where the work is](#where-the-work-is).
 5. **Start it,** as below. Then say which questions are required, and offer the first required one that is not answered.
 
-**In a cloud session,** the portal can be blocked. If a command says that the portal can't be reached, do [In a cloud session](#in-a-cloud-session), and go on after
-it. Otherwise leave the key until the first grade.
+**If a command says that the portal can't be reached,** something between you and it may be the cause. In a cloud session, do
+[In a cloud session](#in-a-cloud-session), and go on after it. On the student's computer, see [If your commands are restricted](#if-your-commands-are-restricted).
+Otherwise leave the key until the first grade.
 
 "Which is the first required problem?" is answered by `llmgrader_work check units/one/problems`, which lists the questions in order. Those without
 "(optional)" are required. Show its text from `questions.html`.
 
 When the student gives an answer in the chat and asks you to add it, write it in that question's file in their own words. It is for the
 question that you last talked about, unless it clearly answers another one: then ask first. Say so if you would change something, and let them decide.
+
+## Python and the command
+
+The tool runs a lab's code with its own Python. So the tool and the lab's packages go in the same environment.
+
+**On the student's computer,** use a virtual environment, and never install into the system Python or conda's `base` unless the student asks for it.
+
+1. Read what the course says: the set-up page and `requirements.txt` in `../course`. If it asks for another kind of environment, follow it.
+2. Otherwise use `../.venv`, beside the two repositories. If it is there, use it, and don't make another.
+3. If it is not there, say in one message what you will make and install, and ask once. Then, on Windows:
+
+   ```bash
+   python -m venv ../.venv
+   ../.venv/Scripts/python -m pip install --upgrade llmgrader-lab -r ../course/requirements.txt
+   ```
+
+   On Mac and Linux, it is `python3` in the first line and `../.venv/bin/python` in the second. Leave out `-r ...` if the course has no such file.
+4. In VS Code, tell the student to choose this environment with **Python: Select Interpreter**, so that their own runs use it too.
+
+**In a cloud session,** use the Python that is there, since the computer is temporary and may have been set up for the course. Install only what
+is missing. Make `../.venv` only if Python refuses to install.
+
+**Run the commands in one form,** from the top of the work repo, since those are the ones that the student may have allowed:
+
+| | Windows | Mac and Linux | Cloud |
+|---|---|---|---|
+| The tool | `../.venv/Scripts/llmgrader_work` | `../.venv/bin/llmgrader_work` | `llmgrader_work` |
+| A lab in steps | `../.venv/Scripts/python labs/one/lab_build.py` | `../.venv/bin/python labs/one/lab_build.py` | `python labs/one/lab_build.py` |
+
+Don't activate the environment, change folder first, or join commands with `&&`. Below, `llmgrader_work` and `python` stand for the forms in this table.
+When you give the student a command to run, give it in the same form. If the environment has no `llmgrader_work`, its Python runs the same with
+`-m llmgrader_lab`.
+
+See the version with `llmgrader_work --version`. If it is older than 0.11, update it in the same environment. If a package is missing, install it there
+too, and never anywhere else.
+
+### If your commands are restricted
+
+Some agents run commands in a sandbox: without the internet, or with writing allowed only in the open folder. Then the first try of these can fail,
+though nothing is wrong with the portal, the course repo or Python:
+
+- anything that reaches the portal, GitHub or a package index: `start`, `check`, `grade`, `git pull`, installing
+- anything that writes outside the work repo: the course repo, `../.venv`, and `set_key`, which saves in the home folder
+
+Ask for permission to run that command outside the sandbox, and say what it does. Do that before you tell the student that the portal is down, and
+never put the course repo, the environment or a key inside the work repo to get around it.
 
 ## Helping with a question
 
@@ -54,7 +99,8 @@ leaves the first step open, ask how they would like to begin, and offer a few wa
 
 Be a good tutor. When the student is stuck, or asks how to start, help them: start from what they have tried, explain
 the idea, work a similar example, give the next step, look for the mistake in their work. Give as much as they ask
-for, without a lecture on whether they should have asked. If a course connector for LLM Grader is there, its tools
+for, without a lecture on whether they should have asked. If you can search the web, do so when it helps, such as for a library's
+documentation, and give the student the link. If a course connector for LLM Grader is there, its tools
 have the course's materials and the question's rubric.
 
 - `questions.html` in the unit's folder has the questions as text. A lab's `RUBRIC.md` says what is graded.
@@ -111,11 +157,12 @@ If it prints `[FIX]`, say what to fix. **Ask before you commit or push,** and sh
 
 ### A lab in steps
 
-A lab with a `lab_build.py` runs one step at a time. Run it in the lab's folder, with the Python that has the lab's packages:
+A lab with a `lab_build.py` runs one step at a time. Run it from the top of the work repo, in the form of
+[Python and the command](#python-and-the-command):
 
 ```bash
-python lab_build.py --list
-python lab_build.py --through points_check
+python labs/one/lab_build.py --list
+python labs/one/lab_build.py --through points_check
 ```
 
 - **In the list, `YOU` is what the student does,** `runs` is what the lab does, and `paid` is a grade. Each run ends with `Next`: the instruction to follow now.
@@ -124,7 +171,7 @@ python lab_build.py --through points_check
 - `[TODO]` is not written yet, `[FIX]` is wrong, and `[wait]` uses something from an earlier step. So fix the first `[FIX]` or `[TODO]` first.
   `[note]` is something to do that no step can check: remind them of it before that part is graded.
   `[ok]` on a step that is not a check says only that it ran.
-- **To see what a step made,** use `python -c "from llmgrader_lab.steps import load; print(load('draw')['Xtr'][:5])"`, and show the student
+- **To see what a step made,** use `python -c "from llmgrader_lab.steps import load; print(load('draw', 'labs/one')['Xtr'][:5])"`, and show the student
   a few rows or the plot in `results/`. Only for results that this student's own run made: opening them can run code.
 - `[saved]` is a slow step that did not run again. Ask before `--redo`: it can be a measurement that takes time or hardware.
 - Never edit `lab_build.py` or `checks.py`. The portal compares them with the instructor's.
@@ -192,15 +239,16 @@ it stops because a grade was not copied, ask the student which to copy.
 
 ## In a cloud session
 
-`CLAUDE_CODE_REMOTE` is `true` there. The computer is deleted later, and `set_key` cannot be used. Instead, the environment keeps the key, and
+This is for Claude Code in the cloud, where `CLAUDE_CODE_REMOTE` is `true`. With another company's cloud agent, saving a key this way does not
+work: help with the answers there, and tell the student to have them graded on their own computer. The computer is deleted later, and `set_key` cannot be used. Instead, the environment keeps the key, and
 adds it to each request to the portal, so that nobody in the session sees it.
 
-1. Take the portal's host from `CLAUDE.md` or `responses.xml`, such as `portal.example.com`.
+1. Take the portal's host from `AGENTS.md`, `CLAUDE.md` or `responses.xml`, such as `portal.example.com`.
 2. Ask whether their key is from OpenAI or Anthropic, if you don't know. **Never ask for the key itself.**
 3. **Before the form opens, tell them:**
    - The form may call the field **Token**. That is where the API key goes.
    - Where to get a key, if they have none. OpenAI: https://platform.openai.com/api-keys. Anthropic: https://platform.claude.com, under **API keys**.
-   - An API key is not part of a ChatGPT or Claude subscription. It is billed separately, and the account needs credit.
+   - An API key is not part of a ChatGPT, Claude or GitHub Copilot subscription. It is billed separately, and the account needs credit.
    - The key is shown only once, so copy it right away. It goes in the form, and never in the chat.
 4. If you have the tool `request_credential`, call it with that host, the type `bearer`, no prefix, and the header name from this table. The
    student gets a form for the key. It also allows the host, which is blocked otherwise.

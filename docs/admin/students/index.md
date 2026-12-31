@@ -13,7 +13,7 @@ can add them at any time, and offer several at once.
 
 | | Portal | Their work repo | Their work repo + agent | Chat |
 |---|---|---|---|---|
-| **What students do** | Answer on the web page | Write answers in files, and grade them with commands | The same, by asking an agent such as Claude Code | Discuss the course with their own AI |
+| **What students do** | Answer on the web page | Write answers in files, and grade them with commands | The same, by asking an agent such as Claude Code, GitHub Copilot or Codex | Discuss the course with their own AI |
 | **What you set up** | Nothing more | [A public course repo](./classrepo.md), with [each unit published](../buildcourse/local.md) | The same, and [a template to copy](../buildcourse/starter.md) | [The course MCP](../mcp/overview.md) |
 | **What they set up** | An API key | Two repos, Python, the tool, an API key | The same, with the agent's help | A connection. No API key |
 | **Official grades** | Yes | Yes | Yes | **No**, only practice estimates |
@@ -48,7 +48,7 @@ release first. If there is none yet, pin `@main`, and deploy with **Manual Deplo
 
 In your private course folder:
 
-> I'd like students to answer unit 1 in their own files, with Claude. Set up what's missing.
+> I'd like students to answer unit 1 in their own files, with an agent. Set up what's missing.
 
 It finds out what you already have, and does these steps with you.
 

@@ -28,7 +28,7 @@ llmgrader_work submit units/one/problems              # make the zip that you up
 - **`copy_grades`** copies your last grades from `grades/` to `grades_final/`. The next grade replaces the first, and never the second.
 - **`submit`** hands nothing in by itself: you upload `grades_final/submission.zip` to Gradescope.
 - **To do one question,** add its name or number, such as `llmgrader_work grade units/one/problems 2`.
-- **AI agents** such as Claude Code get a skill from `start`, so that you can say "Grade this and give me the feedback", or
+- **AI agents** such as Claude Code, GitHub Copilot and Codex get a skill from `start`, so that you can say "Grade this and give me the feedback", or
   "I am stuck on question 2. How do I start?"
 
 Don't put your answers in a public repository, where classmates could read them.

@@ -75,9 +75,9 @@ It has the questions' names, and **no question text, solution, rubric or note**.
 Publish again after you add, remove or rename a question. `--check` tells you if the public copy is out of date. When
 students run `start` again, new questions are added to their file, and what they wrote stays.
 
-## A starter repository for Claude
+## A starter repository for agents
 
-With a small public repository that students copy, they can do a whole unit by talking to Claude. See
+With a small public repository that students copy, they can do a whole unit by talking to an agent. See
 [A Starter Repository for Students](./starter.md).
 
 ## Good to know

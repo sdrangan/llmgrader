@@ -6,6 +6,15 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **Any agent, and a virtual environment** (`llmgrader-lab` 0.11.0). The students' skill works with Claude Code, GitHub Copilot and Codex: `start` and the starter
+  put it in `.claude/skills` and `.agents/skills`, and the starter has an `AGENTS.md`. On a student's computer, the agent installs into `../.venv`, beside the repos, and
+  never into the system Python. In the cloud it uses the Python that is there. Claude Code no longer asks before a lab's free steps or the course connector. The tool and `lab_build.py`
+  take no shortened options.
+- **A solution on an open slide is a worked example.** The course MCP lets the assistant show it freely, and the same solution from the portal. A search says which of its hits are
+  solutions to hold back.
+- **Guidelines for any agent.** The guide and the authoring skill say how to write `agent_guidelines.md` so that it fits every agent.
+- **Upgrading a starter:** run `llmgrader_publish_starter` again with `llmgrader-lab` 0.11, and move your own rules from `CLAUDE.md` to `AGENTS.md`. Students who already have a copy keep their old
+  `.claude/settings.json`. Run `llmgrader_agent_setup` for the new authoring skill.
 - **Fixes from the first lab converted to steps** (`llmgrader-lab` 0.10.1). `check` says when the lab's files are not the portal's version, in place of "tell
   your instructor". A step that made no plot says to return the figure, and a waiting step names only the step that sets the variable.
   `llmgrader_publish_lab` warns of files that students still get and the lab no longer publishes. `llmgrader_validate` takes a folder.

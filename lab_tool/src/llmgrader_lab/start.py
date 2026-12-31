@@ -214,15 +214,17 @@ def warn_if_public(dest: Path, typed: list) -> None:
 def add_skill(root: Path) -> None:
     """Copy the skill for the student's AI agent. The work can be done without it, so nothing here stops it."""
     try:
-        path, state = skill.install(root)
+        copies = skill.install(root)
     except OSError as e:
         print(f"The skill for your AI agent could not be copied: {e}")
         return
-    print({"new": f"Added a skill for your AI agent, in {shown(path)}. You can ask it: \"Grade this and give me the "
-                  "feedback\", or \"I am stuck, how do I start?\"",
-           "updated": f"Updated the skill for your AI agent, in {shown(path)}",
-           "same": f"The skill for your AI agent is up to date, in {shown(path)}",
-           "edited": f"Left alone, since it was edited: {shown(path)}. To get the new one, delete it and run this again"}[state])
+    for state in dict.fromkeys(state for _, state in copies):
+        at = " and ".join(shown(path) for path, s in copies if s == state)
+        print({"new": f"Added a skill for your AI agent, in {at}. You can ask it: \"Grade this and give me the "
+                      "feedback\", or \"I am stuck, how do I start?\"",
+               "updated": f"Updated the skill for your AI agent, in {at}",
+               "same": f"The skill for your AI agent is up to date, in {at}",
+               "edited": f"Left alone, since it was edited: {at}. To get the new one, delete it and run this again"}[state])
 
 
 def agent_setup(folder: Path) -> int:

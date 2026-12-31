@@ -116,8 +116,8 @@ text from the package.
 
 | `data-kind` | What the assistant gets |
 | --- | --- |
-| `question` | A note that the question is for students to work out, and which slide has the solution |
-| `solution` | The same instruction as [`get_solution`](./overview.md): help the student reason, and show the solution only if they ask. The outline gives its title alone. |
+| `question` | If an open slide has the solution: a note that this is a worked example, with hints for a student who wants to try it first, and which slide has the solution. If not: a note that the question is for students to work out |
+| `solution` | The slide, like any other, for the assistant to explain freely |
 
 Any slide may have `data-question` on its `<section>`, with several references
 separated by spaces. A concept slide then points to the questions that ask
@@ -127,8 +127,11 @@ The links go both ways. A slide gives each question and its page on the portal.
 A question gives its slides. A past exam that only the MCP serves has no page on
 the portal.
 
-**A solution slide is public.** The instruction guides the assistant, and does
-not hide the slide. To hold a solution back, add its slide after class.
+**A solution on a slide is a worked example.** The student can turn to it, so the
+assistant shows it freely, and does so too when it gets the same solution from
+[`get_solution`](./overview.md). To hold a solution back, add its slide after
+class. In a deck of a kind that you mark
+[`tutor`](./package.md), every slide comes with the instruction to show it only if the student asks.
 
 ---
 

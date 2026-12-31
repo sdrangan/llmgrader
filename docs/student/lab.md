@@ -24,7 +24,7 @@ files, and the steps are the same. What the agent says is shortened here, and yo
 
 If you don't have a work repo yet, [set up your repositories](./repo.md) first. Then open it in one of these:
 
-- **VS Code,** with the folder of your work repo open, and an agent such as Claude Code in it.
+- **VS Code,** with the folder of your work repo open, and an agent in it: Claude Code, GitHub Copilot or Codex. See [Which agent?](./claude.md#which-agent)
 - **A Claude Code session** with your work repo: on your computer in the Claude desktop app, or in the cloud at
   [claude.ai/code](https://claude.ai/code). See [Do a Unit with an Agent](./claude.md#before-you-start).
 
@@ -171,9 +171,9 @@ With an agent, tell it what you see. Otherwise:
 
 | What you see | What to do |
 |---|---|
-| `llmgrader_work` is not recognized, or not found | Run `python -m llmgrader_lab` in its place, such as `python -m llmgrader_lab check labs/kde` |
+| `llmgrader_work` is not recognized, or not found | [Activate your environment](./repo.md#3-set-up-python). Or run `python -m llmgrader_lab` in its place, such as `python -m llmgrader_lab check labs/kde` |
 | `has no responses.xml` | Give the lab's own folder, such as `../mycourse/labs/kde`, and run `git pull` in the course repo |
 | `This is the course repository` | Go to your work repo, and run the command again |
 | `changed since the last run`, or `out of date` | Run `check` and `copy_results` again |
-| `No module named` something | The code ran with the Python that has `llmgrader-lab`. Install the package there, or activate your course's environment |
+| `No module named` something | The code ran with the Python that has `llmgrader-lab`. [Activate your environment](./repo.md#3-set-up-python), and install the package there |
 | `cannot be read (KeyError('function'))` | Your tool is too old for a lab in steps. Run `python -m pip install --upgrade llmgrader-lab` |

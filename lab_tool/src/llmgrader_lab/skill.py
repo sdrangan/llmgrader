@@ -6,6 +6,8 @@ from importlib import resources
 from pathlib import Path
 
 NAME = "llmgrader-work"
+#: Where agents look in a repository: Claude Code and Copilot in the first, Codex and Copilot in the second.
+FOLDERS = (".claude/skills", ".agents/skills")
 #: Beside the copy: the hash of what was copied, to tell a copy that somebody edited.
 MARK = ".installed"
 
@@ -19,14 +21,18 @@ def shipped() -> str:
 
 
 def files() -> dict[str, bytes]:
-    """The skill as ``install`` leaves it in ``.claude/skills/``, for a course's starter repository."""
+    """The skill as ``install`` leaves it, for a course's starter repository."""
     text = shipped()
-    return {f"{NAME}/SKILL.md": text.encode("utf-8"), f"{NAME}/{MARK}": (_hash(text) + "\n").encode()}
+    return {f"{folder}/{NAME}/{name}": data for folder in FOLDERS
+            for name, data in (("SKILL.md", text.encode("utf-8")), (MARK, (_hash(text) + "\n").encode()))}
 
 
-def install(root: Path) -> tuple[Path, str]:
-    """Copy the skill into *root*. Returns the file, and "new", "updated", "same" or "edited", which is left alone."""
-    folder = root / ".claude" / "skills" / NAME
+def install(root: Path) -> list[tuple[Path, str]]:
+    """Copy the skill into *root*, for each agent. Returns each file, and "new", "updated", "same" or "edited", which is left alone."""
+    return [_install(root / folder / NAME) for folder in FOLDERS]
+
+
+def _install(folder: Path) -> tuple[Path, str]:
     target, mark = folder / "SKILL.md", folder / MARK
     text = shipped()
     state = "new"

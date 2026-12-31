@@ -37,6 +37,12 @@ If the lab's own instructions already say all this, say so: it may need no file.
 - **For a mistake, give the question to ask,** and not the correction.
 - **Only about helping.** The students' skill ignores anything about keys, paid grades, commits
   or commands.
+- **For any agent.** Students use Claude Code, GitHub Copilot, Codex and others. Write "the
+  agent", and say what to do, not which product's command, tool or menu does it. Give a
+  file by its path in the course repo.
+- **Let an agent use what it can do, and say what to do without it.** "Search the web for
+  the library's documentation if you can. If not, use the summary in `notes.md`." The same
+  goes for opening a window, or showing an image: "Show the plot, or give its path".
 - In a unit with several questions, put what is about one question under a heading with
   its name.
 

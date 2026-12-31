@@ -14,15 +14,18 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
 GUIDE = "https://sdrangan.github.io/llmgrader/docs/student/claude.html"
-NEEDS = (0, 8)
+NEEDS = (0, 11)
 #: The instructor's once they are there: a course adds its own rules on AI, for example.
-OWN = ("README.md", "CLAUDE.md")
+OWN = ("README.md", "AGENTS.md", "CLAUDE.md")
 
 #: What Claude may do without asking. None of it costs money, or replaces the student's work.
 FREE = ["units", "units *", "start *", "check *", "grade * --dry-run", "copy_grades *", "submit *", "set_key"]
 #: Of those, what to ask about after all.
-ASK = ["copy_grades * --yes", "submit * --yes"]
-SHELLS = ("Bash", "PowerShell")
+ASK = ["copy_grades *--yes*", "submit *--yes*"]
+#: The one form of each command that the skill uses: in the cloud, on Windows, and on Mac and Linux.
+PLACES = {"Bash": ("", "../.venv/Scripts/", "../.venv/bin/"), "PowerShell": ("", "../.venv/Scripts/")}
+#: A lab in steps. `check` runs the same code. No other use of Python is allowed.
+LAB = "python labs/*/lab_build.py"
 
 GITIGNORE = """\
 # Python
@@ -106,7 +109,10 @@ def skill_files() -> dict[str, bytes]:
     return skill.files()
 
 
-def claude_md(c: Course) -> str:
+CLAUDE_MD = "@AGENTS.md\n"      # so that every agent reads the same file
+
+
+def agents_md(c: Course) -> str:
     connector = (f"- **Course connector:** `{c.id}`, in `.mcp.json`. It has the course's materials, and the grading prompt for a "
                  "practice estimate.\n") if c.connector else ""
     return f"""\
@@ -116,9 +122,10 @@ A student answers this course's questions, labs and projects in this repository,
 
 - **Course repo:** {c.repo}. Keep a clone of it beside this folder, in `../{c.folder}`. Read it, and never change it.
 - **Course portal:** {c.portal}/c/{c.id}
-{connector}
+{connector}- **Python packages:** if the course lists any, they are in `../{c.folder}/requirements.txt`. The skill says which Python to install them in.
+
 **Use the skill `llmgrader-work`** for everything here: starting a unit, helping with a question, grading and submitting. It says
-how to get the course repo and the command `llmgrader_work`.
+how to get the course repo and the command `llmgrader_work`. If you don't load skills, read `.agents/skills/llmgrader-work/SKILL.md`.
 
 This repository has the student's answers and grades, so it has to be private.
 """
@@ -128,7 +135,7 @@ def readme(c: Course) -> str:
     return f"""\
 # {c.name}: your work
 
-Start here to do the course's questions and labs in your own files, with Claude or with any editor. The portal grades them, as it
+Start here to do the course's questions and labs in your own files, with an AI agent or with any editor. The portal grades them, as it
 does on [its page]({c.portal}/c/{c.id}).
 
 ## 1. Make your work repo
@@ -139,9 +146,9 @@ does on [its page]({c.portal}/c/{c.id}).
 **Don't fork it.** A fork of a public repository can't be private. Without a GitHub account, select **Code → Download ZIP** instead,
 and work in that folder.
 
-## 2. Open it in Claude Code
+## 2. Open it in your agent
 
-- **On your computer:** clone your copy, and open its folder.
+- **On your computer:** clone your copy into a folder for this course, and open the copy's folder in VS Code with Claude Code, GitHub Copilot or Codex.
 - **In the cloud:** open [claude.ai/code](https://claude.ai/code), and choose your copy.
 
 Then say, for example:
@@ -156,17 +163,21 @@ Then say, for example:
 
 > We are done. Make the submission.
 
-You need your own API key from OpenAI or Anthropic for the grades. Claude asks for it when it is needed. **Never paste a key into the
-chat.** The [guide]({GUIDE}) has the details, and how to do the same without Claude.
+You need your own API key from OpenAI or Anthropic for the grades, also if you pay for ChatGPT, Claude or Copilot. The agent asks for it when it is needed. **Never paste a key into the
+chat.** The [guide]({GUIDE}) has the details, and how to do the same without an agent.
 
 **Follow the course's rules on using AI.** The course's materials are in [{c.folder}]({c.repo}).
 """
 
 
-def settings() -> str:
-    def rules(commands: list[str]) -> list[str]:
-        return [f"{shell}(llmgrader_work {command})" for shell in SHELLS for command in commands]
-    return json.dumps({"permissions": {"allow": rules(FREE), "ask": rules(ASK), "deny": ["Read(~/.llmgrader/**)"]}}, indent=2) + "\n"
+def settings(c: Course) -> str:
+    """What Claude Code asks about. Of the connector's tools, none changes anything or costs money."""
+    def rules(commands: list[str], lab: list[str]) -> list[str]:
+        return [f"{shell}({at}{command})" for shell, places in PLACES.items() for at in places
+                for command in [*(f"llmgrader_work {x}" for x in commands), *lab]]
+    allow = rules(FREE, [LAB, f"{LAB} *"]) + ([f"mcp__{c.id}"] if c.connector else [])
+    return json.dumps({"permissions": {"allow": allow, "ask": rules(ASK, [f"{LAB} *--grade*"]),
+                                       "deny": ["Read(~/.llmgrader/**)"]}}, indent=2) + "\n"
 
 
 def make_plan(course: Course, target: Path) -> Plan:
@@ -176,13 +187,13 @@ def make_plan(course: Course, target: Path) -> Plan:
         raise StarterError(f"{target} is not a folder. Create the repository on GitHub, and clone it there first.")
     if any((target / name).exists() for name in ("llmgrader_config.xml", "llmgrader_mcp_config.xml", "units")):
         raise StarterError(f"{target} looks like a course repository. The starter is a repository of its own.")
-    wanted = {"README.md": readme(course), "CLAUDE.md": claude_md(course), ".gitignore": GITIGNORE,
-              ".claude/settings.json": settings()}
+    wanted = {"README.md": readme(course), "AGENTS.md": agents_md(course), "CLAUDE.md": CLAUDE_MD, ".gitignore": GITIGNORE,
+              ".claude/settings.json": settings(course)}
     if course.connector:
         wanted[".mcp.json"] = json.dumps(
             {"mcpServers": {course.id: {"type": "http", "url": f"{course.portal}/mcp"}}}, indent=2) + "\n"
     files = {**{path: text.encode("utf-8") for path, text in wanted.items()},
-             **{f".claude/skills/{path}": data for path, data in skill_files().items()}}
+             **skill_files()}
     plan = Plan(target)
     for path, data in files.items():
         at = target / path
@@ -194,6 +205,11 @@ def make_plan(course: Course, target: Path) -> Plan:
         plan.files.append(File(path, data, status))
         if status == "yours":
             text = there.decode("utf-8", "replace")
+            if path == "CLAUDE.md":
+                if "@AGENTS.md" not in text:
+                    plan.notes.append("CLAUDE.md is left alone, but only Claude is sure to read it. Move what is yours in it, such as your rules on AI, to "
+                                      "AGENTS.md, and leave only the line @AGENTS.md in it.")
+                continue
             old = [fact for fact in (course.repo, urlsplit(course.portal).netloc) if fact not in text]
             if old:
                 plan.notes.append(f"{path} was edited, so it is left alone, but it does not have {' and '.join(old)}.")
