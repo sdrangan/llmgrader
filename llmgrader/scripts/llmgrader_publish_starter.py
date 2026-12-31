@@ -30,7 +30,7 @@ def _parser() -> argparse.ArgumentParser:
     how.add_argument("--check", action="store_true", help="write nothing; exit 1 if the starter is out of date")
     parser.add_argument("--repo", default="", metavar="URL", help="the course's public repository on GitHub (default: the one "
                         "that the MCP config names)")
-    parser.add_argument("--no-connector", action="store_true", help="leave out the course connector (.mcp.json)")
+    parser.add_argument("--no-connector", action="store_true", help="leave out the course connector")
     parser.add_argument("--config", type=Path, default=Path("llmgrader_config.xml"),
                         help="the course config (default: llmgrader_config.xml)")
     parser.add_argument("--mcp-config", type=Path, default=Path(DEFAULT_CONFIG),

@@ -216,6 +216,9 @@ removing it.
 
 Copilot Chat in **agent mode** can use MCP servers.
 
+**If your work repo comes from your course's template,** the connector may be there already, in `.vscode/mcp.json`. Open the work repo's own folder, and allow the server
+when VS Code asks if you trust it. Otherwise:
+
 1. Open the Command Palette (`Ctrl+Shift+P`, or `Cmd+Shift+P` on a Mac).
 2. Run **MCP: Add Server...**.
 3. Choose **HTTP** and paste the address (ending in `/mcp`).
@@ -244,6 +247,26 @@ Do not commit a file containing the token to a public repository.
 
 Then open Copilot Chat, switch it to **Agent** mode, and check that the server's
 tools are ticked in the tools picker.
+
+---
+
+## Connecting Codex (terminal or VS Code extension)
+
+**If your work repo comes from your course's template,** the connector may be there already, in `.codex/config.toml`. Codex reads that file only in a project that you trust, so
+say yes when it asks. Otherwise:
+
+```bash
+codex mcp add hwdesign --url https://<portal>/mcp
+```
+
+Or add this to the file `.codex/config.toml` in your home folder, and restart Codex:
+
+```toml
+[mcp_servers.hwdesign]
+url = "https://<portal>/mcp"
+```
+
+If your course uses a token, put it in an environment variable, and add a line with the variable's name, such as `bearer_token_env_var = "COURSE_TOKEN"`.
 
 ---
 

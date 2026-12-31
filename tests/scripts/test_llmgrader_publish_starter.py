@@ -97,10 +97,15 @@ def test_what_claude_asks_about(soln, at):
 
 def test_the_connector_comes_from_the_mcp_config(soln):
     Path("llmgrader_mcp_config.xml").write_text("<any/>", encoding="utf-8")
-    assert main(["../template", "--repo", REPO, "--no-connector"]) == 0 and not (soln / "template/.mcp.json").exists()
+    assert main(["../template", "--repo", REPO, "--no-connector"]) == 0
+    assert not {".mcp.json", ".vscode/mcp.json", ".codex/config.toml"} & set(files(soln / "template"))
     assert main(["../template", "--repo", REPO]) == 0
     assert json.loads((soln / "template/.mcp.json").read_text()) == {
         "mcpServers": {"mycourse": {"type": "http", "url": "https://portal.example.com/mcp"}}}
+    assert json.loads((soln / "template/.vscode/mcp.json").read_text()) == {
+        "servers": {"mycourse": {"type": "http", "url": "https://portal.example.com/mcp"}}}
+    assert (soln / "template/.codex/config.toml").read_text() == (
+        '[mcp_servers."mycourse"]\nurl = "https://portal.example.com/mcp"\n')
     assert "mcp__mycourse" in json.loads((soln / "template/.claude/settings.json").read_text())["permissions"]["allow"]
 
 

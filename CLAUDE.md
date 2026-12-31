@@ -702,7 +702,7 @@ it into their repository. It tutors, and never refuses a student who is stuck. T
 **The starter and cloud sessions** (`plans/student_starter.md`). `services/starter.py` writes the public repository that students copy, never fork. A copy
 gets no later change, so nothing that can go out of date goes in; `README.md`, `AGENTS.md` and `CLAUDE.md` are the instructor's after the first time. Every agent reads
 `AGENTS.md`, and `CLAUDE.md` only includes it. The skill comes from the installed `llmgrader-lab`, into `.claude/skills` and `.agents/skills` (`skill.FOLDERS`), since Codex reads
-only the second. The skill and the settings must agree on **one form of each command** (`starter.PLACES`): the environment beside the repos by its path, and the plain command in the
+only the second. The course connector is in three files, one for each agent (`starter.connectors`). The skill and the settings must agree on **one form of each command** (`starter.PLACES`): the environment beside the repos by its path, and the plain command in the
 cloud, where there is no environment. No option of the tool or of `lab_build.py` can be shortened, or a rule about `--yes` or `--grade` would miss it. A cloud session of Claude can add a key only as a header, so `header_key` in `routes/api.py` reads
 `ProviderKey.header`, after the body's key and only for the model's own company. `/api/models` returns `header_keys`, names of companies and never a key.
 `keys.HEADERS` in the tool is a copy, and a test holds them equal.

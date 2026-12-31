@@ -36,6 +36,9 @@ Use the one that you have. Each reads the instructions that come with your work 
 **A subscription doesn't pay for grades.** ChatGPT, Claude or Copilot pays for the agent. The portal grades with an [API key](./openai.md), which is billed separately, unless your
 class has one.
 
+**Say yes to the course connector,** if the agent or VS Code asks about it. It lets the agent search the course's slides and other material, and give you links to them. To see if it
+works, ask: "List the units of the course, with the course connector." If it doesn't, [add it yourself](./mcp.md).
+
 ## A whole unit
 
 This is a shortened example. Yours will read differently.
