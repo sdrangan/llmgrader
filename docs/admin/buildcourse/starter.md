@@ -48,11 +48,11 @@ llmgrader_publish_starter ../mycourse-work-template
 | `CLAUDE.md` | One line, `@AGENTS.md`, since Claude looks for this name |
 | `.claude/skills/` and `.agents/skills/` | The students' skill, from `llmgrader-lab`, where each agent looks for it |
 | `.claude/settings.json` | Lets Claude Code run the free commands and a lab's steps without asking, and use the course connector. A paid grade still asks. Copilot and Codex have settings of their own, so they ask more often |
-| `.mcp.json` | The [course connector](../../student/mcp.md), if your course has a `llmgrader_mcp_config.xml` |
+| `.mcp.json`, `.vscode/mcp.json` and `.codex/config.toml` | The [course connector](../../student/mcp.md) for Claude Code, Copilot and Codex, if your course has a `llmgrader_mcp_config.xml` |
 | `.gitignore` | |
 
 The address of your public course repository comes from the `<code repo=...>` of the MCP config. Without one, add
-`--repo https://github.com/you/mycourse`. `--no-connector` leaves out `.mcp.json`.
+`--repo https://github.com/you/mycourse`. `--no-connector` leaves out the connector.
 
 **3. Read it, then commit and push it.** `README.md`, `AGENTS.md` and `CLAUDE.md` are yours from now on, and are never written again. Your rules on using AI belong in the first two.
 How the agent should help with one lab or unit goes in [`agent_guidelines.md`](../students/guidelines.md), in your public course repo.
@@ -75,7 +75,8 @@ llmgrader_publish_starter ../mycourse-work-template --check
 **A starter from before `llmgrader-lab` 0.11** has the course's details and your rules in `CLAUDE.md`. Move your rules to the new `AGENTS.md`, and leave only the line `@AGENTS.md` in
 `CLAUDE.md`.
 
-**Students who already have a copy don't get your changes.** They rarely need them: `llmgrader_work start` updates the skill in their copy, for each agent, and the rest comes from the course
+**Students who already have a copy don't get your changes.** For the connector in Copilot or Codex, they can copy `.vscode/mcp.json` or `.codex/config.toml` from the template. They rarely need
+anything else: `llmgrader_work start` updates the skill in their copy, for each agent, and the rest comes from the course
 repository and the portal. If the address of either changes, tell them.
 
 If your connector needs a token, each student adds it on their own computer. Never put it in this repository.

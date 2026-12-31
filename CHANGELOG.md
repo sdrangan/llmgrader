@@ -6,6 +6,8 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **The course connector for Copilot and Codex.** The starter has it in `.vscode/mcp.json` and `.codex/config.toml`, and not only in `.mcp.json` for Claude Code. Run
+  `llmgrader_publish_starter` again to get them.
 - **Any agent, and a virtual environment** (`llmgrader-lab` 0.11.0). The students' skill works with Claude Code, GitHub Copilot and Codex: `start` and the starter
   put it in `.claude/skills` and `.agents/skills`, and the starter has an `AGENTS.md`. On a student's computer, the agent installs into `../.venv`, beside the repos, and
   never into the system Python. In the cloud it uses the Python that is there. Claude Code no longer asks before a lab's free steps or the course connector. The tool and `lab_build.py`

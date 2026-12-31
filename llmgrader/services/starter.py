@@ -113,7 +113,7 @@ CLAUDE_MD = "@AGENTS.md\n"      # so that every agent reads the same file
 
 
 def agents_md(c: Course) -> str:
-    connector = (f"- **Course connector:** `{c.id}`, in `.mcp.json`. It has the course's materials, and the grading prompt for a "
+    connector = (f"- **Course connector:** `{c.id}`. It is set up for Claude Code, GitHub Copilot and Codex. It has the course's materials, and the grading prompt for a "
                  "practice estimate.\n") if c.connector else ""
     return f"""\
 # {c.name}: a student's work
@@ -180,6 +180,15 @@ def settings(c: Course) -> str:
                                        "deny": ["Read(~/.llmgrader/**)"]}}, indent=2) + "\n"
 
 
+def connectors(c: Course) -> dict[str, str]:
+    """The course connector, in the file and the form that each agent reads: Claude Code, Copilot in VS Code, and Codex."""
+    url = f"{c.portal}/mcp"
+    server = {c.id: {"type": "http", "url": url}}
+    return {".mcp.json": json.dumps({"mcpServers": server}, indent=2) + "\n",
+            ".vscode/mcp.json": json.dumps({"servers": server}, indent=2) + "\n",
+            ".codex/config.toml": f"[mcp_servers.{json.dumps(c.id)}]\nurl = {json.dumps(url)}\n"}
+
+
 def make_plan(course: Course, target: Path) -> Plan:
     """What the starter in *target* should have. Writes nothing."""
     target = target.resolve()
@@ -190,8 +199,7 @@ def make_plan(course: Course, target: Path) -> Plan:
     wanted = {"README.md": readme(course), "AGENTS.md": agents_md(course), "CLAUDE.md": CLAUDE_MD, ".gitignore": GITIGNORE,
               ".claude/settings.json": settings(course)}
     if course.connector:
-        wanted[".mcp.json"] = json.dumps(
-            {"mcpServers": {course.id: {"type": "http", "url": f"{course.portal}/mcp"}}}, indent=2) + "\n"
+        wanted |= connectors(course)
     files = {**{path: text.encode("utf-8") for path, text in wanted.items()},
              **skill_files()}
     plan = Plan(target)
