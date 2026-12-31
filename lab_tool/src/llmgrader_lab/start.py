@@ -5,7 +5,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import feedback, lab, repo, responses, rules, skill
+from . import feedback, lab, repo, responses, rules, skill, vscode
 from .common import Stop, shown
 from .grades import KEPT, LAST
 from .portal import Portal, PortalError, address
@@ -113,6 +113,8 @@ def start(source: Path, dest: Path | None) -> int:
               f"So {QUESTIONS} could not be made. Run this again later."))
     print()
     add_skill(Path.cwd())
+    if (dest / vscode.BUILD).is_file():
+        add_debugger(Path.cwd())
     warn_if_public(dest, [q for q in items.values() if kind_of(q) not in (LAB, PROJECT)])
     print(f"\nRead the questions in {shown(dest / QUESTIONS)}, and write your answers in the files. Then run:\n"
           f"  llmgrader_work check {shown(dest)}\n  llmgrader_work grade {shown(dest)}")
@@ -225,6 +227,14 @@ def add_skill(root: Path) -> None:
                "updated": f"Updated the skill for your AI agent, in {at}",
                "same": f"The skill for your AI agent is up to date, in {at}",
                "edited": f"Left alone, since it was edited: {at}. To get the new one, delete it and run this again"}[state])
+
+
+def add_debugger(root: Path) -> None:
+    try:
+        if vscode.install(root):
+            print(f"Added {vscode.LAUNCH}, to run a lab's steps in VS Code's debugger: open a file of the lab, and press F5")
+    except OSError as e:
+        print(f"The settings for VS Code's debugger could not be written: {e}")
 
 
 def agent_setup(folder: Path) -> int:

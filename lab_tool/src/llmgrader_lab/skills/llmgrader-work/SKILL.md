@@ -65,7 +65,7 @@ Don't activate the environment, change folder first, or join commands with `&&`.
 When you give the student a command to run, give it in the same form. If the environment has no `llmgrader_work`, its Python runs the same with
 `-m llmgrader_lab`.
 
-See the version with `llmgrader_work --version`. If it is older than 0.11, update it in the same environment. If a package is missing, install it there
+See the version with `llmgrader_work --version`. If it is older than 0.11.1, update it in the same environment. If a package is missing, install it there
 too, and never anywhere else.
 
 ### If your commands are restricted
@@ -166,13 +166,19 @@ python labs/one/lab_build.py --through points_check
 ```
 
 - **In the list, `YOU` is what the student does,** `runs` is what the lab does, and `paid` is a grade. Each run ends with `Next`: the instruction to follow now.
-- **Work step by step with the student.** Tell them what `Next` says, show that part of the file, let them write it, run through the check
-  after it, and talk about what it says. Don't write the whole lab at once unless they ask for that.
+- **Work step by step with the student.** Tell them what `Next` says, show that part of the file, and let them write it. Then:
+  1. Run up to the step that they wrote, such as `--through draw`.
+  2. Help them look at a few values that they choose, and ask if those look right. If they only want the check, skip this.
+  3. Run through the check after it, and talk about what it says.
+
+  Don't write the whole lab at once unless they ask for that.
+- **`[ran]` says only that a step ran without an error.** Never tell the student that a piece is right because of it. `[ok]` is for a check that passed.
 - `[TODO]` is not written yet, `[FIX]` is wrong, and `[wait]` uses something from an earlier step. So fix the first `[FIX]` or `[TODO]` first.
   `[note]` is something to do that no step can check: remind them of it before that part is graded.
-  `[ok]` on a step that is not a check says only that it ran.
 - **To see what a step made,** use `python -c "from llmgrader_lab.steps import load; print(load('draw', 'labs/one')['Xtr'][:5])"`, and show the student
   a few rows or the plot in `results/`. Only for results that this student's own run made: opening them can run code.
+- **To stop inside their code,** in VS Code: they open the file, click left of a line to set a breakpoint, press F5, and type the step's name. It runs
+  `lab_build.py --through STEP --debug`, which stops at a breakpoint or an error, and not at a failed check. If `.vscode/launch.json` is missing, `start` adds it.
 - `[saved]` is a slow step that did not run again. Ask before `--redo`: it can be a measurement that takes time or hardware.
 - Never edit `lab_build.py` or `checks.py`. The portal compares them with the instructor's.
 - **`--grade STEP` is a paid grade.** It runs `check`, replaces what is in `results_final/`, and grades. The rules of

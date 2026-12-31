@@ -237,6 +237,7 @@ class Outcome:
     uses: tuple[str, ...] = ()          # the earlier steps whose variables or files it used
     not_saved: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()       # the lab's files that this came from: code and needs, its own and those of `uses`
+    paid: bool = False                  # a grade
 
     @property
     def good(self) -> bool:
@@ -248,7 +249,9 @@ class Outcome:
         return self.text.removeprefix(str(self.checks or "")).strip()
 
     def __str__(self) -> str:
-        head = f"{f'[{self.state}]':7} {self.name}"
+        # That a step ran does not say that it is right, so only a check and a grade print [ok].
+        checked = self.paid or self.checks and self.checks.results
+        head = f"{f'[{self.state}]' if self.state != OK or checked else '[ran]':7} {self.name}"
         if not str(self.checks or ""):
             out = head + (f": {self.text}" if self.text else "")
         else:
@@ -419,7 +422,7 @@ class Lab:
                 if not isinstance(step, InstructionStep):
                     self._touched: set[int] = set()
                     outcome = self._out[step.name] = self._step(step)
-                    outcome.sources = self._sources(step, outcome)
+                    outcome.sources, outcome.paid = self._sources(step, outcome), isinstance(step, GradeStep)
                     report(outcome)
                 if step.name == config.through:
                     break
@@ -427,8 +430,9 @@ class Lab:
             os.chdir(back)
         return list(self._out.values())
 
-    def to_do(self, done: list[Outcome]) -> tuple[list[InstructionStep], list[InstructionStep]]:
-        """After a run: instructions that no step can confirm, and then those to follow next."""
+    def to_do(self, done: list[Outcome]) -> tuple[list[InstructionStep], list[LabStep]]:
+        """After a run: instructions that no step can confirm, and then what is next: instructions to follow, or the
+        step that --through did not reach, such as the check of what was just written."""
         out, groups = {o.name: o for o in done}, [([], [])]
         for s in self.steps:
             if isinstance(s, InstructionStep):
@@ -449,6 +453,8 @@ class Lab:
                 notes += instructions
             elif instructions and not ran:          # not reached, with --through
                 return notes, instructions
+            elif len(ran) < len(steps):
+                return notes, steps[len(ran):][:1]
         return notes, []
 
     def _read(self, call: _Call, key: Key, value) -> None:
@@ -699,7 +705,8 @@ class Lab:
             for s in notes:
                 print(f"[note]  {s.name}: {s.text}".replace("\n", "\n        "))
             for n, s in enumerate(after):
-                print(("\nNext:   " if not n else "        ") + s.name + textwrap.indent(f"\n{s.text}", " " * 8))
+                text = s.text if isinstance(s, InstructionStep) else f"Run it with --through {s.name}"
+                print(("\nNext:   " if not n else "        ") + s.name + textwrap.indent(f"\n{text}", " " * 8))
         if not all(o.good for o in done):
             _exit(1)
 

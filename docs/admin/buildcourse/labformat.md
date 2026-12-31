@@ -228,7 +228,7 @@ You divide the lab into steps, and put checks between them. The student runs up 
 ```
 > python lab_build.py --through plot_points
 
-[ok]    draw: no error
+[ran]   draw: no error
 [FIX]   points_check
     [ok]  n-points: 500 points in each half
     [ok]  cluster-sizes: 58% of the points are in the left cluster

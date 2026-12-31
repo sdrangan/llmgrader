@@ -14,9 +14,9 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
 GUIDE = "https://sdrangan.github.io/llmgrader/docs/student/claude.html"
-NEEDS = (0, 11)
+NEEDS = (0, 11, 1)
 #: The instructor's once they are there: a course adds its own rules on AI, for example.
-OWN = ("README.md", "AGENTS.md", "CLAUDE.md")
+OWN = ("README.md", "AGENTS.md", "CLAUDE.md", ".vscode/launch.json", ".vscode/extensions.json")
 
 #: What Claude may do without asking. None of it costs money, or replaces the student's work.
 FREE = ["units", "units *", "start *", "check *", "grade * --dry-run", "copy_grades *", "submit *", "set_key"]
@@ -97,16 +97,16 @@ def read_course(config: Path, repo: str, connector: bool) -> Course:
     return Course(found["course_id"], found["name"], portal, repo, connector)
 
 
-def skill_files() -> dict[str, bytes]:
-    """The students' skill, which ships in their tool."""
+def tool_files() -> dict[str, bytes]:
+    """The students' skill and the settings for VS Code's debugger, which ship in their tool."""
     try:
-        from llmgrader_lab import __version__, skill
+        from llmgrader_lab import __version__, skill, vscode
     except ImportError:
         __version__ = "0"
-    if tuple(map(int, re.findall(r"\d+", __version__)[:2])) < NEEDS:
+    if tuple(map(int, re.findall(r"\d+", __version__)[:3])) < NEEDS:
         raise StarterError("The students' skill comes from their tool. Install it first: pip install --upgrade "
                            f"\"llmgrader-lab>={'.'.join(map(str, NEEDS))}\"")
-    return skill.files()
+    return {**skill.files(), **vscode.files()}
 
 
 CLAUDE_MD = "@AGENTS.md\n"      # so that every agent reads the same file
@@ -201,7 +201,7 @@ def make_plan(course: Course, target: Path) -> Plan:
     if course.connector:
         wanted |= connectors(course)
     files = {**{path: text.encode("utf-8") for path, text in wanted.items()},
-             **skill_files()}
+             **tool_files()}
     plan = Plan(target)
     for path, data in files.items():
         at = target / path
@@ -217,6 +217,8 @@ def make_plan(course: Course, target: Path) -> Plan:
                 if "@AGENTS.md" not in text:
                     plan.notes.append("CLAUDE.md is left alone, but only Claude is sure to read it. Move what is yours in it, such as your rules on AI, to "
                                       "AGENTS.md, and leave only the line @AGENTS.md in it.")
+                continue
+            if path.startswith(".vscode/"):
                 continue
             old = [fact for fact in (course.repo, urlsplit(course.portal).netloc) if fact not in text]
             if old:

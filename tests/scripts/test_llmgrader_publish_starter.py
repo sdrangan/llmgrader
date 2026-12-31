@@ -42,6 +42,7 @@ def test_it_is_written_once_and_then_up_to_date(soln, capsys):
     assert main(run) == 0
     made = files(soln / "template")
     assert set(made) == {"README.md", "AGENTS.md", "CLAUDE.md", ".gitignore", ".claude/settings.json",
+                         ".vscode/launch.json", ".vscode/extensions.json",
                          *(f"{folder}/skills/llmgrader-work/{name}" for folder in (".claude", ".agents")
                            for name in ("SKILL.md", ".installed"))}
     assert main([*run, "--check"]) == 0 and main(run) == 0 and files(soln / "template") == made
@@ -61,10 +62,12 @@ def test_what_the_instructor_wrote_stays(soln, capsys):
     ours = (target / "AGENTS.md").read_text(encoding="utf-8") + "\nOur rules on AI.\n"
     (target / "AGENTS.md").write_text(ours, encoding="utf-8")
     (target / ".gitignore").write_text("old", encoding="utf-8")
+    (target / ".vscode/launch.json").write_text("{}", encoding="utf-8")
     capsys.readouterr()
     assert main(run) == 0
     assert (target / "AGENTS.md").read_text(encoding="utf-8") == ours and "Note:" not in capsys.readouterr().out
     assert (target / ".gitignore").read_text(encoding="utf-8") != "old"
+    assert (target / ".vscode/launch.json").read_text(encoding="utf-8") == "{}", "the course may have its own"
     assert main(["../template", "--repo", REPO + "2"]) == 0 and "does not have https://github.com/ada/mycourse2" in capsys.readouterr().out
 
 
@@ -129,7 +132,7 @@ def test_it_needs_the_course_repository(soln, capsys, repo):
 
 def test_an_old_tool_is_refused(soln, capsys, monkeypatch):
     monkeypatch.setattr("llmgrader_lab.__version__", "0.7.0")
-    assert main(["../template", "--repo", REPO]) == 1 and "llmgrader-lab>=0.11" in capsys.readouterr().err
+    assert main(["../template", "--repo", REPO]) == 1 and "llmgrader-lab>=0.11.1" in capsys.readouterr().err
 
 
 def test_the_settings_never_allow_a_paid_grade():

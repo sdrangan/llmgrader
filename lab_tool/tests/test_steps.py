@@ -77,7 +77,7 @@ def test_all_steps_run_and_say_what_they_used(tmp_path, parts, capsys):
     assert [o.uses for o in out] == [(), ("draw",), ("draw", "double"), (), ("double", "grid")]
     assert out[0].sets == ("X",)
     text = capsys.readouterr().out
-    assert "[ok]    draw: no error\n" in text
+    assert "[ran]   draw: no error\n" in text
     assert "[ok]    points_check\n    [ok]  count: 3 points\n    [ok]  double\n" in text
 
 
@@ -294,7 +294,7 @@ def test_text_and_exit(tmp_path, capsys):
 
     assert states(make(tmp_path, says, ends)) == dict(says="ok", ends="FIX")
     text = capsys.readouterr().out
-    assert "[ok]    says: 2.0 s recorded" in text and "it ended Python, with exit code 3" in text
+    assert "[ran]   says: 2.0 s recorded" in text and "it ended Python, with exit code 3" in text
 
 
 def test_a_new_kind_of_step(tmp_path, capsys):
@@ -308,7 +308,7 @@ def test_a_new_kind_of_step(tmp_path, capsys):
     lab = Lab(tmp_path)
     lab.add(Power("power"))
     lab.run(Config(params={"power": 10}))
-    assert "[ok]    power: 10 dBm" in capsys.readouterr().out
+    assert "[ran]   power: 10 dBm" in capsys.readouterr().out
 
 
 def test_checks():
@@ -549,10 +549,10 @@ def test_the_command(tmp_path):
         """))
     assert cli(lab, "--list").stdout == "  runs  draw  Draw the points\n  runs  plot  Plot them\n"
     done = cli(lab, "--through", "draw", cwd=tmp_path)            # from any folder
-    assert (done.returncode, done.stdout) == (0, "[ok]    draw: no error\n")
+    assert (done.returncode, done.stdout) == (0, "[ran]   draw: no error\n\nNext:   plot\n        Run it with --through plot\n")
     assert load("draw", lab) == {"X": "1 2"} and not (tmp_path / "results").exists()
     done = cli(lab)
-    assert (done.returncode, done.stdout) == (1, "[ok]    draw: no error\n[TODO]  plot: it has not set anything yet\n")
+    assert (done.returncode, done.stdout) == (1, "[ran]   draw: no error\n[TODO]  plot: it has not set anything yet\n")
     assert "invalid choice" in cli(lab, "--through", "nothing").stderr
 
 
@@ -659,7 +659,8 @@ def test_what_to_do_next(tmp_path, monkeypatch):
     assert names(lab.to_do(lab.run())) == ([], ["write_points"]), "a failed check leads back to its instruction"
     assert names(lab.to_do(lab.run(Config(keep_going=True)))) == ([], ["write_points"])
     lab = guided(tmp_path)
-    for through, want in (("write_points", ([], ["write_points"])), ("draw", (["explain"], ["choose", "write_fit"])),
+    for through, want in (("write_points", ([], ["write_points"])), ("draw", ([], ["double"])), ("double", ([], ["points_check"])),
+                          ("fit", (["explain"], ["density_check"])),
                           ("points_check", (["explain"], ["choose", "write_fit"])), ("write_fit", (["explain"], ["choose", "write_fit"])),
                           ("density_check", (["explain"], []))):
         assert names(lab.to_do(lab.run(Config(through=through)))) == want, through
@@ -669,6 +670,17 @@ def test_what_to_do_next(tmp_path, monkeypatch):
     monkeypatch.setattr(Density, "fit", fit)
     lab = guided(tmp_path)
     assert names(lab.to_do(lab.run())) == (["explain"], ["choose", "write_fit"])
+
+
+def test_a_step_that_ran_is_not_called_ok(tmp_path, capsys):
+    lab = guided(tmp_path)
+    lab.main(["--through", "draw"])
+    out = capsys.readouterr().out
+    assert "[ran]   draw" in out and "[ok]" not in out
+    assert out.endswith("\n\nNext:   double\n        Run it with --through double\n")
+    lab.main(["--through", "points_check"])
+    out = capsys.readouterr().out
+    assert "[ran]   double" in out and "[ok]    points_check" in out
 
 
 def test_a_failure_before_every_instruction(tmp_path):

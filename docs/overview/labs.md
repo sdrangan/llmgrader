@@ -86,7 +86,7 @@ $ python lab_build.py --list
 Each run goes as far as it can, and ends with what to do next:
 
 ```
-[ok]    draw: no error
+[ran]   draw: no error
 [FIX]   points_check
     [ok]  n-points: 500 points in each half
     [ok]  cluster-sizes: 61% of the points are in the left cluster

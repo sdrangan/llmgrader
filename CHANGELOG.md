@@ -6,6 +6,9 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **Labs in steps are easier to debug** (`llmgrader-lab` 0.11.1). `Next` names the check that was not run, in place of the next piece. A step that only ran says `[ran]`, and `[ok]` is for a
+  check that passed. The starter has a `.vscode/launch.json`, so that F5 runs a lab up to a step, and `start` adds it to a work repo that has none. The students' skill runs a step, looks at a few values,
+  and then runs the check. If your own pages show a lab's output, change `[ok]` to `[ran]` on the lines that are not checks.
 - **The course connector for Copilot and Codex.** The starter has it in `.vscode/mcp.json` and `.codex/config.toml`, and not only in `.mcp.json` for Claude Code. Run
   `llmgrader_publish_starter` again to get them.
 - **Any agent, and a virtual environment** (`llmgrader-lab` 0.11.0). The students' skill works with Claude Code, GitHub Copilot and Codex: `start` and the starter
