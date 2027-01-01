@@ -16,7 +16,7 @@ course repository and the portal, so students always get the current ones.
 ## Before you start
 
 - At least one unit is [published for students' own files](./local.md).
-- Your portal is [newer than release 0.9.0](../students/), and the students' tool is `llmgrader-lab` 0.11.1 or later.
+- Your portal is [newer than release 0.9.0](../students/), and the students' tool is `llmgrader-lab` 0.12.0 or later.
 - `llmgrader_config.xml` has the `<course_id>`, `<name>` and `<portal>`.
 
 ## Ask the agent
@@ -36,7 +36,7 @@ course repository and the portal, so students always get the current ones.
 **2. In your private solutions repository:**
 
 ```bash
-pip install --upgrade "llmgrader-lab>=0.11.1"
+pip install --upgrade "llmgrader-lab>=0.12.0"
 llmgrader_publish_starter ../mycourse-work-template --dry-run   # list what would be written
 llmgrader_publish_starter ../mycourse-work-template
 ```

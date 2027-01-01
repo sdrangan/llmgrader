@@ -692,7 +692,8 @@ questions' order is in `qtags`. The tool is a client of the page's own routes, a
 those must stay compatible; `tests/services/test_work_tool.py` runs it against the real app and autograder. Keys
 come from `set_key`, which saves them in `~/.llmgrader/keys.json` (`keys.py`), then the environment. The GitHub token comes only from
 the environment. None is ever an option, or in an output or the work folder; no redirect is followed. An agent's shell
-has no terminal, so `set_key` opens a window, and the agent never sees the key.
+has no terminal, so `set_key` opens a window (`key_window.py`, a process of its own), and the agent never sees the key. Never trust `isatty()` alone: it is true for
+`NUL` on Windows. A key in the Windows registry is used only when the student presses its button.
 `grades/` has the last grade of each question and is ignored by Git; `grades_final/` has those that count, is meant to be committed, and
 is written only by `copy_grades` and `submit` (`grades.py`). Nothing is paid for twice: a grade is kept with a hash of what was graded, and a job's id as soon as it starts. Model
 text is escaped before it is formatted. The students' skill, `skills/llmgrader-work`, ships in the tool, and `start` copies

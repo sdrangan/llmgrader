@@ -116,8 +116,10 @@ units/free-space/problems/
 The student types the key once, hidden, in a window of their own, and it is there in every later session. Claude starts the
 command and never sees the key.
 
-- An agent's shell has no keyboard, so the command opens a terminal window for the question. Where it cannot, it prints the one
-  line for the student to run.
+- An agent's shell has no keyboard, so the command opens a small window (tkinter), or a terminal window if Python has no tkinter. Where it
+  can open neither, it prints the one line for the student to run.
+- GitHub Copilot takes the key variables out of its agent's shell. On Windows the window offers the key that is set there, and nothing uses it unless
+  the student presses the button.
 - It is saved in `~/.llmgrader/`, outside every repository, in a file that only the student's account can read.
 - A saved key is used before an environment variable, and `grade` says which one it uses.
 - `set_key --remove` deletes it.

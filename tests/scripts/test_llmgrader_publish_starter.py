@@ -132,7 +132,7 @@ def test_it_needs_the_course_repository(soln, capsys, repo):
 
 def test_an_old_tool_is_refused(soln, capsys, monkeypatch):
     monkeypatch.setattr("llmgrader_lab.__version__", "0.7.0")
-    assert main(["../template", "--repo", REPO]) == 1 and "llmgrader-lab>=0.11.1" in capsys.readouterr().err
+    assert main(["../template", "--repo", REPO]) == 1 and "llmgrader-lab>=0.12.0" in capsys.readouterr().err
 
 
 def test_the_settings_never_allow_a_paid_grade():

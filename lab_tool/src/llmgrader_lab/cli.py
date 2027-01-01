@@ -97,9 +97,11 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("submit", help=f"write {KEPT}/{ZIP} from the grades there, to upload to Gradescope. Free")
     p.add_argument("names", nargs="*", metavar="folder", help="the folder with responses.xml (default: this one)")
     p.add_argument("--yes", action="store_true", help=f"go on without the grades that are not in {KEPT}")
-    p = sub.add_parser("set_key", help="save your API key on this computer, once. You type it hidden, in a window of its own if needed")
+    p = sub.add_parser("set_key", help="save your API key on this computer, once. You paste it in a window that opens")
     p.add_argument("--remove", action="store_true", help="delete the keys that are saved")
+    p.add_argument("--terminal", action="store_true", help="ask in this terminal, and open no window")
     p.add_argument("--window", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--console", action="store_true", help=argparse.SUPPRESS)
     p = sub.add_parser("agent_setup", help="copy the skill for your AI agent into a folder")
     p.add_argument("folder", type=Path, nargs="?", default=Path("."), help="where you open your agent (default: this one)")
     return ap
@@ -127,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
         if a.command == "copy_grades":
             return grade.copy_grades(a.names, a.yes)
         if a.command == "set_key":
-            return keys.set_key(a.remove, a.window)
+            return keys.set_key(a.remove, a.terminal, a.window, a.console)
         return check(a.names, a.part)
     except (Stop, RuleError) as e:
         print(e, file=sys.stderr)
