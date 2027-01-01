@@ -105,8 +105,8 @@ Then [upload the file](./dashboard.md#upload-the-file) yourself.
 
 ## Your API key
 
-**Never paste a key into the chat.** On your computer, ask the agent to run `set_key`. It opens a window where you paste the key, once for this
-computer, and the agent doesn't see it. If no window opens, run the command that it gives you in a terminal.
+**Never paste a key into the chat.** On your computer, ask the agent to run `set_key`. It opens a small window where you paste the key, once for this
+computer, and the agent doesn't see it. The window can be behind your editor. If none opens, run `llmgrader_work set_key --terminal` in a terminal of your own.
 
 ### In the cloud
 

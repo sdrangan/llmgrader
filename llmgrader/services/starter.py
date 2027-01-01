@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
 GUIDE = "https://sdrangan.github.io/llmgrader/docs/student/claude.html"
-NEEDS = (0, 11, 1)
+NEEDS = (0, 12, 0)
 #: The instructor's once they are there: a course adds its own rules on AI, for example.
 OWN = ("README.md", "AGENTS.md", "CLAUDE.md", ".vscode/launch.json", ".vscode/extensions.json")
 

@@ -206,8 +206,8 @@ The command stops if you have a grade that you did not copy.
 | `has no responses.xml` | Name the unit's own folder, and run `git pull` in the course repo. Your course may not support this for that unit |
 | `This is the course repository` | Go to your work repo, and run the command again |
 | `this is not valid XML` | Look at the line that it names in `responses.xml` |
-| `OPENAI_API_KEY is not set` | Run `llmgrader_work set_key`. If you did set the variable, open a new terminal, or restart VS Code |
-| `set_key` opens no window | Open a terminal, and run the command that it prints |
+| `OPENAI_API_KEY is not set` | Run `llmgrader_work set_key`. If you did set the variable, your agent may not get it, or VS Code needs a restart. A saved key works in both cases |
+| `set_key` opens no window | Look behind your other windows. If there is none, open a terminal, and run `llmgrader_work set_key --terminal` |
 | `have a grade that is not in grades_final` | Run `llmgrader_work copy_grades`, then `submit` again |
 | `It took longer than 120 seconds` | Run it again with a larger `--timeout`, as it says |
 | `cannot read a repository here yet` | Leave out the model, or choose an OpenAI model |

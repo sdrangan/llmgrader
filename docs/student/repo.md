@@ -100,8 +100,11 @@ llmgrader_work --version
 llmgrader_work set_key
 ```
 
-Paste the key, and press Enter. Nothing is shown while you do. The key is saved in the folder `.llmgrader` in your home folder, outside your
-repositories, and is there the next time. Run the command again to save another key, or with `--remove` to delete it.
+A small window opens. Paste the key there, and press **Save**. If you don't see the window, look behind your other windows. The key is saved in the folder
+`.llmgrader` in your home folder, outside your repositories, and is there the next time. Run the command again to save another key, or with `--remove` to
+delete it.
+
+To paste it in the terminal instead, such as on a computer that you reach with SSH, run `llmgrader_work set_key --terminal`. Nothing is shown while you paste.
 
 **Never put a key in a file of your repository, or in a chat.**
 
@@ -115,7 +118,8 @@ Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. A key that you saved with `set_key`
 | Windows (PowerShell) | `$env:OPENAI_API_KEY = "..."` | **Settings → Edit environment variables for your account** |
 | Mac, Linux | `export OPENAI_API_KEY="..."` | Add that line to `~/.zshrc` or `~/.bashrc` |
 
-Restart VS Code after you change a variable. Its terminals keep the ones from when it started. Claude Code also reads
+Restart VS Code after you change a variable. Its terminals keep the ones from when it started. An agent may not get the variable at all: GitHub Copilot
+has been seen to leave it out. A key saved with `set_key` works there too. Claude Code also reads
 `ANTHROPIC_API_KEY`, and can charge your chats to it. A key saved with `set_key` is used only for grading.
 
 </details>

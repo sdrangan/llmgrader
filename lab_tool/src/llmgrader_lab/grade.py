@@ -135,7 +135,7 @@ def paid_by(model: dict, mine: dict[str, keys.Key]) -> str:
     key = mine.get(model["provider"])
     if key:
         return f"paid by {key.where}"
-    return (f"with no key of yours: {keys.VARIABLES.get(model['provider'], 'its key')} is not set, and none is saved. It works only "
+    return (f"with no key of yours: {keys.VARIABLES.get(model['provider'], 'its key')} is not set in this shell, and none is saved. It works only "
             f"if your class has a key. {keys.how()}")
 
 

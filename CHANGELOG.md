@@ -6,6 +6,9 @@ version. Read "Upgrading" for every version between yours and the new one.
 
 ## Unreleased
 
+- **Saving an API key works from any agent** (`llmgrader-lab` 0.12.0). `set_key` opens a small window that stays in front, on Windows, a Mac and Linux, and a
+  rejected key can be pasted again. In Claude Code on Windows it opened nothing, and hung. Where no window can open, it asks in the terminal, and
+  `--terminal` asks there always. If Windows has a key that the agent's shell did not get, as with GitHub Copilot, the window has a button to use it.
 - **Projects in private repositories.** `<tool>repository</tool>` lets the model read the files that it needs from the student's GitHub repository, public or
   private, with OpenAI or Claude. For a private one, the student saves a token in Preferences. Upgrade the portal before you load a package that uses it. In a question
   that used `web_search` for this, change the tool, and take out the grading notes about searching and URLs. See

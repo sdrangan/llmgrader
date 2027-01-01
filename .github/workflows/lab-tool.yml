@@ -41,6 +41,14 @@ jobs:
         run: |
           pip install pytest
           pytest -v
+      - name: Open the window for a key on Linux, which has no screen here
+        if: runner.os == 'Linux'
+        working-directory: lab_tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb tk
+          xvfb-run -a python -c "import tkinter; tkinter.Tk()"
+          xvfb-run -a pytest -v tests/test_keys.py
 
   build:
     needs: test
